@@ -13,6 +13,10 @@ features, the last one for fixes.
   and More. In a narrow window the panels move into More.
 - **Queue buttons**: Autoplay (lit while on), Clear upcoming and Remove
   played sit on the queue's summary line; Ctrl+Z brings cleared songs back.
+- **Playlist covers from the app**: on a playlist's page, hover the cover
+  for a picture button (choose a JPEG, PNG, WebP or GIF; it goes up to
+  Navidrome, so Symfonium shows it too) and, once it has one, a bin to go
+  back to the made cover. Right-click the cover for the same two.
 
 ## 0.3.3
 

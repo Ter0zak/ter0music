@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.EditableCover
 import app.winters.octo.desktop.ter0.PlaylistFacts
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.design.WholeTxt
@@ -139,7 +140,7 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     { app.play(songs) },
                     { app.play(songs, shuffle = true) },
                     playable = songs.isNotEmpty(),
-                    picture = { modifier -> PlaylistPicture(app, playlist.summary(), modifier, Corner.ArtLShape) },
+                    picture = { modifier -> EditableCover(app, id, access.rename, modifier) { m -> PlaylistPicture(app, playlist.summary(), m, Corner.ArtLShape) } },
                     titleContent = {
                         EditInPlace(playlist.name, "Playlist name", access.rename || access.mayRename, "Rename", TitleFieldWidth, { app.renamePlaylist(id, it) }) { modifier ->
                             WholeTxt(YearFolders.shown(playlist.name), DesktopType.pageTitle, modifier = modifier)

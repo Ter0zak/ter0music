@@ -10,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -22,20 +23,61 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 private val NativeJson = Json { ignoreUnknownKeys = true }
 
+// Signs in to Navidrome's own API with the account's name and password:
+// its token, or null (an API key sign-in, not Navidrome, or no answer).
+private fun SubsonicClient.nativeToken(): String? {
+    val (user, password) = ter0SignIn() ?: return null
+    val login = Request.Builder()
+        .url(baseUrl.newBuilder().addPathSegments("auth/login").build())
+        .post(buildJsonObject { put("username", user); put("password", password) }.toString().toByteArray().toRequestBody("application/json".toMediaType()))
+        .build()
+    return ter0Http.newCall(login).execute().use { response ->
+        if (!response.isSuccessful) return null
+        (NativeJson.parseToJsonElement(response.body.string()) as? JsonObject)?.get("token")?.jsonPrimitive?.contentOrNull
+    }
+}
+
+// How a change to a playlist's picture went: done, refused (Navidrome lets
+// only admins upload pictures unless EnableArtworkUpload is on, and only to
+// their own playlists), or failed (no sign-in, no answer, not Navidrome).
+enum class PictureChange { Done, Refused, Failed }
+
+// Uploads `bytes` (a JPEG, PNG, WebP or GIF) as the playlist's own picture,
+// as Navidrome's web page does: POST /api/playlist/{id}/image, field "image".
+suspend fun SubsonicClient.setPlaylistPicture(id: String, bytes: ByteArray, fileName: String): PictureChange = pictureCall(id) { url ->
+    val body = MultipartBody.Builder()
+        .setType(MultipartBody.FORM)
+        .addFormDataPart("image", fileName, bytes.toRequestBody("application/octet-stream".toMediaType()))
+        .build()
+    Request.Builder().url(url).post(body)
+}
+
+// Takes the playlist's own picture away: Navidrome's made one shows again.
+suspend fun SubsonicClient.removePlaylistPicture(id: String): PictureChange = pictureCall(id) { url -> Request.Builder().url(url).delete() }
+
+private suspend fun SubsonicClient.pictureCall(id: String, request: (okhttp3.HttpUrl) -> Request.Builder): PictureChange = withContext(Dispatchers.IO) {
+    runCatching {
+        val token = nativeToken() ?: return@runCatching PictureChange.Failed
+        val url = baseUrl.newBuilder().addPathSegments("api/playlist").addPathSegment(id).addPathSegment("image").build()
+        ter0Http.newCall(request(url).header("x-nd-authorization", "Bearer $token").build()).execute().use { response ->
+            when {
+                response.isSuccessful -> PictureChange.Done
+                response.code == 403 -> PictureChange.Refused
+                else -> PictureChange.Failed
+            }
+        }
+    }.getOrElse {
+        System.err.println("ter0music: the playlist's picture not changed (${it.javaClass.simpleName})")
+        PictureChange.Failed
+    }
+}
+
 // The ids of the playlists with a picture of their own (uploaded, or from
 // an address), or null when the server doesn't say: not Navidrome, an
 // older one, an API key sign-in, or no answer.
 suspend fun SubsonicClient.playlistsWithOwnPicture(): Set<String>? = withContext(Dispatchers.IO) {
     runCatching {
-        val (user, password) = ter0SignIn() ?: return@runCatching null
-        val login = Request.Builder()
-            .url(baseUrl.newBuilder().addPathSegments("auth/login").build())
-            .post(buildJsonObject { put("username", user); put("password", password) }.toString().toByteArray().toRequestBody("application/json".toMediaType()))
-            .build()
-        val token = ter0Http.newCall(login).execute().use { response ->
-            if (!response.isSuccessful) return@runCatching null
-            (NativeJson.parseToJsonElement(response.body.string()) as? JsonObject)?.get("token")?.jsonPrimitive?.contentOrNull
-        } ?: return@runCatching null
+        val token = nativeToken() ?: return@runCatching null
         val list = Request.Builder()
             .url(baseUrl.newBuilder().addPathSegments("api/playlist").addQueryParameter("_start", "0").addQueryParameter("_end", "100000").build())
             .header("x-nd-authorization", "Bearer $token")

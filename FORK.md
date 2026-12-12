@@ -120,4 +120,5 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ui/NowPlayingBar.kt`: `SongZone` (with `stacked`), `LiveSongZone`, `Transport`, `ProgressLine`, `MoreButton`, `VolumeButton` internal, for the strip.
 - `ui/SidePanels.kt` QueueHeader: `QueueButtons` (`Brand.QUEUE_BUTTONS`).
 - Test `ui/Ter0ShotsTest.kt` draws ter0music's window (TER0_SHOTS=1, run alone, XDG folders pointed elsewhere).
+- `pages/DetailPages.kt`: the playlist header's picture inside `EditableCover` (ter0/CoverEditing.kt). `subsonic/NavidromeNative.kt`: `setPlaylistPicture`, `removePlaylistPicture` (Navidrome's `/api/playlist/{id}/image`).
 

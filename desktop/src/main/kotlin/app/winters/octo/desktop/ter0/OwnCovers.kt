@@ -19,6 +19,13 @@ object OwnCovers {
 
     fun has(id: String): Boolean = id in ids
 
+    // Bumped to read the list again now (after a picture is changed here).
+    private var asked by mutableStateOf(0)
+
+    fun readAgain() {
+        asked++
+    }
+
     // Read again whenever a playlist's picture or the list changes, so a
     // cover uploaded in Navidrome shows once the app hears of it.
     @Composable
@@ -26,7 +33,7 @@ object OwnCovers {
         if (!Brand.OWN_PLAYLIST_COVERS) return
         val client = app.connection?.client ?: return
         val key = app.playlists.map { Triple(it.id, it.coverArt, it.changed) }
-        LaunchedEffect(client, key) {
+        LaunchedEffect(client, key, asked) {
             client.playlistsWithOwnPicture()?.let { ids = it }
         }
     }
