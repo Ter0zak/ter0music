@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
+import app.winters.octo.desktop.queue.ResumeOffer
+import app.winters.octo.design.Glyph
+import app.winters.octo.design.IconAction
+import app.winters.octo.design.IconSize
 import app.winters.octo.design.GlassField
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
@@ -115,6 +119,43 @@ fun QuickTiles(app: AppState, albums: List<Album>) {
     }
 }
 
+private val TileArt = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp)
+
+@Composable
+private fun Modifier.homeTile() = background(OctoColors.SurfaceRaised.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+
+@Composable
+fun ResumeRow(app: AppState, offer: ResumeOffer) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = Space.Xl).homeTile().padding(end = Space.Xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.M),
+    ) {
+        Cover(offer.remote.current?.coverArt, Modifier.size(56.dp), shape = TileArt, placeholder = OctoIcons.Songs)
+        Column(Modifier.weight(1f)) {
+            val caption = offer.device?.let { "Pick up where you left off on $it" } ?: "Pick up where you left off"
+            CutTxt(caption, DesktopType.meta, OctoColors.TextMuted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CutTxt(offer.title, DesktopType.emphasis, modifier = Modifier.weight(1f, fill = false))
+                offer.artist?.let { CutTxt(" · $it", DesktopType.body, OctoColors.TextSecondary, Modifier.weight(1f, fill = false)) }
+            }
+        }
+        Row(
+            Modifier.background(OctoColors.Accent.copy(alpha = 0.13f), RoundedCornerShape(6.dp))
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Button) { app.queueSync.take(offer) }
+                .padding(horizontal = Space.L, vertical = Space.M),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+        ) {
+            Glyph(OctoIcons.Play, size = IconSize.Table, tint = OctoColors.Accent)
+            Txt("Resume", DesktopType.emphasis, OctoColors.Accent)
+        }
+        IconAction(OctoIcons.Close, "Dismiss resume suggestion", { app.queueSync.dismiss(offer) },
+            iconSize = IconSize.Table, tint = OctoColors.TextSecondary)
+    }
+}
+
 private class Tile(val title: String, val picture: @Composable (Modifier, Shape) -> Unit, val open: () -> Unit)
 
 @Composable
@@ -122,12 +163,12 @@ private fun QuickTile(tile: Tile, modifier: Modifier) {
     Row(
         modifier
             .height(56.dp)
-            .background(OctoColors.SurfaceRaised.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+            .homeTile()
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = tile.open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        tile.picture(Modifier.size(56.dp), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp))
+        tile.picture(Modifier.size(56.dp), TileArt)
         Spacer(Modifier.width(Space.M))
         CutTxt(tile.title, DesktopType.emphasis, OctoColors.TextPrimary, Modifier.weight(1f).padding(end = Space.M))
     }

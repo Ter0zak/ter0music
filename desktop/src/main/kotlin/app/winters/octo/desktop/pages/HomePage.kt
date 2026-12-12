@@ -3,6 +3,7 @@ package app.winters.octo.desktop.pages
 import app.winters.octo.desktop.ter0.MixesShelf
 import app.winters.octo.desktop.ter0.offersSection
 import app.winters.octo.desktop.ter0.QuickTiles
+import app.winters.octo.desktop.ter0.ResumeRow
 import app.winters.octo.desktop.ter0.GreetingTitle
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Ter0Settings
@@ -151,7 +152,7 @@ fun HomePage(app: AppState, visit: Visit) {
                 })
             }
         }
-        app.queueSync.offer?.let { offer -> item(key = "resume") { ResumeCard(app, offer) } }
+        app.queueSync.offer?.let { offer -> item(key = "resume") { if (Brand.HOME_RESUME_ROW) ResumeRow(app, offer) else ResumeCard(app, offer) } }
         when {
             home == null && failure != null -> item(key = "failed") { FailedLine("Couldn't read Home from your server. $failure", store::retry) }
             home == null -> item(key = "loading") { LoadingLine() }

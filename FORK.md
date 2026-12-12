@@ -203,3 +203,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 
 ### 1.2.1
 - `ui/Sidebar.kt`: live lists filtered by `isNavidromeCopy`; `ui/LiveListParts.kt` row height and picture from `sidebarRows`.
+
+### 1.2.2
+- `pages/HomePage.kt` uses `ResumeRow` from `ter0/Greeting.kt` when `Brand.HOME_RESUME_ROW` is enabled. It shares the quick tiles' styling and uses the existing queue actions.

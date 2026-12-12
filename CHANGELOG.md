@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.2
+
+- On Home, “Pick up where you left off” now lines up with the album and
+  playlist tiles, with even spacing above and below. Use Resume to load
+  the saved queue or × to dismiss the suggestion.
+
 ## 1.2.1
 
 - A smart playlist edited with "Edit smart rules" no longer shows a second,

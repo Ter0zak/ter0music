@@ -92,6 +92,8 @@ object Brand {
     // Latin letters find names in Hangul and kana (Romanize.kt).
     val ROMANIZED_SEARCH: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    val HOME_RESUME_ROW: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     // Home's New releases shelf, by full release date (NewReleases.kt).
     val NEW_RELEASES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 

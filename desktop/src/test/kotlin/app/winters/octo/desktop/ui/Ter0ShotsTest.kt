@@ -1,7 +1,16 @@
 package app.winters.octo.desktop.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import app.winters.octo.design.LocalTyping
+import app.winters.octo.design.ProvideOctoTheme
+import app.winters.octo.design.TypingState
+import app.winters.octo.theme.resolvePalette
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.nav.Page
+import app.winters.octo.theme.AccentChoice
+import app.winters.octo.theme.ThemeChoice
 import app.winters.octo.desktop.ter0.followTyping
 import javax.swing.SwingUtilities
 import org.junit.Assume.assumeTrue
@@ -17,6 +26,39 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun homeWithResume() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        val library = PolishData.library(100)
+        PolishShotsTest.Rig(folder, library).use { rig ->
+            val song = library.songs.first()
+            rig.server.answer("getPlayQueue",
+                """"playQueue":{"entry":[${song.json()}],"current":"${song.id}","position":10000,"changed":"2026-12-01T10:00:00Z","changedBy":"Phone"}""")
+            rig.signIn()
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            for (size in listOf(PolishShotsTest.Size.Hd, PolishShotsTest.Size.Min)) {
+                val scene = ImageComposeScene(size.width, size.height, Density(size.density)) {
+                    ProvideOctoTheme(palette) {
+                        CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                    }
+                }
+                try {
+                    rig.shot(scene, "ter0/${size.label}-resume", 2_500)
+                    val sync = rig.app.queueSync
+                    val offer = checkNotNull(sync.offer)
+                    if (size == PolishShotsTest.Size.Min) {
+                        SwingUtilities.invokeAndWait { sync.dismiss(offer) }
+                        rig.shot(scene, "ter0/${size.label}-dismissed", 1_000)
+                        check(sync.offer == null)
+                    }
+                } finally {
+                    scene.close()
+                }
+            }
+        }
+    }
 
     @Test
     fun drawTheWindow() {
