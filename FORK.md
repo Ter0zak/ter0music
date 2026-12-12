@@ -16,6 +16,7 @@ updates from upstream can be reviewed and merged with care.
 | `desktop/.../desktop/ter0/Brand.kt` | Name, id, About credit, switches (no self-update, no desktop-entry registration) |
 | `desktop/.../desktop/ter0/Ter0Icon.kt` | Draws ter0music's icon in place of the octopus |
 | `desktop/.../desktop/ter0/Ter0Tray.kt` | Native KDE tray (StatusNotifierItem + dbusmenu): right-click menu with Restart, transparent icon, left-click shows/hides, middle-click play/pause, wheel = volume |
+| `desktop/.../desktop/ter0/PlaylistSort.kt` | Playlist sort button and menu on the sidebar; `Ter0Settings` (our own `ter0.json` beside Octo's settings) |
 | `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager) |
 | `desktop-design/.../design/ter0/Ter0Words.kt` | Shows "ter0music" for the word "Octo" in on-screen text |
 | `desktop/icons/ter0music.svg`, `.png`; `desktop/src/main/resources/ter0music-*.svg` | Icon artwork (original) |
@@ -30,6 +31,10 @@ updates from upstream can be reviewed and merged with care.
 | `system/LinkRegistration.kt` | Desktop entry name `ter0music.desktop` |
 | `system/SystemIntegration.kt` | Linux desktop-entry and `octo://` registration off (`Brand.REGISTER_DESKTOP_ENTRY`); Linux tray is `Ter0Tray` (falls back to `AwtTray`) |
 | `system/Tray.kt` | `AwtTray` implements `ShownTray`; `KeptTray` takes a `ShownTray` (4 lines) |
+| `ui/Sidebar.kt` | Live radio row behind `Brand.LIVE_RADIO`; playlists sorted by `sortPlaylists`; `PlaylistSortButton` beside "+" (3 lines) |
+| `pages/HomePage.kt` | Live radio shelf behind `Brand.LIVE_RADIO` |
+| `pages/RadioStationsSection.kt` | Settings > Radio: live radio cards behind `Brand.LIVE_RADIO` |
+| `pages/CrashReportsPage.kt` | "Report on GitHub" goes to `Brand.ISSUES_REPO` (`ter0Issue`) |
 | `system/SystemPrefs.kt` | Close to tray on by default (`Brand.CLOSE_TO_TRAY`) |
 | `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |
 | `settings/Places.kt` | Linux folders `~/.config/ter0music`, `~/.cache/ter0music` |
@@ -47,7 +52,8 @@ updates from upstream can be reviewed and merged with care.
 - Updated for our names: DesktopDeviceTest, SettingsStoreTest, LinkRegistrationTest,
   MprisObjectTest, PackagingGuardsTest, SettingsWindowsTest, FamilyWebTest (subsonic),
   SystemFilesTest (close to tray on by default).
-- Ours: `ter0/Ter0TrayTest` (menu, tooltip, and a live D-Bus check, skipped without a tray host).
+- `Brand.LIVE_RADIO` is on under `ter0.upstreamLook`, so Octo's live radio tests still run.
+- Ours: `ter0/PlaylistSortTest`, `ter0/Ter0TrayTest` (menu, tooltip, and a live D-Bus check, skipped without a tray host).
 - Skipped with a reason: three DesktopUpdatesTest cases (no self-updates).
 - **Known to fail on this machine on untouched Octo too** (fonts and graphics
   differ from upstream's machines; not caused by ter0music):

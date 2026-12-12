@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.sortPlaylists
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.PlaylistSortButton
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.pages.capsMiddle
 import app.winters.octo.desktop.pages.serverUpdateWaits
 import androidx.compose.runtime.CompositionLocalProvider
@@ -183,7 +187,7 @@ fun Sidebar(
                     item(key = "p:${place.label}") { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } }
                 }
                 // Live radio from the radio catalog, on any server.
-                item(key = "p:live-radio") { NavRow(LIVE_RADIO, OctoIcons.Radio, lit == SidebarItem.Top(Page.LiveRadio), rail) { go(Page.LiveRadio) } }
+                if (Brand.LIVE_RADIO) item(key = "p:live-radio") { NavRow(LIVE_RADIO, OctoIcons.Radio, lit == SidebarItem.Top(Page.LiveRadio), rail) { go(Page.LiveRadio) } }
                 // Only an Octo server imports; the page itself says when one is too old to.
                 if (app.connection?.isOcto == true) {
                     item(key = "p:imports") { NavRow("Import", OctoIcons.Download, lit == SidebarItem.Top(Page.Imports), rail) { go(Page.Imports) } }
@@ -201,7 +205,7 @@ fun Sidebar(
             val fromOcto = octoLists(app.playlists, listener, isOcto).flatMap { it.second }
             val own = app.playlists.filter { it !in fromOcto }
             val upkeep = own.filter { it.octoUpkeep }
-            val mine = own.filterNot { it.octoUpkeep }
+            val mine = sortPlaylists(own.filterNot { it.octoUpkeep }, Ter0Settings.playlistSort)
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
             val rows = sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
@@ -215,6 +219,7 @@ fun Sidebar(
                 frame.foldedGroups,
                 action = {
                     val pointer = LocalPointer.current
+                    PlaylistSortButton(app, ControlSize)
                     IconAction(OctoIcons.AddToLibrary, "New playlist, folder or live list", { showNewListMenu(app, pointer.point) }, size = ControlSize, iconSize = IconSize.Table, tint = OctoColors.TextSecondary)
                 },
                 // Playlists dropped on the group's name leave their folders.
