@@ -46,8 +46,8 @@ updates from upstream can be reviewed and merged with care.
 | `pages/AboutRows.kt` | About card: ter0music name and the Octo Player credit (a few lines) |
 | `desktop-design/.../Basics.kt` (`Txt`), `Tooltips.kt` (`CutTxt`) | Text passes through `ter0Words` |
 | `subsonic/.../SubsonicClient.kt`, `Family.kt` | Client name Navidrome sees: `ter0music` |
-| `gradle.properties` | Octo's Discord app id removed |
-| `desktop/build.gradle.kts` | `brandName`; Linux package/folder/icon names; `--add-opens` for the window class; tests run with `ter0.upstreamLook=true` |
+| `gradle.properties` | Octo's Discord app id removed; `ter0Version` (ter0music's own version, see CHANGELOG.md) |
+| `desktop/build.gradle.kts` | `brandName`; version from `ter0Version`; Linux package/folder/icon names; `--add-opens` for the window class; tests run with `ter0.upstreamLook=true` |
 
 ## Audio engine (Rust, `audio-engine/`)
 | File | Change |

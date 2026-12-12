@@ -56,7 +56,9 @@ val releaseParts = releaseVersion?.let { version ->
     if (octoBuild == null || octoBuild > 65535) throw GradleException("A release needs -PoctoBuild=<commit count>, at most 65535, for the MSI's version")
     Triple(major, minor, patch)
 }
-val desktopVersion = releaseVersion ?: "1.0.${octoBuild ?: 0}"
+// ter0music: its own version, from gradle.properties (ter0Version), raised for each build handed over.
+val ter0Version = (findProperty("ter0Version") as String?)?.takeIf(String::isNotBlank)?.trim()
+val desktopVersion = releaseVersion ?: ter0Version ?: "1.0.${octoBuild ?: 0}"
 val packageNumbers = releaseParts?.let { (major, minor, patch) -> "$major.$minor.$patch" } ?: desktopVersion
 val msiNumbers = releaseParts?.let { (major, minor, _) -> "$major.$minor.$octoBuild" } ?: desktopVersion
 
