@@ -1,0 +1,129 @@
+package app.winters.octo.desktop.ter0
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.winters.octo.design.Corner
+import app.winters.octo.design.Glyph
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.MenuRow
+import app.winters.octo.design.MenuSeparator
+import app.winters.octo.design.MenuTitle
+import app.winters.octo.design.OctoIcons
+import app.winters.octo.design.OctoTooltip
+import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.playlistSongs
+import app.winters.octo.desktop.nav.SettingsKey
+import app.winters.octo.desktop.pages.ActionRow
+import app.winters.octo.desktop.pages.SettingsCard
+import app.winters.octo.desktop.pages.SwitchRow
+import app.winters.octo.desktop.ui.LocalPointer
+import app.winters.octo.desktop.ui.onRightClick
+import app.winters.octo.subsonic.Playlist
+import kotlinx.coroutines.launch
+
+// The sidebar's entries as the listener keeps them: some hidden, and each
+// group's in their own order. A right click on an entry moves it up or
+// down or hides it; Settings > Appearance > Sidebar shows them again.
+object SidebarLayout {
+    // Every entry that can be hidden, by group, in Octo's order.
+    val Library = listOf("Songs", "Albums", "Artists", "Genres", "Library health")
+    val Yours = listOf("Recently played", "Recently added")
+    const val FAVOURITES = "Favorites"
+
+    fun shows(name: String): Boolean = name !in Ter0Settings.sidebarHidden
+
+    // `items` without the hidden ones, in the listener's order (those it
+    // never placed keep Octo's order, after the placed ones).
+    fun <T> arrange(items: List<T>, name: (T) -> String): List<T> {
+        val order = Ter0Settings.sidebarOrder
+        return items.filter { shows(name(it)) }.sortedBy { order.indexOf(name(it)).let { at -> if (at < 0) Int.MAX_VALUE else at } }
+    }
+
+    // `name` one place up (-1) or down (1) among `shown`, its group as shown.
+    fun move(name: String, shown: List<String>, by: Int) {
+        val at = shown.indexOf(name)
+        val to = at + by
+        if (at < 0 || to !in shown.indices) return
+        val next = shown.toMutableList().apply { add(to, removeAt(at)) }
+        Ter0Settings.sidebar(order = Ter0Settings.sidebarOrder.filterNot { it in shown } + next)
+    }
+
+    fun hide(name: String, hidden: Boolean) {
+        Ter0Settings.sidebar(hidden = if (hidden) Ter0Settings.sidebarHidden + name else Ter0Settings.sidebarHidden - name)
+    }
+}
+
+const val SIDEBAR_CARD = "Sidebar"
+
+// A sidebar entry with its right-click menu: move up, move down, hide, and
+// the way to Settings to show hidden ones again.
+@Composable
+fun SidebarEntry(app: AppState, name: String, shown: List<String>, row: @Composable () -> Unit) {
+    val pointer = LocalPointer.current
+    Box(
+        Modifier.onRightClick {
+            app.popups.showAt(pointer.point) { close ->
+                val at = shown.indexOf(name)
+                MenuTitle(name)
+                MenuRow("Move up", { SidebarLayout.move(name, shown, -1); close() }, OctoIcons.Ascending, enabled = at > 0)
+                MenuRow("Move down", { SidebarLayout.move(name, shown, 1); close() }, OctoIcons.Descending, enabled = at in 0 until shown.lastIndex)
+                MenuRow("Hide from the sidebar", { SidebarLayout.hide(name, true); close() }, OctoIcons.Conceal)
+                MenuSeparator()
+                MenuRow("Sidebar settings", { close(); app.openSettings(SettingsKey.Look, SIDEBAR_CARD) }, OctoIcons.Settings)
+            }
+        },
+    ) { row() }
+}
+
+// Settings > Appearance > Sidebar: a switch for each entry, and Octo's order back.
+@Composable
+fun SidebarCard() {
+    SettingsCard(SIDEBAR_CARD, OctoIcons.Library) {
+        (listOf(SidebarLayout.FAVOURITES) + SidebarLayout.Library + SidebarLayout.Yours).forEach { name ->
+            SwitchRow(name, null, SidebarLayout.shows(name)) { on -> SidebarLayout.hide(name, !on) }
+        }
+        ActionRow("Original order", "Puts the entries back in the order they came in. A right click on an entry moves it.", "Reset", { Ter0Settings.sidebar(order = emptyList()) }, enabled = Ter0Settings.sidebarOrder.isNotEmpty())
+    }
+}
+
+// A playlist's cover in the sidebar: a click plays the playlist (the name
+// still opens it), with a play sign over the cover under the pointer.
+@Composable
+fun PlayableCover(app: AppState, playlist: Playlist, enabled: Boolean, cover: @Composable () -> Unit) {
+    if (!enabled) return cover()
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    OctoTooltip("Play") {
+        Box(
+            Modifier
+                .hoverable(hover)
+                .clickable(role = Role.Button) {
+                    app.scope.launch {
+                        val songs = runCatching { app.playlistSongs(playlist.id) }.getOrDefault(emptyList())
+                        if (songs.isNotEmpty()) app.play(songs, source = playlist.name)
+                    }
+                }
+                .semantics { contentDescription = "Play ${playlist.name}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            cover()
+            if (hovered) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.5f), Corner.ArtSShape))
+                Glyph(OctoIcons.Play, size = IconSize.Table, tint = Color.White)
+            }
+        }
+    }
+}

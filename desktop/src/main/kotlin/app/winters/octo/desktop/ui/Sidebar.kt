@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.PlayableCover
+import app.winters.octo.desktop.ter0.SidebarEntry
+import app.winters.octo.desktop.ter0.SidebarLayout
 import app.winters.octo.desktop.ter0.playlistDropBeside
 import androidx.compose.foundation.layout.width
 import app.winters.octo.desktop.ter0.LocalFolderRow
@@ -185,14 +188,16 @@ fun Sidebar(
                     item(key = "charts") { NavRow("Charts", OctoIcons.Star, lit == SidebarItem.Top(Page.Charts), rail) { go(Page.Charts) } }
                 }
             }
-            group(app, "library", "Library", rail, frame.foldedGroups) {
-                LibraryPlaces.filter { Brand.FOLDERS_PAGE || it.page != Page.Folders }.forEach { place ->
-                    item(key = "p:${place.label}") { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } }
+            val library = LibraryPlaces.filter { Brand.FOLDERS_PAGE || it.page != Page.Folders }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
+            if (library.isNotEmpty()) group(app, "library", "Library", rail, frame.foldedGroups) {
+                library.forEach { place ->
+                    item(key = "p:${place.label}") { SidebarEntry(app, place.label, library.map { it.label }) { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } } }
                 }
             }
+            val yours = YourPlaces.filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
             group(app, "yours", "Your music", rail, frame.foldedGroups) {
-                YourPlaces.filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.forEach { place ->
-                    item(key = "p:${place.label}") { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } }
+                yours.forEach { place ->
+                    item(key = "p:${place.label}") { SidebarEntry(app, place.label, yours.map { it.label }) { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } } }
                 }
                 // Live radio from the radio catalog, on any server.
                 if (Brand.LIVE_RADIO) item(key = "p:live-radio") { NavRow(LIVE_RADIO, OctoIcons.Radio, lit == SidebarItem.Top(Page.LiveRadio), rail) { go(Page.LiveRadio) } }
@@ -236,7 +241,7 @@ fun Sidebar(
                 // Playlists dropped on the group's name leave their folders.
                 dropPlaylists = if (tree == null) null else ({ dropped -> app.placePlaylists(dropped.map { it.id }, null) }),
             ) {
-                if (Brand.FAVOURITES_AS_PLAYLIST) item(key = "ter0:favourites") { FavouritesRow(app, lit == SidebarItem.Top(Page.Favourites), rail) }
+                if (Brand.FAVOURITES_AS_PLAYLIST && SidebarLayout.shows(SidebarLayout.FAVOURITES)) item(key = "ter0:favourites") { SidebarEntry(app, SidebarLayout.FAVOURITES, listOf(SidebarLayout.FAVOURITES)) { FavouritesRow(app, lit == SidebarItem.Top(Page.Favourites), rail) } }
                 // Live lists first, each with its own mark (LiveListParts.kt).
                 items(liveLists, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
                 items(rows, key = { it.key }) { row ->
@@ -608,7 +613,7 @@ private fun PlaylistRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
                 ) {
-                    PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape)
+                    PlayableCover(app, playlist, Brand.SIDEBAR_LAYOUT && !rail) { PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape) }
                     if (!rail) {
                         CompositionLocalProvider(LocalKeyboardHere provides (here && keyboard)) { CutTxt(YearFolders.shown(playlist.name), DesktopType.body, if (selected || picked) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f)) }
                         if (pinned) Glyph(OctoIcons.Pinned, size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)

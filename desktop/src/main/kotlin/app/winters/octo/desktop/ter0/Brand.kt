@@ -71,6 +71,9 @@ object Brand {
     val PLAYER_STRIP: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val QUEUE_BUTTONS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Sidebar entries hidden and moved by the listener; a playlist's cover there plays it.
+    val SIDEBAR_LAYOUT: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

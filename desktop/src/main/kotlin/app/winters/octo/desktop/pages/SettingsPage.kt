@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.SidebarCard
 import app.winters.octo.desktop.ter0.BackupCard
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
@@ -218,6 +219,7 @@ private fun AppearanceCards(app: AppState, settings: AppSettings) {
         if (Brand.SQUARE_ARTISTS) SwitchRow(ROUND_ARTISTS, "Circles, or rounded squares like the albums.", Ter0Settings.roundArtists) { Ter0Settings.roundArtists(it) }
         if (Brand.SQUARE_ARTISTS) SwitchRow(PLAYLIST_OWNER, "On a playlist's page: by whom, and whether it's public or private.", Ter0Settings.playlistOwner) { Ter0Settings.playlistOwner(it) }
     }
+    if (Brand.SIDEBAR_LAYOUT) SidebarCard()
     SettingsCard("Motion", OctoIcons.Wave) {
         SwitchRow(MOVING_BACKGROUND, "The cover's colors drift behind the full player.", look.wash.moving) { on ->
             wash { it.copy(moving = on) }

@@ -112,6 +112,9 @@ object Ter0Settings {
         val roundArtists: Boolean = false,
         // Who made a playlist, and whether it's public, on its page.
         val playlistOwner: Boolean = false,
+        // Sidebar entries hidden, and the listener's order for them (SidebarLayout.kt).
+        val sidebarHidden: Set<String> = emptySet(),
+        val sidebarOrder: List<String> = emptyList(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -167,6 +170,14 @@ object Ter0Settings {
     val roundArtists: Boolean get() = saved.roundArtists
 
     val playlistOwner: Boolean get() = saved.playlistOwner
+
+    val sidebarHidden: Set<String> get() = saved.sidebarHidden
+    val sidebarOrder: List<String> get() = saved.sidebarOrder
+
+    fun sidebar(hidden: Set<String> = saved.sidebarHidden, order: List<String> = saved.sidebarOrder) {
+        saved = saved.copy(sidebarHidden = hidden, sidebarOrder = order)
+        save()
+    }
 
     fun playlistOwner(on: Boolean) {
         saved = saved.copy(playlistOwner = on)

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.SIDEBAR_CARD
 import app.winters.octo.desktop.ter0.BACKUP_CARD
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
@@ -313,6 +314,9 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             row(PLAYLIST_COVERS_SETTING, listOf("playlist", "cover", "artwork", "mosaic", "picture", "designed"), "Designed covers, or the covers of their albums")
             if (Brand.SQUARE_ARTISTS) row(ROUND_ARTISTS, listOf("artist", "circle", "round", "square", "picture", "photo"), "Circles, or rounded squares like the albums")
             if (Brand.SQUARE_ARTISTS) row(PLAYLIST_OWNER, listOf("playlist", "owner", "public", "private", "by", "made"), "By whom, and whether it's public, on a playlist's page")
+        }
+        if (Brand.SIDEBAR_LAYOUT) {
+            card(SIDEBAR_CARD, keywords = listOf("sidebar", "hide", "reorder", "order", "entries", "songs", "albums", "artists", "genres"), summary = "Hide sidebar entries, or put them back in order")
         }
         card("Motion", keywords = listOf("animation", "animations", "moving"), listed = false) {
             row("Moving full player background", listOf("player", "animated", "moving", "motion", "colours", "colors", "live background", "drift"), "The cover's colors drift behind the full player")

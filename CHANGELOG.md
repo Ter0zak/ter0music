@@ -22,6 +22,12 @@ features, the last one for fixes.
   ter0music's settings to a file; Import puts them back, finding playlists
   by name if their ids changed. A copy is also kept each day, the last 14,
   in ~/.config/ter0music/backups.
+- **Sidebar your way**: right-click Songs, Albums, Artists, Genres, Library
+  health, Recently played, Recently added or Favorites to move it up or
+  down, or hide it. Settings › Appearance › Sidebar shows hidden ones again
+  and resets the order. A group with everything hidden goes away.
+- **A playlist's cover in the sidebar plays it** (a play sign shows over it
+  under the pointer); the name still opens it.
 
 ## 0.3.3
 
