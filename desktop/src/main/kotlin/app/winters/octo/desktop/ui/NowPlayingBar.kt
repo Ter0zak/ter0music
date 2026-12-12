@@ -210,10 +210,10 @@ private const val PlayerDrop = "player"
 // The song's title (which opens its album), the artist as a link, and the
 // heart, or the "+" for a song found online.
 @Composable
-private fun SongZone(app: AppState, song: Song?) {
+internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
         // Far enough apart that the title and the artist are two targets.
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(if (stacked) Space.Xxs else Space.Xs)) {
             if (song == null) {
                 Txt("Nothing playing", DesktopType.emphasis, OctoColors.TextMuted)
             } else {
@@ -233,7 +233,7 @@ private fun SongZone(app: AppState, song: Song?) {
                         },
                     )
                 }
-                ArtistAlbumLine(app, song)
+                ArtistAlbumLine(app, song, stacked)
             }
         }
         // A song found online can't be a favorite; its "+" adds it to the
@@ -258,7 +258,7 @@ private fun SongZone(app: AppState, song: Song?) {
 // A station's title (the song on air, or the station), "Artist ·
 // Station" under it, and the heart for the song on air.
 @Composable
-private fun LiveSongZone(app: AppState, song: Song, live: LiveNow) {
+internal fun LiveSongZone(app: AppState, song: Song, live: LiveNow) {
     // The button sits on the title's line.
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
@@ -271,7 +271,7 @@ private fun LiveSongZone(app: AppState, song: Song, live: LiveNow) {
 
 // Shuffle, back, play, next and repeat.
 @Composable
-private fun Transport(app: AppState, state: PlayerState) {
+internal fun Transport(app: AppState, state: PlayerState) {
     val song = state.current?.song
     Row(Modifier.padding(horizontal = Space.M), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
         IconAction(
@@ -304,7 +304,7 @@ private fun Transport(app: AppState, state: PlayerState) {
 // The progress line, with the time played on the left and, on the right,
 // the time left (or the song's length; a click swaps).
 @Composable
-private fun ProgressLine(app: AppState, state: PlayerState) {
+internal fun ProgressLine(app: AppState, state: PlayerState) {
     var lineLength by remember { mutableFloatStateOf(0f) }
     val position by rememberPosition(app.player, lineLength)
     val settings by app.settings.state.collectAsState()
@@ -387,7 +387,7 @@ private fun UtilityZone(app: AppState, state: PlayerState, compact: Boolean = fa
 // from it, its details (with its format) and the mini player. Lit while a
 // timer is set.
 @Composable
-private fun MoreButton(app: AppState, state: PlayerState, compact: Boolean) {
+internal fun MoreButton(app: AppState, state: PlayerState, compact: Boolean) {
     var anchor by remember { mutableStateOf(IntRect.Zero) }
     val sleep by app.sleep.state.collectAsState()
     val timing = sleep != SleepState.Off
@@ -591,7 +591,7 @@ private fun outputIcon(name: String?): ImageVector {
 // opens a line to drag and Mute.
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun VolumeButton(app: AppState, volume: Float) {
+internal fun VolumeButton(app: AppState, volume: Float) {
     var anchor by remember { mutableStateOf(IntRect.Zero) }
     // The volume before muting, to go back to.
     val before = remember { mutableFloatStateOf(0.8f) }

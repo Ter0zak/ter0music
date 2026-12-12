@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.StripHeight
+import app.winters.octo.desktop.ter0.PlayerStrip
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.OwnCovers
 import app.winters.octo.desktop.ter0.TitleHomeLogo
@@ -557,7 +559,7 @@ private fun SignedInFrame(app: AppState, backdrop: HazeState, parts: FrameFocus)
                     }
                 }
                 Seam(vertical = true)
-                CompositionLocalProvider(LocalBottomRoom provides FrameSize.Player + FrameSize.PlayerGap, LocalFrameBackdrop provides backdrop) {
+                CompositionLocalProvider(LocalBottomRoom provides (if (Brand.PLAYER_STRIP) Space.None else FrameSize.Player + FrameSize.PlayerGap), LocalFrameBackdrop provides backdrop) {
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         // The page is glass's backdrop too, over the window's colours, so
                         // the floating player (and menus over the page) frost what
@@ -621,7 +623,11 @@ private fun SignedInFrame(app: AppState, backdrop: HazeState, parts: FrameFocus)
             // trade places it moves with the slot's edge to where it ends.
             val start = slot + FrameSize.Hairline
             val end = shown.panel?.let { it + FrameSize.Hairline } ?: Space.None
-            Box(Modifier.fillMaxSize().padding(start = start, end = end)) {
+            if (Brand.PLAYER_STRIP) {
+                Box(Modifier.fillMaxSize().padding(start = start, end = end)) {
+                    DownloadsPill(app, backdrop, Modifier.align(Alignment.BottomEnd).padding(end = Space.Page, bottom = Space.M))
+                }
+            } else Box(Modifier.fillMaxSize().padding(start = start, end = end)) {
                 val ends = playerWidth(shown.page, window)
                 val width = lerp(playerWidth(fit.page, window), playerWidth(listFit.page, window), across)
                 PlayerBar(app, backdrop, Modifier.align(Alignment.BottomCenter).padding(bottom = FrameSize.PlayerGap).width(width).height(FrameSize.Player).part(parts, parts.player, app), compact = playerIsCompact(ends))
@@ -632,6 +638,11 @@ private fun SignedInFrame(app: AppState, backdrop: HazeState, parts: FrameFocus)
                 val pillBottom = if (beside) FrameSize.PlayerGap + (FrameSize.Player - DownloadsPillHeight) / 2 else FrameSize.PlayerGap + FrameSize.Player + Space.M
                 DownloadsPill(app, backdrop, Modifier.align(Alignment.BottomEnd).padding(end = Space.Page, bottom = pillBottom))
             }
+        }
+        // The strip along the foot, under the sidebar, the page and the panel.
+        if (Brand.PLAYER_STRIP) {
+            Seam(vertical = false)
+            PlayerStrip(app, backdrop, Modifier.fillMaxWidth().height(StripHeight).part(parts, parts.player, app))
         }
     }
 }

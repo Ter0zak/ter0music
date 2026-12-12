@@ -115,3 +115,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ui/Sidebar.kt` PlaylistRow: `playlistDropBeside(app, …)` in place of `playlistReorderTarget` (the same with Octo's folders).
 - `pages/DetailPages.kt`: owner and public through `PlaylistFacts.owner`. `pages/SettingsPage.kt`/`SettingsIndex.kt`: its switch.
 
+### 0.4.0
+- `ui/Shell.kt`: with `Brand.PLAYER_STRIP`, no bottom room for a floating player, the floating player left out, and `PlayerStrip` (ter0/PlayerStrip.kt) under the frame after a seam.
+- `ui/NowPlayingBar.kt`: `SongZone` (with `stacked`), `LiveSongZone`, `Transport`, `ProgressLine`, `MoreButton`, `VolumeButton` internal, for the strip.
+- `ui/SidePanels.kt` QueueHeader: `QueueButtons` (`Brand.QUEUE_BUTTONS`).
+- Test `ui/Ter0ShotsTest.kt` draws ter0music's window (TER0_SHOTS=1, run alone, XDG folders pointed elsewhere).
+

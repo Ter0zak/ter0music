@@ -66,6 +66,11 @@ object Brand {
     val SQUARE_ARTISTS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val REFRESH_BUTTON: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // The player as a strip along the window's foot, Sonor's way, in place
+    // of the floating bar; the queue's clearing and Autoplay as buttons.
+    val PLAYER_STRIP: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val QUEUE_BUTTONS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

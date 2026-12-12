@@ -3,6 +3,17 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.0
+
+- **The player is a strip along the bottom**, Sonor's way, under the
+  sidebar, the page and the panel: the cover and the song on the left (title,
+  artist, and the album on its own line, then the heart), the controls over
+  the progress line in the middle, and on the right the quality, Lyrics,
+  Queue and Info, the volume (always a line now; click the speaker to mute)
+  and More. In a narrow window the panels move into More.
+- **Queue buttons**: Autoplay (lit while on), Clear upcoming and Remove
+  played sit on the queue's summary line; Ctrl+Z brings cleared songs back.
+
 ## 0.3.3
 
 - **Folders, the way you'd expect**: drop a playlist (or a folder) between
