@@ -135,6 +135,11 @@ object Ter0Settings {
         val playedPlaylists: List<String> = emptyList(),
         // Octo server shelves and Discovery radio shown (OctoExtras.kt).
         val octoExtras: Boolean = false,
+        // Read-only Last.fm for the Stats page (LastFm.kt): a username and the
+        // user's own API key, kept here and nowhere else.
+        val lastFmUser: String = "",
+        val lastFmKey: String = "",
+        val statsSource: StatsSource = StatsSource.Library,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -217,6 +222,20 @@ object Ter0Settings {
     val playedPlaylists: List<String> get() = saved.playedPlaylists
 
     val octoExtras: Boolean get() = saved.octoExtras
+
+    val lastFmUser: String get() = saved.lastFmUser
+    val lastFmKey: String get() = saved.lastFmKey
+    val statsSource: StatsSource get() = saved.statsSource
+
+    fun lastFm(user: String = saved.lastFmUser, key: String = saved.lastFmKey) {
+        saved = saved.copy(lastFmUser = user, lastFmKey = key)
+        save()
+    }
+
+    fun statsSource(source: StatsSource) {
+        saved = saved.copy(statsSource = source)
+        save()
+    }
 
     fun octoExtras(on: Boolean) {
         saved = saved.copy(octoExtras = on)

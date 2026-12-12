@@ -3,6 +3,25 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.1.0
+
+- **Year in review** (Stats › Year in review): this year so far, with your
+  top artist up large, song of the year, plays per month (the busiest
+  lit), and your top artists, albums and songs.
+- **Last.fm stats**: put your Last.fm username and API key in Settings ›
+  Plays and sync › Last.fm (read only), and Stats gets a "Navidrome /
+  Last.fm" switch: your Last.fm top artists, albums and songs for the last 7
+  days, 30 days, 12 months or all time, and Year in review from Last.fm too.
+  What's in your library opens or plays here; the rest opens on Last.fm.
+  Only the public API key is used, so nothing is ever written to Last.fm.
+- **Downloaded** (sidebar › Your music): everything kept on this computer,
+  how much space it takes, Play and Shuffle; it plays without a connection.
+  Keep music with right-click › Download / Keep offline, or Settings ›
+  Streaming and downloads.
+- **Edit smart rules**: right-click a Navidrome smart playlist made
+  elsewhere › Edit smart rules opens its rules in ter0music's editor;
+  right-click › Update on Navidrome saves them back to the same playlist.
+
 ## 1.0.0
 
 The first official version.

@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.editSmartRules
+import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.octoExtrasOn
 import app.winters.octo.desktop.ter0.SonicRows
 import app.winters.octo.ui.family.offersRemoveOn
@@ -593,6 +596,11 @@ fun ColumnScope.PlaylistMenu(app: AppState, playlist: Playlist, close: () -> Uni
                 else -> CollectionRow(app, action, { app.playlistSongs(playlist.id) }, close) {}
             }
         }
+    }
+    // ter0music: a Navidrome smart playlist's rules, in the live-list editor (ter0/SmartPlaylists.kt).
+    if (Brand.SMART_PLAYLISTS && playlist.id in SmartRules.rules) {
+        MenuSeparator()
+        MenuRow("Edit smart rules", { close(); app.editSmartRules(playlist) }, OctoIcons.Filter)
     }
 }
 

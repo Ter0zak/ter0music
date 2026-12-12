@@ -169,3 +169,32 @@ fun fullestDates(body: String): Map<String, String>? {
     }.toMap()
 }
 
+
+// The rules of every smart playlist the account can see, by playlist id
+// (Navidrome's own list, GET /api/playlist); null when it can't be read.
+suspend fun SubsonicClient.smartPlaylistRules(): Map<String, JsonObject>? = withContext(Dispatchers.IO) {
+    runCatching {
+        val token = nativeToken() ?: return@runCatching null
+        val list = Request.Builder()
+            .url(baseUrl.newBuilder().addPathSegments("api/playlist").addQueryParameter("_start", "0").addQueryParameter("_end", "100000").build())
+            .header("x-nd-authorization", "Bearer $token")
+            .build()
+        ter0Http.newCall(list).execute().use { response ->
+            if (!response.isSuccessful) return@runCatching null
+            smartRulesOf(response.body.string())
+        }
+    }.getOrElse {
+        System.err.println("ter0music: smart playlist rules not read (${it.javaClass.simpleName})")
+        null
+    }
+}
+
+// The playlists in Navidrome's list that have rules.
+fun smartRulesOf(body: String): Map<String, JsonObject> {
+    val records = NativeJson.parseToJsonElement(body) as? JsonArray ?: return emptyMap()
+    return records.mapNotNull { it as? JsonObject }.mapNotNull { record ->
+        val id = record["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val rules = record["rules"] as? JsonObject ?: return@mapNotNull null
+        if (rules["all"] == null && rules["any"] == null) null else id to rules
+    }.toMap()
+}

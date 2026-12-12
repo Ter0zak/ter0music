@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.SmartRules
+import app.winters.octo.desktop.ter0.DownloadedPage
 import app.winters.octo.desktop.ter0.FollowPlayedPlaylists
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Sonic
@@ -904,6 +906,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
         CoverTints.Follow(app)
         Sonic.Follow(app)
         FollowPlayedPlaylists(app)
+        SmartRules.Follow(app)
         AlbumDates.Follow(app)
         if (app.connection != null) {
             // In Settings it is always the way out, to Home when Settings
@@ -1034,6 +1037,7 @@ private fun PageFor(app: AppState, visit: Visit) {
         Page.Favourites -> FavouritesPage(app, visit)
         Page.History -> HistoryPage(app, visit)
         Page.Stats -> StatsPage(app, visit)
+        Page.Downloaded -> DownloadedPage(app, visit)
         Page.RecentlyAdded -> RecentlyAddedPage(app, visit)
         Page.LibraryHealth -> LibraryHealthPage(app, visit)
         Page.Imports -> ImportPage(app, visit)

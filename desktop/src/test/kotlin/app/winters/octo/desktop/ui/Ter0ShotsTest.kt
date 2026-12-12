@@ -6,6 +6,8 @@ import app.winters.octo.desktop.ter0.followTyping
 import javax.swing.SwingUtilities
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.StatsPeriod
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
@@ -69,6 +71,13 @@ class Ter0ShotsTest {
                         SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Home) }
                         rig.shot(scene, "ter0/${size.label}-home-new", 2_000)
                         rig.reset(scene)
+                        SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Downloaded) }
+                        rig.shot(scene, "ter0/${size.label}-downloaded", 1_500)
+                        rig.reset(scene)
+                        SwingUtilities.invokeAndWait { Ter0Settings.statsPeriod(StatsPeriod.Review); rig.app.navigator.go(Page.Stats) }
+                        rig.shot(scene, "ter0/${size.label}-review", 2_000)
+                        rig.reset(scene)
+                        SwingUtilities.invokeAndWait { Ter0Settings.statsPeriod(StatsPeriod.AllTime) }
                         SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Stats) }
                         rig.shot(scene, "ter0/${size.label}-stats", 2_000)
                         rig.reset(scene)

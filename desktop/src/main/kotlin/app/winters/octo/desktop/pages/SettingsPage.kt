@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.LastFmCard
 import app.winters.octo.desktop.ter0.OctoExtrasCard
 import app.winters.octo.desktop.ter0.GreetingCard
 import app.winters.octo.desktop.ter0.CoverSizeRow
@@ -284,6 +285,7 @@ private fun ListeningCards(app: AppState, settings: AppSettings) {
         ) { on -> app.settings.update { it.copy(listening = it.listening.copy(syncQueue = on)) } }
     }
     BackupCard(app)
+    if (Brand.STATS_PAGE) LastFmCard()
 }
 
 // Where lyrics come from and how they bloom, then their timing.

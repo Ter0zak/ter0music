@@ -198,7 +198,7 @@ fun Sidebar(
                     item(key = "p:${place.label}") { SidebarEntry(app, place.label, library.map { it.label }) { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } } }
                 }
             }
-            val yours = (YourPlaces + if (Brand.STATS_PAGE) listOf(Place(Page.Stats, "Stats", OctoIcons.Wave)) else emptyList()).filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
+            val yours = (YourPlaces + if (Brand.STATS_PAGE) listOf(Place(Page.Stats, "Stats", OctoIcons.Wave), Place(Page.Downloaded, "Downloaded", OctoIcons.Downloaded)) else emptyList()).filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
             group(app, "yours", "Your music", rail, frame.foldedGroups) {
                 yours.forEach { place ->
                     item(key = "p:${place.label}") { SidebarEntry(app, place.label, yours.map { it.label }) { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } } }

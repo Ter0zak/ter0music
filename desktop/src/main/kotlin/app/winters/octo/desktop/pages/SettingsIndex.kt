@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.LAST_FM_CARD
 import app.winters.octo.desktop.ter0.OCTO_EXTRAS
 import app.winters.octo.desktop.ter0.COVER_SIZE
 import app.winters.octo.desktop.ter0.NEW_RELEASES_SETTING
@@ -295,6 +296,12 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             card(BACKUP_CARD, keywords = listOf("backup", "back up", "export", "import", "restore", "folders"), summary = "Back up or restore your playlist folders and order")
             row("Back up", listOf("backup", "export", "save", "folders", "order"), "Folders, custom order and settings to a file")
             row("Restore", listOf("restore", "import", "folders", "order"), "Put them back from a backup")
+        }
+    }
+    if (Brand.STATS_PAGE) page(SettingsKey.Listening) {
+        card(LAST_FM_CARD, keywords = listOf("last.fm", "lastfm", "api key", "stats", "scrobbles", "year in review")) {
+            row("Last.fm username", listOf("last.fm", "lastfm", "profile", "username"), "For the Stats page's Last.fm view")
+            row("Last.fm API key", listOf("api key", "last.fm", "lastfm"), "Only the public key; nothing is written to Last.fm")
         }
     }
     page(SettingsKey.Look) {

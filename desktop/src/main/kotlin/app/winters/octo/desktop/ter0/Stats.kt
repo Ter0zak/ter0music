@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.ui.PageLoadingLine
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.clickable
@@ -64,21 +68,31 @@ import kotlinx.serialization.Serializable
 // this computer, which start when ter0music first played).
 
 @Serializable
-enum class StatsPeriod(val label: String) { AllTime("All time"), Year("This year"), Month("This month"), Week("Last 7 days") }
+enum class StatsPeriod(val label: String, val lastFmLabel: String) {
+    AllTime("All time", "All time"),
+    Year("This year", "Last 12 months"),
+    Month("This month", "Last 30 days"),
+    Week("Last 7 days", "Last 7 days"),
+    Review("Year in review", "Year in review"),
+}
+
+// Where the Stats page counts from.
+@Serializable
+enum class StatsSource(val label: String) { Library("Navidrome"), LastFm("Last.fm") }
 
 // Where a stretch begins, in milliseconds; null for all time.
 fun StatsPeriod.from(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Long? = when (this) {
     StatsPeriod.AllTime -> null
-    StatsPeriod.Year -> today.withDayOfYear(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    StatsPeriod.Year, StatsPeriod.Review -> today.withDayOfYear(1).atStartOfDay(zone).toInstant().toEpochMilli()
     StatsPeriod.Month -> today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
     StatsPeriod.Week -> today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 // One line of a top list: what it is, under it, its picture, how many
 // plays, and the page it opens (an artist, an album) or the song it plays.
-class StatItem(val title: String, val sub: String?, val coverArt: String?, val plays: Long, val open: Page? = null, val song: Song? = null)
+class StatItem(val title: String, val sub: String?, val coverArt: String?, val plays: Long, val open: Page? = null, val song: Song? = null, val url: String? = null)
 
-class StatsView(
+data class StatsView(
     val plays: Long,
     val heardMs: Long,
     val songs: Int,
@@ -86,6 +100,8 @@ class StatsView(
     val topSongs: List<StatItem>,
     val topArtists: List<StatItem>,
     val topAlbums: List<StatItem>,
+    // Plays in each month of the year so far (Year in review).
+    val months: List<Long> = emptyList(),
 )
 
 private fun plays(n: Long) = if (n == 1L) "1 play" else "$n plays"
@@ -142,60 +158,149 @@ fun listenedText(ms: Long): String {
     return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
 }
 
+// Plays per month of `year` in this computer's log, January to the last month with any.
+fun localMonths(log: List<LoggedPlay>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<Long> {
+    val counts = LongArray(today.monthValue)
+    log.forEach { play ->
+        val day = java.time.Instant.ofEpochMilli(play.at).atZone(zone).toLocalDate()
+        if (day.year == today.year && day.monthValue <= today.monthValue) counts[day.monthValue - 1]++
+    }
+    return counts.toList()
+}
+
 @Composable
 fun StatsPage(app: AppState, visit: Visit) {
     val list = rememberListState(app.navigator, visit)
     val period = Ter0Settings.statsPeriod
+    val lastFmReady = Ter0Settings.lastFmUser.isNotBlank() && Ter0Settings.lastFmKey.isNotBlank()
+    val source = if (lastFmReady) Ter0Settings.statsSource else StatsSource.Library
+    val fromLastFm = source == StatsSource.LastFm
     // The lists shown whole (their top 50), by a click on their title.
     var open by remember { mutableStateOf(emptySet<String>()) }
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
+    var problem by remember { mutableStateOf<String?>(null) }
     WithLibrary(app) { index ->
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
             .collectAsState(app.player.state.value.current?.song?.id)
-        val view by produceState<StatsView?>(null, index, period, playing) {
+        val view by produceState<StatsView?>(null, index, period, source, if (fromLastFm) null else playing) {
+            value = null
+            problem = null
             value = withContext(Dispatchers.IO) {
-                val names = index.artists.associate { it.id to it.name }
-                val pictures = index.artists.filter { !it.coverArt.isNullOrBlank() }.associate { it.id to it.coverArt }
-                val from = period.from()
-                if (from == null) {
-                    allTimeStats(index.songs, names::get, count = 50, artistPicture = pictures::get)
+                if (fromLastFm) {
+                    try {
+                        lastFmStats(LastFm(app.http, Ter0Settings.lastFmUser.trim(), Ter0Settings.lastFmKey.trim()), period, index)
+                    } catch (e: Exception) {
+                        problem = e.message ?: "Last.fm couldn't be read."
+                        StatsView(0, 0, 0, 0, emptyList(), emptyList(), emptyList())
+                    }
                 } else {
-                    periodStats(app.plays.log()?.read().orEmpty(), from, index.songs.associateBy { it.id }, names::get, count = 50, artistPicture = pictures::get)
+                    val names = index.artists.associate { it.id to it.name }
+                    val pictures = index.artists.filter { !it.coverArt.isNullOrBlank() }.associate { it.id to it.coverArt }
+                    val from = period.from()
+                    if (from == null) {
+                        allTimeStats(index.songs, names::get, count = 50, artistPicture = pictures::get)
+                    } else {
+                        val log = app.plays.log()?.read().orEmpty()
+                        periodStats(log, from, index.songs.associateBy { it.id }, names::get, count = 50, artistPicture = pictures::get)
+                            .let { if (period == StatsPeriod.Review) it.copy(months = localMonths(log)) else it }
+                    }
                 }
             }
         }
         val shown = view
+        fun openItem(item: StatItem) {
+            item.open?.let(app.navigator::go) ?: item.url?.let { app.openUrl(it) }
+        }
         LazyColumn(Modifier.fillMaxSize().scrollbar(list), list, contentPadding = PaddingValues(start = PageSide, end = PageSide, top = Space.L, bottom = Space.Xl)) {
             item(key = "head") {
                 PageHeader(
-                    "Your stats",
-                    detail = if (period == StatsPeriod.AllTime) "Every device, from Navidrome's play counts." else "Played on this computer (counted since ter0music first played).",
-                    control = { GlazeSegments(StatsPeriod.entries, period, { it.label }, { Ter0Settings.statsPeriod(it) }) },
-                    actions = if (shown == null || shown.topSongs.isEmpty()) null else ({
+                    if (period == StatsPeriod.Review) "${LocalDate.now().year} in review" else "Your stats",
+                    detail = when {
+                        fromLastFm -> "From your Last.fm profile (${Ter0Settings.lastFmUser.trim()}), every device you scrobble from."
+                        period == StatsPeriod.AllTime -> "Every device, from Navidrome's play counts."
+                        else -> "Played on this computer (counted since ter0music first played)."
+                    },
+                    control = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.S)) {
+                            GlazeSegments(StatsPeriod.entries, period, { if (fromLastFm) it.lastFmLabel else it.label }, { Ter0Settings.statsPeriod(it) })
+                            if (lastFmReady) GlazeSegments(StatsSource.entries, source, { it.label }, { Ter0Settings.statsSource(it) })
+                        }
+                    },
+                    actions = if (shown == null || shown.topSongs.none { it.song != null }) null else ({
                         val songs = shown.topSongs.mapNotNull { it.song }
                         PlayAndShuffle({ app.play(songs, source = "Your top songs") }, { app.play(songs, shuffle = true, source = "Your top songs") })
                     }),
                 )
             }
-            if (shown == null) return@LazyColumn
-            if (shown.plays == 0L) {
-                item(key = "none") { NothingHere("Nothing played yet", if (period == StatsPeriod.AllTime) "Play something and it counts here." else "Nothing played on this computer in this stretch.") }
+            if (shown == null) {
+                item(key = "loading") { PageLoadingLine(if (fromLastFm) "Asking Last.fm" else "Counting") }
                 return@LazyColumn
             }
+            problem?.let { words -> item(key = "problem") { NothingHere("Last.fm couldn't be read", "$words Check the username and API key in Settings › Plays and sync.") } }
+            if (shown.plays == 0L && problem == null) {
+                item(key = "none") { NothingHere("Nothing played yet", if (period == StatsPeriod.AllTime) "Play something and it counts here." else "Nothing played in this stretch.") }
+                return@LazyColumn
+            }
+            if (problem != null) return@LazyColumn
+            if (period == StatsPeriod.Review) item(key = "review") { ReviewHero(app, shown) { openItem(it) } }
             item(key = "facts") {
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), horizontalArrangement = Arrangement.spacedBy(Space.Xl * 2)) {
                     Fact("%,d".format(shown.plays), "plays")
-                    Fact(listenedText(shown.heardMs), "listened")
+                    Fact((if (fromLastFm) "≈ " else "") + listenedText(shown.heardMs), "listened")
                     Fact("%,d".format(shown.songs), "songs")
                     Fact("%,d".format(shown.artists), "artists")
                 }
             }
-            section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> item.open?.let(app.navigator::go) }
-            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }) { item -> item.open?.let(app.navigator::go) }
+            section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> openItem(item) }
+            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }) { item -> openItem(item) }
             section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }) { item ->
                 val songs = shown.topSongs.mapNotNull { it.song }
-                item.song?.let { song -> app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") }
+                val song = item.song
+                if (song != null) app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") else openItem(item)
+            }
+        }
+    }
+}
+
+private val MonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+// Year in review's top: your top artist large, the busiest month, and the
+// plays of each month as bars.
+@Composable
+private fun ReviewHero(app: AppState, view: StatsView, onOpen: (StatItem) -> Unit) {
+    val top = view.topArtists.firstOrNull()
+    Column(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalArrangement = Arrangement.spacedBy(Space.L)) {
+        if (top != null) {
+            Row(
+                Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { onOpen(top) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.Xl),
+            ) {
+                Cover(top.coverArt, Modifier.size(160.dp), shape = ArtistShapes.card, placeholder = OctoIcons.Artist)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
+                    Txt("Your top artist", DesktopType.meta, OctoColors.TextSecondary)
+                    Txt(top.title, DesktopType.pageTitle.copy(fontSize = 40.sp), OctoColors.TextPrimary, maxLines = 1)
+                    Txt(top.sub.orEmpty(), DesktopType.body, OctoColors.TextSecondary)
+                    view.topSongs.firstOrNull()?.let { Txt("Song of the year: ${it.title}", DesktopType.body, OctoColors.TextPrimary, maxLines = 1) }
+                }
+            }
+        }
+        val months = view.months
+        if (months.any { it > 0 }) {
+            val best = months.indices.maxBy { months[it] }
+            Txt("Busiest month: ${java.time.Month.of(best + 1).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} (${if (months[best] == 1L) "1 play" else "%,d plays".format(months[best])})", DesktopType.emphasis, OctoColors.TextPrimary)
+            val most = months.max().coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(Space.S), verticalAlignment = Alignment.Bottom) {
+                months.forEachIndexed { at, n ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                        Box(
+                            Modifier.fillMaxWidth().height((96f * n / most).dp.coerceAtLeast(2.dp))
+                                .background(if (at == best) OctoColors.Accent else OctoColors.SurfaceRaised, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                        )
+                        Txt(MonthNames[at], DesktopType.meta, OctoColors.TextMuted)
+                    }
+                }
             }
         }
     }

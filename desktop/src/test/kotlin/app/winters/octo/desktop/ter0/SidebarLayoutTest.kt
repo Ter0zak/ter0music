@@ -47,7 +47,7 @@ class SidebarLayoutTest {
     fun eachGroupKeepsItsOwnOrder() {
         SidebarLayout.move("Recently added", SidebarLayout.arrange(SidebarLayout.Yours) { it }, -1)
         SidebarLayout.move("Albums", shown(), -1)
-        assertEquals(listOf("Recently added", "Recently played", "Stats"), SidebarLayout.arrange(SidebarLayout.Yours) { it })
+        assertEquals(listOf("Recently added", "Recently played", "Stats", "Downloaded"), SidebarLayout.arrange(SidebarLayout.Yours) { it })
         assertEquals(listOf("Albums", "Songs", "Artists", "Genres", "Library health"), shown())
     }
 }

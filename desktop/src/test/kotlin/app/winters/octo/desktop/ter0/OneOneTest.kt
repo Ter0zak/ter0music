@@ -1,0 +1,113 @@
+package app.winters.octo.desktop.ter0
+
+import app.winters.octo.desktop.library.LibraryIndex
+import app.winters.octo.desktop.listening.LoggedPlay
+import app.winters.octo.desktop.listening.LoggedSong
+import app.winters.octo.desktop.nav.Page
+import app.winters.octo.desktop.offline.KeptFile
+import app.winters.octo.query.LibraryQuery
+import app.winters.octo.query.QueryField
+import app.winters.octo.query.QueryMatch
+import app.winters.octo.query.QueryOp
+import app.winters.octo.query.QueryRule
+import app.winters.octo.query.QuerySort
+import app.winters.octo.subsonic.Artist
+import app.winters.octo.subsonic.Song
+import app.winters.octo.subsonic.smartRulesOf
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// 1.1.0: Last.fm stats, Year in review, smart rules read back, Downloaded.
+class OneOneTest {
+    private val index = LibraryIndex(
+        listOf(Song("s1", "BEBE", artist = "STAYC", artistId = "a1", duration = 180)),
+        emptyList(),
+        listOf(Artist("a1", "STAYC", coverArt = "ar-a1")),
+    )
+
+    @Test
+    fun lastFmChartsMatchTheLibrary() {
+        val artists = lfmEntries(Json.parseToJsonElement("""[{"name":"STAYC","playcount":"3029","url":"u1"},{"name":"Nobody Here","playcount":"5","url":"u2"}]"""))
+        val single = lfmEntries(Json.parseToJsonElement("""{"name":"BEBE","playcount":"386","artist":{"#text":"STAYC"}}"""))
+        val view = lastFmView(artists, emptyList(), single, 4000, null, null, index)
+        assertEquals(Page.Artist("a1", "STAYC"), view.topArtists[0].open)
+        assertEquals("u2", view.topArtists[1].url)
+        assertEquals("s1", view.topSongs[0].song?.id)
+        assertEquals(4000L * 180_000, view.heardMs)
+    }
+
+    @Test
+    fun lastFmIsAskedReadOnlyAndItsErrorsAreSaid() {
+        MockWebServer().use { server ->
+            server.start()
+            val lfm = LastFm(OkHttpClient(), "ter0zak", "k3y", server.url("/2.0/").toString())
+            server.enqueue(MockResponse.Builder().body("""{"topartists":{"artist":[{"name":"STAYC","playcount":"10"}],"@attr":{"total":"259"}}}""").build())
+            server.enqueue(MockResponse.Builder().body("""{"topalbums":{"album":[]}}""").build())
+            server.enqueue(MockResponse.Builder().body("""{"toptracks":{"track":[],"@attr":{"total":"3372"}}}""").build())
+            server.enqueue(MockResponse.Builder().body("""{"user":{"playcount":"53500"}}""").build())
+            val view = lastFmStats(lfm, StatsPeriod.AllTime, index)
+            assertEquals(53500L, view.plays)
+            assertEquals(259, view.artists)
+            val first = server.takeRequest()
+            assertEquals("user.gettopartists", first.url.queryParameter("method"))
+            assertEquals("overall", first.url.queryParameter("period"))
+            assertNull(first.url.queryParameter("sk"))
+            server.enqueue(MockResponse.Builder().code(403).body("""{"error":10,"message":"Invalid API key"}""").build())
+            val error = runCatching { lfm.call("user.getinfo") }.exceptionOrNull()
+            assertEquals("Last.fm: Invalid API key", error?.message)
+        }
+    }
+
+    @Test
+    fun smartRulesComeBackAsTheyWent() {
+        val query = LibraryQuery(
+            rules = listOf(
+                QueryRule(QueryField.Favourite, QueryOp.Is, flag = true),
+                QueryRule(QueryField.Rating, QueryOp.AtLeast, number = 4),
+                QueryRule(QueryField.Year, QueryOp.Between, number = 2015, to = 2019),
+                QueryRule(QueryField.Genre, QueryOp.Contains, text = "K-Pop"),
+                QueryRule(QueryField.LastPlayed, QueryOp.InTheLast, days = 30),
+            ),
+            match = QueryMatch.Any,
+            sort = QuerySort("MostPlayed", descending = true),
+            limit = 100,
+        )
+        val rules = navidromeRules(query).first!!
+        val (back, left) = queryFromNavidrome(rules)
+        assertEquals(query, back)
+        assertEquals(emptyList<String>(), left)
+        val listed = smartRulesOf("""[{"id":"p1","name":"Top","rules":$rules},{"id":"p2","name":"Plain"}]""")
+        assertEquals(setOf("p1"), listed.keys)
+        val (_, odd) = queryFromNavidrome(Json.parseToJsonElement("""{"all":[{"inPlaylist":{"id":"x"}}]}""") as JsonObject)
+        assertEquals(1, odd.size)
+    }
+
+    @Test
+    fun downloadedListsWhatIsKeptForThisServer() {
+        val files = listOf(KeptFile("srv", "s1", "a.flac", 50L shl 20), KeptFile("srv", "gone", "b.flac", 1L shl 20, title = "Old", artist = "Someone"), KeptFile("other", "s9", "c.flac"))
+        val songs = downloadedSongs(files, "srv", index.songs.associateBy { it.id })
+        assertEquals(listOf("gone", "s1"), songs.map { it.id })
+        assertEquals("Old", songs[0].title)
+        assertEquals("1.5 GB", sizeText(3L shl 29))
+    }
+
+    @Test
+    fun yearInReviewCountsMonths() {
+        val zone = ZoneId.of("America/New_York")
+        val today = LocalDate.of(2026, 3, 10)
+        fun at(month: Int) = LocalDate.of(2026, month, 5).atStartOfDay(zone).toInstant().toEpochMilli()
+        val song = LoggedSong("s1", "BEBE")
+        val log = listOf(LoggedPlay(at(1), 1, song), LoggedPlay(at(3), 1, song), LoggedPlay(at(3), 1, song), LoggedPlay(LocalDate.of(2025, 12, 1).atStartOfDay(zone).toInstant().toEpochMilli(), 1, song))
+        assertEquals(listOf(1L, 0L, 2L), localMonths(log, today, zone))
+        assertTrue(StatsPeriod.Review.from(today, zone)!! > 0)
+    }
+}

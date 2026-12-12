@@ -190,3 +190,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `packaging/install.sh`: launcher and desktop entry set `MALLOC_ARENA_MAX=2`.
 
 - Kept from the archive: `.github/workflows/desktop-installers.yml` (manual-only), since Octo's tests find the repo root by `.github/workflows` and check that file. `ColorLiteralsTest` no longer lists the archived `app` module; `LibraryJsonTest`'s artist has `roles`.
+
+### 1.1.0
+- Stats (ter0/Stats.kt, ter0/LastFm.kt): `StatsPeriod.Review`, `StatsSource`, Last.fm read-only client; `LastFmCard` in `pages/SettingsPage.kt` ListeningCards and `pages/SettingsIndex.kt`.
+- Downloaded (ter0/Downloaded.kt): `Page.Downloaded` in `nav/Navigator.kt` (and its sidebar item), `ui/Shell.kt` page host, `queue/QueueNames.kt`, `ui/Sidebar.kt` place.
+- Smart rules (`subsonic/NavidromeNative.kt` `smartPlaylistRules`; ter0/SmartPlaylists.kt `queryFromNavidrome`, `SmartRules`, `editSmartRules`): `ui/Menus.kt` playlist menu row; `SmartRules.Follow` in `ui/Shell.kt`.
+
