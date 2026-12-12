@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.WindowSpot
 import kotlinx.serialization.Serializable
 
@@ -8,7 +9,7 @@ import kotlinx.serialization.Serializable
 data class SystemPrefs(
     // Closing the window keeps Octo playing in the tray (the menu bar on
     // macOS) instead of quitting.
-    val closeToTray: Boolean = false,
+    val closeToTray: Boolean = Brand.CLOSE_TO_TRAY,
     // A system notification with each new song.
     val nowPlayingNotices: Boolean = false,
     // Whether the mini player was open, and where it was.

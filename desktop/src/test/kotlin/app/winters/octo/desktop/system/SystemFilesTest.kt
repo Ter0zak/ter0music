@@ -33,7 +33,7 @@ class SystemFilesTest {
     @Test
     fun systemSettingsDefaultToOff() {
         val defaults = AppSettings().system
-        assertFalse(defaults.closeToTray)
+        assertTrue(defaults.closeToTray) // ter0music: on by default (Brand.CLOSE_TO_TRAY)
         assertFalse(defaults.nowPlayingNotices)
         assertFalse(defaults.miniPlayerOpen)
         val file = File(folder.root, "settings.json")

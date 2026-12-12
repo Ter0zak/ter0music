@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.ShownTray
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -166,19 +167,19 @@ class TrayKeeper(
 // Octo's icon in the system tray, made on AWT by hand. A new icon is made
 // for every try, and every tray call is guarded, since AWT throws on tray
 // calls while the tray is away.
-class AwtTray(private val onAction: (TrayAction) -> Unit) : TrayHost {
+class AwtTray(private val onAction: (TrayAction) -> Unit) : ShownTray {
     private var icon: TrayIcon? = null
     private var image: Image? = null
     private var tooltip = "Octo"
     private var entries: List<TrayEntry> = emptyList()
 
     // Passes on the system's word that its tray is there (true) or gone.
-    fun listen(heard: (Boolean) -> Unit) {
+    override fun listen(heard: (Boolean) -> Unit) {
         runCatching { SystemTray.getSystemTray().addPropertyChangeListener("systemTray") { heard(it.newValue != null) } }
     }
 
     // What the icon shows, kept for the next icon made too.
-    fun show(image: Image, tooltip: String, entries: List<TrayEntry>) {
+    override fun show(image: Image, tooltip: String, entries: List<TrayEntry>) {
         val menuChanged = entries != this.entries
         this.image = image
         this.tooltip = tooltip
@@ -237,7 +238,7 @@ private fun screenDensity(): Density = Density(
 // The tray icon kept by `keeper`, with the same picture, menu and tooltip as
 // OctoTray below, drawn at the size Compose's tray uses on Linux.
 @Composable
-fun KeptTray(tray: AwtTray, keeper: TrayKeeper, icon: Painter, now: NowPlaying?, miniPlayerOpen: Boolean, read: CopyRunState? = null) {
+fun KeptTray(tray: ShownTray, keeper: TrayKeeper, icon: Painter, now: NowPlaying?, miniPlayerOpen: Boolean, read: CopyRunState? = null) {
     val image = remember(icon) { icon.toAwtImage(screenDensity(), LayoutDirection.Ltr, Size(22f, 22f)) }
     val entries = trayMenu(now, miniPlayerOpen)
     val tooltip = trayTooltip(now, read)

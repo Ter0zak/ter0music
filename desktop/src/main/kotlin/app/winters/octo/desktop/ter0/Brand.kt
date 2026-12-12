@@ -20,4 +20,7 @@ object Brand {
     // Octo registers itself as a launcher and as the octo:// link handler.
     // ter0music's package installs its own launcher, and needs no links.
     const val REGISTER_DESKTOP_ENTRY = false
+
+    // Closing the window leaves ter0music playing in the tray (Octo's default is off).
+    const val CLOSE_TO_TRAY = true
 }

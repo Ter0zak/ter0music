@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Ter0Restart
+import app.winters.octo.desktop.ter0.Ter0Tray
+import app.winters.octo.desktop.ter0.ShownTray
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.library.LibraryState
 import app.winters.octo.desktop.pages.openFamilyLink
@@ -121,7 +124,7 @@ class SystemIntegration(
     // Windows puts AWT's tray icons back itself when Explorer restarts and
     // the macOS menu bar stays, so both keep Compose's Tray, which also
     // shows their notices.
-    private val keptTray = if (os == DesktopOs.Linux && trayAvailable) AwtTray(::onTray) else null
+    private val keptTray: ShownTray? = if (os == DesktopOs.Linux && trayAvailable) Ter0Tray.forLinux(::onTray, { if (windowVisible) hideWindow() else raise() }, { app.setVolume((app.player.state.value.volume + it).coerceIn(0f, 1f)) }, { if (Ter0Restart.afterExit()) quit() }) ?: AwtTray(::onTray) else null
     private val trayKeeper = keptTray?.let { tray -> TrayKeeper(tray, onGaveUp = ::trayGaveUp).also { keeper -> tray.listen(keeper::hear) } }
 
     // Whether Octo's icon is in the tray now, to bring a hidden window back from.
