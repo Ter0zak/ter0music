@@ -1,7 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
+import java.awt.Window
 
 // ter0music: the window class KDE matches windows to apps by.
 //
@@ -23,5 +25,26 @@ object Ter0Window {
             field.isAccessible = true
             field.set(toolkit, name)
         }.onFailure { System.err.println("ter0music: could not set the window class: $it") }
+    }
+
+    // On X11 / XWayland (Plasma), Octo's maximize button sized the window to
+    // the screen less its panels itself, but Java reads no panels there
+    // (screen insets of 0), so the window went under the panel. Here the
+    // window manager maximizes instead, as Meta+Shift+Up does, and keeps the
+    // panels clear. False elsewhere: Octo's own fill stays.
+    fun managerMaximizes(window: Window): Boolean =
+        window is Frame && Toolkit.getDefaultToolkit().javaClass.name == "sun.awt.X11.XToolkit" &&
+            Toolkit.getDefaultToolkit().isFrameStateSupported(Frame.MAXIMIZED_BOTH)
+
+    // Asks the window manager to maximize `window` or bring it back.
+    fun setMaximized(window: Window, on: Boolean) {
+        val frame = window as? Frame ?: return
+        frame.extendedState = if (on) frame.extendedState or Frame.MAXIMIZED_BOTH else frame.extendedState and Frame.MAXIMIZED_BOTH.inv()
+    }
+
+    // Calls `changed` when the window manager maximizes the window or
+    // brings it back (the button, a shortcut, a double click, a drag).
+    fun followMaximized(window: Window, changed: (Boolean) -> Unit) {
+        window.addWindowStateListener { e -> changed(e.newState and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH) }
     }
 }

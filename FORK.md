@@ -18,7 +18,7 @@ updates from upstream can be reviewed and merged with care.
 | `desktop/.../desktop/ter0/Ter0Tray.kt` | Native KDE tray (StatusNotifierItem + dbusmenu): right-click menu with Restart, transparent icon, left-click shows/hides, middle-click play/pause, wheel = volume |
 | `desktop/.../desktop/ter0/PlaylistSort.kt` | Playlist sort button and menu on the sidebar, custom order by drag and drop; `Ter0Settings` (our own `ter0.json` beside Octo's settings) |
 | `desktop/.../desktop/ter0/PlayCounts.kt` | Play counts that go up as songs are heard (Octo showed the count from when the page loaded) |
-| `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager) |
+| `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager); maximize through the window manager |
 | `desktop-design/.../design/ter0/Ter0Words.kt` | Shows "ter0music" for the word "Octo" in on-screen text |
 | `desktop/icons/ter0music.svg`, `.png`; `desktop/src/main/resources/ter0music-*.svg` | Icon artwork (original) |
 
@@ -38,6 +38,7 @@ updates from upstream can be reviewed and merged with care.
 | `pages/CrashReportsPage.kt` | "Report on GitHub" goes to `Brand.ISSUES_REPO` (`ter0Issue`) |
 | `listening/PlayReporter.kt` | A counted play raises `PlayCounts` |
 | `ui/SongTable.kt`, `library/SongFacts.kt`, `library/SongFilters.kt` | Plays column, Info panel, and plays sort/filter read `PlayCounts.of` |
+| `window/Frame.kt` | On X11/XWayland the window manager maximizes (`Ter0Window.managerMaximizes`), so the window leaves the Plasma panel clear (6 lines) |
 | `system/SystemPrefs.kt` | Close to tray on by default (`Brand.CLOSE_TO_TRAY`) |
 | `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |
 | `settings/Places.kt` | Linux folders `~/.config/ter0music`, `~/.cache/ter0music` |

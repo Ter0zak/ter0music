@@ -11,6 +11,8 @@ features, the last one for fixes.
 - **Songs play at their own sample rate:** 44.1, 48, 96 kHz… instead of
   everything converted to 48 kHz. A short gap only when the rate changes.
   Needs PipeWire's allowed rates (set up 2026-12-12).
+- **Maximize respects the Plasma panel:** the title bar's maximize button asks
+  KWin, like Meta+Shift+Up, instead of covering the panel.
 - Version numbers are ter0music's own (this file).
 
 ## 0.1.0

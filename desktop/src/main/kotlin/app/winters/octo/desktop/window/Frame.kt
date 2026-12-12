@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.window
 
+import app.winters.octo.desktop.ter0.Ter0Window
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
@@ -116,6 +117,9 @@ class Frame(private val window: Window, private val state: WindowState) {
     private var restoreTo: Rectangle? = null
     private var filled: Rectangle? = null
 
+    // ter0music: on Plasma the window manager maximizes (ter0/Ter0Window.kt).
+    private val managed = Ter0Window.managerMaximizes(window)
+
     init {
         // A filled window follows its screen: moved to another one by the
         // system, a screen unplugged, or the resolution or taskbar changed.
@@ -128,6 +132,7 @@ class Frame(private val window: Window, private val state: WindowState) {
             override fun windowActivated(e: WindowEvent?) = refitLater()
         })
         window.addPropertyChangeListener("graphicsConfiguration") { refitLater() }
+        if (managed) Ter0Window.followMaximized(window) { maximized = it }
     }
 
     fun toggleMaximized() = if (maximized) restore() else maximize()
@@ -135,7 +140,7 @@ class Frame(private val window: Window, private val state: WindowState) {
     fun maximize() {
         if (maximized) return
         restoreTo = window.bounds
-        fill(usableArea())
+        if (managed) Ter0Window.setMaximized(window, true) else fill(usableArea())
         maximized = true
     }
 
@@ -148,6 +153,7 @@ class Frame(private val window: Window, private val state: WindowState) {
     // when most of that place is on no screen any more.
     fun restore() {
         if (!maximized) return
+        if (managed) Ter0Window.setMaximized(window, false)
         restoreTo?.let { before ->
             val min = window.minimumSize
             val spot = restoreSpot(before.toSpot(), screenAreas(), usableArea().toArea(), min.width.toFloat(), min.height.toFloat())
@@ -159,7 +165,7 @@ class Frame(private val window: Window, private val state: WindowState) {
     // Fills the screen again only when its usable area changed, so bounds
     // the system rounds a little never set it off again and again.
     private fun refitLater() {
-        if (!maximized) return
+        if (!maximized || managed) return
         EventQueue.invokeLater {
             if (!maximized) return@invokeLater
             val area = usableArea()
@@ -194,6 +200,7 @@ class Frame(private val window: Window, private val state: WindowState) {
         if (maximized) {
             val wide = window.width
             val back = restoreTo ?: Rectangle(window.x, window.y, 1280, 800)
+            if (managed) Ter0Window.setMaximized(window, false)
             maximized = false
             // Keep the pointer at the same share across the title bar.
             val share = (pointer.x - window.x).toDouble() / wide
