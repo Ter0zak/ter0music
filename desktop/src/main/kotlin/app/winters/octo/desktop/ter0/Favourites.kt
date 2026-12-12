@@ -66,7 +66,7 @@ fun FavouritesCover(modifier: Modifier, shape: Shape) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(OctoIcons.Liked, size = minOf(maxWidth, maxHeight) * 0.46f, tint = Color.White)
+        Glyph(OctoIcons.Liked, size = minOf(maxWidth, maxHeight) * 0.46f, tint = Color.White, exact = true)
     }
 }
 
