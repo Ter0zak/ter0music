@@ -176,8 +176,10 @@ fun Sidebar(
     val picks = remember { SidebarPicks() }
     fun go(page: Page) = app.navigator.go(page)
     Column(modifier.then(if (film) Modifier.chromeFilm(backdrop) else Modifier).padding(horizontal = Space.M, vertical = Space.M)) {
-        if (rail) RailSearch(app) else OmniField(app, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(Space.S))
+        if (!Brand.SEARCH_IN_TITLE_BAR) {
+            if (rail) RailSearch(app) else OmniField(app, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Space.S))
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollbar(list), list) {
             if (!Brand.HOME_IN_TITLE_BAR) item(key = "home") { NavRow("Home", OctoIcons.Home, lit == SidebarItem.Top(Page.Home), rail) { go(Page.Home) } }
             // The charts, from an Octo server that has them; asked once per server.

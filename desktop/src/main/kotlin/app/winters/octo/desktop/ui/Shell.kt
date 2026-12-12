@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.TitleSearch
+import app.winters.octo.desktop.ter0.searchListShown
 import app.winters.octo.desktop.ter0.Backups
 import app.winters.octo.desktop.ter0.StripHeight
 import app.winters.octo.desktop.ter0.PlayerStrip
@@ -277,7 +279,7 @@ fun Shell(app: AppState, frame: Frame?, onClose: () -> Unit) {
                         OverArt { FullPlayer(app, Modifier.fillMaxSize().hazeSource(playerBackdrop).part(parts, parts.full, app), top = FrameSize.TitleBar) }
                     }
                 }
-                if (connection != null && app.omnibox.open && !app.fullPlayer) OmniboxOver(app, backdrop)
+                if (connection != null && app.omnibox.open && !app.fullPlayer && searchListShown(app.search?.text)) OmniboxOver(app, backdrop)
                 OverArt(enabled = overArt) { Box(Modifier.part(parts, parts.title, app)) { TitleBar(app, frame, onClose) } }
             }
             // A pop-up keeps the look it opened with until it closes.
@@ -727,7 +729,10 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
                 filledWhenOn = true,
             )
         }
-        Box(Modifier.weight(1f).fillMaxHeight().then(if (frame != null) Modifier.dragsWindow(frame) else Modifier))
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.fillMaxSize().then(if (frame != null) Modifier.dragsWindow(frame) else Modifier))
+            if (Brand.SEARCH_IN_TITLE_BAR && app.connection != null && !app.fullPlayer) TitleSearch(app, Modifier.align(Alignment.Center))
+        }
         if (Brand.SETTINGS_IN_TITLE_BAR) TitleSettingsButtons(app, ink)
         if (frame != null) WindowButtons(frame, onClose, ink)
     }

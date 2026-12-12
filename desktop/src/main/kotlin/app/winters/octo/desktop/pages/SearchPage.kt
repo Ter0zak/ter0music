@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.TopResult
+import app.winters.octo.desktop.ter0.topArtist
 import app.winters.octo.design.RowHeight
 import app.winters.octo.design.ControlHeight
 import app.winters.octo.desktop.ui.LocalKeyColour
@@ -145,13 +148,13 @@ private fun SearchBody(app: AppState, visit: Visit, fits: CardFits) {
         when (state) {
             SearchState.Idle -> {
                 item(key = "idle") { Txt("Type at least two letters in the search field.", OctoType.bodySmall, OctoColors.TextMuted, Modifier.padding(top = Space.Page)) }
-                item(key = "live-radio") { LiveRadioSearchRow(app) }
+                if (Brand.LIVE_RADIO) item(key = "live-radio") { LiveRadioSearchRow(app) }
                 topChart(app, model.tops)
             }
             SearchState.Looking -> item(key = "looking") { LoadingLine("Searching") }
             is SearchState.Failed -> item(key = "failed") { FailedLine(state.message, model::again) }
             is SearchState.Done -> {
-                if (asksForRadio(model.text)) item(key = "live-radio") { LiveRadioSearchRow(app) }
+                if (Brand.LIVE_RADIO && asksForRadio(model.text)) item(key = "live-radio") { LiveRadioSearchRow(app) }
                 before(app, state.found, state.online, fits)
             }
         }
@@ -205,6 +208,8 @@ private fun LazyListScope.before(app: AppState, found: SearchFound, online: Onli
         item(key = "nothing") { NothingHere("Nothing found", "Try other words, or fewer of them.") }
         return
     }
+    val top = if (Brand.SEARCH_IN_TITLE_BAR && model.filter == SearchFilter.All) topArtist(model.text, library.artists) else null
+    if (top != null) item(key = "ter0:top") { TopResult(app, top) }
     if (library.artists.isNotEmpty()) {
         val all = model.filter == SearchFilter.All
         val waiting = look(online, app.wantsOnline(), outside.artists.size) == OutsideLook.Looking

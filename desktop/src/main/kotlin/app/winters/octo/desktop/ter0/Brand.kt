@@ -74,6 +74,11 @@ object Brand {
     // Sidebar entries hidden and moved by the listener; a playlist's cover there plays it.
     val SIDEBAR_LAYOUT: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Spotify's search: the field in the middle of the title bar, and what
+    // is typed shows on the Search page as it is typed (the list under the
+    // field keeps the recent searches and the > commands).
+    val SEARCH_IN_TITLE_BAR: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

@@ -1,6 +1,8 @@
 package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.SidePanel
+import app.winters.octo.desktop.nav.Page
+import app.winters.octo.desktop.ter0.followTyping
 import javax.swing.SwingUtilities
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -27,6 +29,32 @@ class Ter0ShotsTest {
                     SwingUtilities.invokeAndWait { rig.app.showSidePanel(SidePanel.Queue) }
                     rig.shot(scene, "ter0/${size.label}-queue", 1_500)
                     rig.reset(scene)
+                    if (size == PolishShotsTest.Size.Hd) {
+                        SwingUtilities.invokeAndWait {
+                            rig.app.navigator.go(Page.Songs)
+                            rig.app.openSearch()
+                            rig.app.search?.type("holo")
+                            rig.app.followTyping("holo")
+                        }
+                        rig.shot(scene, "ter0/${size.label}-search-box", 1_500)
+                        rig.reset(scene)
+                        SwingUtilities.invokeAndWait {
+                            rig.app.navigator.go(Page.Search)
+                            rig.app.search?.type("ho")
+                        }
+                        rig.shot(scene, "ter0/${size.label}-search-page", 1_500)
+                        rig.reset(scene)
+                        SwingUtilities.invokeAndWait {
+                            rig.app.openSearch()
+                            rig.app.search?.type("radiohead")
+                            rig.app.followTyping("radiohead")
+                        }
+                        rig.shot(scene, "ter0/${size.label}-search-artist", 1_500)
+                        rig.reset(scene)
+                        SwingUtilities.invokeAndWait { rig.app.openSearch() }
+                        rig.shot(scene, "ter0/${size.label}-search-empty", 1_500)
+                        rig.reset(scene)
+                    }
                 }
             }
         }

@@ -28,6 +28,11 @@ features, the last one for fixes.
   and resets the order. A group with everything hidden goes away.
 - **A playlist's cover in the sidebar plays it** (a play sign shows over it
   under the pointer); the name still opens it.
+- **Search like Spotify**: the search box sits in the middle of the top bar
+  (Ctrl+K still reaches it), and what you type shows on the Search page as
+  you type, with All / Songs / Albums / Artists / Playlists. Typing an
+  artist's name puts the artist first as the **Top result**, with Play. The
+  list under the box keeps your recent searches and the > commands.
 
 ## 0.3.3
 

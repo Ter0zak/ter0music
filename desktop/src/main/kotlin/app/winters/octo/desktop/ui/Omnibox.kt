@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.followTyping
+import app.winters.octo.desktop.ter0.searchListShown
 import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.catalog.isExplicit
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -130,7 +132,7 @@ fun OmniField(app: AppState, modifier: Modifier = Modifier) {
             // Tab on from the field shuts its list, as a click elsewhere does.
             .onFocusChanged { if (it.hasFocus) box.open = true else if (box.open) box.open = false }
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || !box.open) return@onPreviewKeyEvent false
+                if (event.type != KeyEventType.KeyDown || !box.open || !searchListShown(model.text)) return@onPreviewKeyEvent false
                 val command = if (app.mac) event.isMetaPressed else event.isCtrlPressed
                 when (event.key) {
                     Key.DirectionDown -> box.move(1, lines.size)
@@ -160,6 +162,7 @@ fun OmniField(app: AppState, modifier: Modifier = Modifier) {
                 model.type(text)
                 box.open = true
                 box.highlight = 0
+                app.followTyping(text)
             },
             Modifier.fillMaxWidth().height(RowHeight.Nav),
             placeholder = "Search",
