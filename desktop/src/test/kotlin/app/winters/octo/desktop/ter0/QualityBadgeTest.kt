@@ -47,4 +47,16 @@ class QualityBadgeTest {
         assertTrue(badgeTip(flac96, RateMatch.Converted, 48_000).startsWith("Converted to 48 kHz"))
         assertEquals("MP3, 320 kbps", badgeTip(mp3, RateMatch.Unknown, null))
     }
+
+    // Tidal's tiers: 24-bit or above 48 kHz is Max, 16-bit at 44.1 or 48 is High.
+    @Test
+    fun tiersFollowTidal() {
+        fun flac(bits: Int?, rate: Int?) = PlayFormat(SongFormat("flac", lossless = true, sampleRate = rate, bits = bits), null)
+        assertEquals(QualityTier.Max, qualityTier(flac(24, 96_000)))
+        assertEquals(QualityTier.Max, qualityTier(flac(24, 44_100)))
+        assertEquals(QualityTier.Max, qualityTier(flac(16, 88_200)))
+        assertEquals(QualityTier.High, qualityTier(flac(16, 44_100)))
+        assertEquals(QualityTier.High, qualityTier(flac(16, 48_000)))
+        assertEquals(QualityTier.Lossy, qualityTier(PlayFormat(SongFormat("mp3", lossless = false, bitRate = 320), null)))
+    }
 }

@@ -3,6 +3,18 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.2.2
+
+- **Scrobble glow**: once a song counts as a play (half the song or four
+  minutes, as Last.fm counts), the played part of the progress bar turns to
+  the accent with one soft glow, and keeps a faint one to the song's end.
+- **Window snapping with KDE**: dragging the title bar or an edge is handed
+  to KWin, so dragging to the top of the screen maximizes, to a side tiles,
+  with KWin's own previews.
+- **Tidal colours on the quality badge**: gold for hi-res (24-bit, or above
+  48 kHz), teal for CD quality (16-bit at 44.1 or 48 kHz), grey for lossy.
+  A converted song keeps its colour, with the card's rate after it in grey.
+
 ## 0.2.1
 - **Custom order is locked:** dragging arranges playlists only while the sort
   is Custom, so another sort never changes it. "Make this the custom order"

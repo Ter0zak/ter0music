@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -88,6 +92,28 @@ fun badgeTip(format: PlayFormat?, match: RateMatch, cardRate: Int?): String {
     }
 }
 
+// Tidal's tiers: Max for more than CD quality (24-bit, or above 48 kHz),
+// High for CD quality lossless (16-bit at 44.1 or 48 kHz), and lossy below.
+enum class QualityTier { Max, High, Lossy }
+
+fun qualityTier(format: PlayFormat?): QualityTier {
+    val song = format?.song ?: return QualityTier.Lossy
+    if (!song.lossless) return QualityTier.Lossy
+    val hiRes = (song.bits ?: 16) > 16 || (song.sampleRate ?: 0) > 48_000
+    return if (hiRes) QualityTier.Max else QualityTier.High
+}
+
+// Tidal's colours: gold for Max, teal for High; lossy stays quiet.
+private val MaxGold = Color(0xFFFFD432)
+private val HighTeal = Color(0xFF33FFEE)
+
+@Composable
+private fun tierInk(tier: QualityTier): Color = when (tier) {
+    QualityTier.Max -> MaxGold
+    QualityTier.High -> HighTeal
+    QualityTier.Lossy -> OctoColors.TextMuted
+}
+
 @Composable
 fun QualityBadge(state: PlayerState) {
     val format = state.format
@@ -105,21 +131,19 @@ fun QualityBadge(state: PlayerState) {
         }
     }
     val match = rateMatch(format, cardRate)
-    val shown = if (match == RateMatch.Converted) "$label → ${kilohertz(cardRate ?: 0)}" else label
-    val ink = when (match) {
-        RateMatch.Native -> OctoColors.Accent
-        RateMatch.Converted -> OctoColors.TextSecondary
-        RateMatch.Unknown -> OctoColors.TextMuted
-    }
+    val ink = tierInk(qualityTier(format))
     val tip = badgeTip(format, match, cardRate)
     OctoTooltip(tip) {
         Box(
             Modifier
-                .border(1.dp, ink.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                .border(1.dp, ink.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
                 .padding(horizontal = 6.dp, vertical = 1.dp)
-                .semantics { contentDescription = "$shown. $tip" },
+                .semantics { contentDescription = "$label. $tip" },
         ) {
-            Txt(shown, DesktopType.meta, ink)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Txt(label, DesktopType.meta, ink)
+                if (match == RateMatch.Converted) Txt("→ ${kilohertz(cardRate ?: 0)}", DesktopType.meta, OctoColors.TextMuted)
+            }
         }
     }
 }

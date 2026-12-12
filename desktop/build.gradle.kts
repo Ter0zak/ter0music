@@ -345,6 +345,8 @@ compose.desktop {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
         // ter0music: lets Ter0Window set the X11 window class (KDE task manager).
         jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
+        // ter0music: the toolkit's lock, to hand window drags to KWin (ter0/Ter0Window.kt).
+        jvmArgs("--add-opens=java.desktop/sun.awt=ALL-UNNAMED")
         // On a Mac, the app asks macOS to leave full screen through
         // com.apple.eawt (the title bar's Exit full screen, Control-Command-F),
         // which Java keeps to itself unless the app is given it.

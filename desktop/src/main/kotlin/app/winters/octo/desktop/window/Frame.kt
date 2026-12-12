@@ -219,6 +219,10 @@ class Frame(private val window: Window, private val state: WindowState) {
 
     val bounds: Rectangle get() = window.bounds
 
+    // ter0music: hands a drag of the title bar (Ter0Window.MOVE) or an edge
+    // to the window manager, which then moves or resizes (and tiles) it.
+    fun handOff(direction: Int): Boolean = managed && Ter0Window.startManagerMoveResize(window, direction)
+
     // Whether the system says it is maximized, for a window with the system frame.
     val systemMaximized: Boolean get() = state.placement == WindowPlacement.Maximized
 }
@@ -281,6 +285,10 @@ fun Modifier.dragsWindow(frame: Frame): Modifier = pointerInput(frame) {
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             if (!change.pressed) break
             if (change.positionChange() != androidx.compose.ui.geometry.Offset.Zero) {
+                if (start == null && frame.handOff(Ter0Window.MOVE)) {
+                    change.consume()
+                    break
+                }
                 if (start == null) start = frame.startDrag()
                 start?.let { frame.dragBy(it.first, it.second) }
                 change.consume()
@@ -356,6 +364,7 @@ fun BoxScope.ResizeEdges(frame: Frame, thickness: Dp = 5.dp) {
                         val from = frame.bounds
                         val pointer = MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
                         down.consume()
+                        if (frame.handOff(Ter0Window.direction(dx, dy))) return@awaitEachGesture
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
