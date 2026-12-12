@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.settings
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.animated.AnimatedArtSetting
 import app.winters.octo.offline.KeepChoices
 import app.winters.octo.playback.BetweenSongs
@@ -355,9 +356,9 @@ data class Appearance(
     val accent: AccentChoice = AccentChoice.Octo,
     // The theme the app is drawn in, the light and the dark theme Match
     // chooses between, and whether Match follows the system's own mode.
-    val theme: ThemeChoice = ThemeChoice.Octo,
+    val theme: ThemeChoice = Brand.DEFAULT_THEME,
     val themeLight: ThemeChoice = ThemeChoice.Daylight,
-    val themeDark: ThemeChoice = ThemeChoice.Octo,
+    val themeDark: ThemeChoice = Brand.DEFAULT_THEME,
     val themeMatch: Boolean = false,
     // Animated album covers on Octo servers that offer them: "square" in
     // place of the cover, "full_screen" behind the player, or "off"

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.FavouritesHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -191,7 +193,10 @@ fun FavouritesPage(app: AppState, visit: Visit) {
     // The kinds lead the control line; the songs' filters and Play and
     // Shuffle follow them on the Songs tab.
     val title: @Composable (String?, (@Composable () -> Unit)?, (@Composable RowScope.() -> Unit)?) -> Unit = { detail, filters, actions ->
-        PageHeader(
+        if (Brand.FAVOURITES_AS_PLAYLIST) {
+            val pick: (FavouriteKind) -> Unit = { kind = it; app.navigator.keepTab(visit, it.name) }
+            FavouritesHeader(detail, { GlazeSegments(FavouriteKind.entries, kind, { it.label }, pick) }, filters, actions)
+        } else PageHeader(
             "Favorites",
             detail = detail,
             control = {

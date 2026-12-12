@@ -1,5 +1,6 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.Ter0Look
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.Ter0Window
 import androidx.compose.foundation.layout.Box
@@ -309,6 +310,7 @@ fun main(args: Array<String>) {
             systemCalm = parts.systemCalm
             systemText = parts.systemText
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            Ter0Look.applyOnce(settings)
             val app = makeApp(settings, places, os, parts, scope, deviceDark, portal)
             val crash = desktopCrashRuntime(settings, app.accounts, os, scope, logs)
             app.crash = crash

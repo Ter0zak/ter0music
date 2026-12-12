@@ -1,5 +1,12 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.design.scrubberState
+import app.winters.octo.design.scrubberBarHeight
+import app.winters.octo.design.OctoDuration
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -45,9 +52,13 @@ fun scrobbleInk(counted: Boolean, before: Color = OctoColors.TextPrimary): Color
     return ink
 }
 
-// The glow under the played part: a pulse when the song counts, then a faint
-// one. `fraction`: how much of the song has played.
-fun Modifier.scrobbleGlow(counted: Boolean, fraction: () -> Float): Modifier = composed {
+// The glow around the played part, after the ter0music toolbar's lyric
+// glow (a Qt Glow: the same colour, 4 px radius, a solid core, 45%): a
+// tight halo hugging the bar, brighter and wider for a moment when the song
+// counts, then resting for the rest of it. It follows the bar as it grows
+// under the pointer (`interaction`, shared with the Scrubber). `fraction`:
+// how much of the song has played.
+fun Modifier.scrobbleGlow(counted: Boolean, interaction: MutableInteractionSource, fraction: () -> Float): Modifier = composed {
     val glow = remember { Animatable(if (counted) RestingGlow else 0f) }
     LaunchedEffect(counted) {
         if (!counted) {
@@ -57,19 +68,26 @@ fun Modifier.scrobbleGlow(counted: Boolean, fraction: () -> Float): Modifier = c
             glow.animateTo(RestingGlow, tween(1600, easing = FastOutSlowInEasing))
         }
     }
+    val hovered by interaction.collectIsHoveredAsState()
+    val dragged by interaction.collectIsDraggedAsState()
+    val bar by animateDpAsState(scrubberBarHeight(scrubberState(hovered, dragged)), tween(OctoDuration.Scrub), label = "scrobble glow bar")
     val accent = OctoColors.Accent
     drawBehind {
-        val alpha = glow.value
-        if (alpha <= 0f) return@drawBehind
+        val strength = glow.value
+        if (strength <= 0f) return@drawBehind
         val end = size.width * fraction().coerceIn(0f, 1f)
         if (end <= 0f) return@drawBehind
         val y = size.height / 2f
+        // Past the resting strength, the pulse: up to twice as wide.
+        val pulse = ((strength - RestingGlow) / (PeakGlow - RestingGlow)).coerceIn(0f, 1f)
+        val radius = HaloRadius.toPx() * (1f + pulse)
         drawIntoCanvas { canvas ->
             val paint = SkPaint().apply {
-                color = accent.copy(alpha = alpha).toArgb()
-                strokeWidth = 6.dp.toPx()
+                color = accent.copy(alpha = strength).toArgb()
+                // The core: the bar and a little more, as the Glow's spread.
+                strokeWidth = bar.toPx() + radius * 0.6f
                 strokeCap = PaintStrokeCap.ROUND
-                maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, 5.dp.toPx())
+                maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, radius / 2f)
             }
             canvas.nativeCanvas.drawLine(0f, y, end, y, paint)
             paint.close()
@@ -77,5 +95,8 @@ fun Modifier.scrobbleGlow(counted: Boolean, fraction: () -> Float): Modifier = c
     }
 }
 
+// 4 px at the toolbar's scale, as dp here.
+private val HaloRadius = 4.dp
+
 private const val PeakGlow = 0.9f
-private const val RestingGlow = 0.3f
+private const val RestingGlow = 0.45f

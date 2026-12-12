@@ -46,6 +46,16 @@ class ThemeBase(
 
 // Opacities and amounts below are in thousandths.
 val ThemeChoice.base: ThemeBase get() = when (this) {
+    // ter0music: an OLED black page, white words, and Catppuccin Mocha's
+    // Pink as the accent, its Mauve and Flamingo beside it; the glow at rest
+    // is a deep pink and mauve, so the blurred wash keeps the theme's hue.
+    ThemeChoice.Ter0 -> ThemeBase(
+        page = Black, card = 0xFF101013.toInt(), raised = 0xFF18181C.toInt(), sheet = 0xFF131316.toInt(), sheetAlpha = 960,
+        edge = 0xFF2A2630.toInt(), text = White, secondary = 0xFFCAC4D0.toInt(), muted = 0xFFA59FAB.toInt(),
+        accent = 0xFFF5C2E7.toInt(), complement = 0xFFCBA6F7.toInt(), third = 0xFFF2CDCD.toInt(),
+        glow = listOf(0xFF5C2A52.toInt(), 0xFF3C285E.toInt(), 0xFF1C1226.toInt()),
+        ink = White, inkSecondary = 550, inkTertiary = 250, offTrack = 340, shadow = 1000,
+    )
     ThemeChoice.Octo -> ThemeBase(
         page = 0xFF0C0C0D.toInt(), card = 0xFF1A1A1B.toInt(), raised = null, sheet = null, sheetAlpha = 970,
         edge = null, text = White, secondary = 0xFF98B2BA.toInt(), muted = null,

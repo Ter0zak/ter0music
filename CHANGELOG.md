@@ -3,6 +3,22 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.3.0
+
+- **ter0music theme**, the new default: OLED black, white words, and
+  Catppuccin Mocha's Pink as the accent (Mauve and Flamingo beside it). The
+  ambient glow keeps its blur, in pink and mauve while nothing plays. Put in
+  place once; Settings > Appearance still offers Octo's themes.
+- **Home logo**: ter0music's mark and name at the top left on every page;
+  a click goes Home, out of Settings or the full player too.
+- **Favorites as a playlist**: at the top of the sidebar's playlists with
+  its own cover (a pink heart), and a playlist's header on its page.
+- **Your own playlist covers**: a cover uploaded in Navidrome (0.61 and
+  later) shows in the app; playlists without one keep the designed cover.
+- **Scrobble glow** now hugs the bar as the toolbar's lyric glow does, and
+  follows it as it grows under the pointer.
+- The playlist sort menu's last row fits: "Save as custom order".
+
 ## 0.2.2
 
 - **Scrobble glow**: once a song counts as a play (half the song or four

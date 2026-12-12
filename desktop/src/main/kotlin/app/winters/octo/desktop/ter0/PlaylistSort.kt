@@ -98,6 +98,9 @@ object Ter0Settings {
         val playlistSort: PlaylistSortChoice = PlaylistSortChoice(),
         // Playlist ids in the listener's own order (PlaylistOrder.Custom).
         val playlistOrder: List<String> = emptyList(),
+        // The ter0music look last put in place (Ter0Look), so it is put in
+        // place once and the listener's own picks win after.
+        val look: Int = 0,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -120,6 +123,13 @@ object Ter0Settings {
 
     val playlistOrder: List<String> get() = saved.playlistOrder
 
+    val look: Int get() = saved.look
+
+    fun lookApplied(version: Int) {
+        saved = saved.copy(look = version)
+        save()
+    }
+
     fun sortPlaylistsBy(choice: PlaylistSortChoice) {
         saved = saved.copy(playlistSort = choice)
         save()
@@ -133,7 +143,7 @@ object Ter0Settings {
         save()
     }
 
-    // "Make this the custom order": the order shown now becomes the custom
+    // "Save as custom order": the order shown now becomes the custom
     // one, and the sort moves to Custom.
     fun keepAsCustom(shown: List<String>) {
         saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = shown)
@@ -167,7 +177,7 @@ fun dropsBelow(shown: List<String>, moved: List<String>, target: String): Boolea
 
 // The sort button on the sidebar's Playlists header, beside Octo's "+",
 // the same size (`size`) and look. `shown`: the playlist ids in the order the
-// sidebar shows them, for "Make this the custom order".
+// sidebar shows them, for "Save as custom order".
 @Composable
 fun PlaylistSortButton(app: AppState, size: Dp, shown: List<String>) {
     val pointer = LocalPointer.current
@@ -214,7 +224,8 @@ fun showPlaylistSortMenu(app: AppState, at: IntOffset, shown: List<String>) {
         if (current.order != PlaylistOrder.Custom) {
             MenuSeparator()
             MenuRow("Reverse", { Ter0Settings.sortPlaylistsBy(current.copy(reversed = !current.reversed)) }, checked = current.reversed)
-            MenuRow("Make this the custom order", { Ter0Settings.keepAsCustom(shown); close() }, detail = "Then drag to arrange")
+            // Short enough for the menu: Custom's own row says "Drag to arrange".
+            MenuRow("Save as custom order", { Ter0Settings.keepAsCustom(shown); close() })
         }
     }
 }

@@ -84,6 +84,13 @@ class SubsonicClient(
     // first time they are asked for after it starts.
     private val patient: OkHttpClient by lazy { this.http.newBuilder().readTimeout(3, TimeUnit.MINUTES).build() }
 
+    // ter0music: Navidrome's own API (NavidromeNative.kt) signs in with the
+    // same name and password, and goes by the same client. Null with an API key.
+    internal fun ter0SignIn(): Pair<String, String>? =
+        credentials.takeIf { it.mode != AuthMode.ApiKey }?.let { it.username to it.handOverSecret() }
+
+    internal val ter0Http: OkHttpClient get() = http
+
     // A signed address for an endpoint. Every call gets a fresh salt, so
     // never use one of these as a cache key.
     fun url(endpoint: String, params: Map<String, String> = emptyMap()): HttpUrl =

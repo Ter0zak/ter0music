@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.a11y
 
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -34,7 +35,7 @@ class ThemePickerTest {
     fun fiveThemesAreOfferedAndPickingOneRedrawsTheApp() {
         A11yScene(folder.newFolder()).use { s ->
             s.openAppearance()
-            ThemeChoice.entries.forEach { assertNotNull(s.card(it).config.getOrNull(SemanticsProperties.Selected)) }
+            ThemeChoice.entries.filter(Brand::themeShown).forEach { assertNotNull(s.card(it).config.getOrNull(SemanticsProperties.Selected)) }
             assertEquals(true, s.card(ThemeChoice.Octo).config.getOrNull(SemanticsProperties.Selected))
             assertEquals(false, s.card(ThemeChoice.Paper).config.getOrNull(SemanticsProperties.Selected))
             assertFalse(s.app.palette.value.light)
@@ -76,7 +77,7 @@ class ThemePickerTest {
     fun everyNameIsDrawnWholeAtTheLeastWidthAndLargeText() {
         A11yScene(folder.newFolder(), width = MIN_WIDTH.toInt(), textScale = 1.3f).use { s ->
             s.openAppearance()
-            ThemeChoice.entries.forEach { choice ->
+            ThemeChoice.entries.filter(Brand::themeShown).forEach { choice ->
                 val card = s.card(choice)
                 val name = s.nodes().first { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } == choice.label &&

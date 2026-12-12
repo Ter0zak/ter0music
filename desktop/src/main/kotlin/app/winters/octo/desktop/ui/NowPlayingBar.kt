@@ -315,12 +315,13 @@ private fun ProgressLine(app: AppState, state: PlayerState) {
         var scrubbing by remember { mutableStateOf<Float?>(null) }
         val shownMs = scrubbing?.let { (it * duration).toLong() } ?: position
         val counted = rememberCounted(state)
+        val scrubbed = remember { MutableInteractionSource() }
         Txt(lengthText((shownMs / 1000).toInt()).ifEmpty { "0:00" }, TimeStyle, OctoColors.TextMuted, Modifier.width(TimeWidth))
         Scrubber(
             fraction = { if (duration > 0) position.toFloat() / duration else 0f },
             onSeek = { app.player.seekTo((it * duration).toLong()) },
             // The arrow keys move it five seconds; a screen reader hears where it is.
-            modifier = Modifier.weight(1f).scrobbleGlow(counted) { if (duration > 0) position.toFloat() / duration else 0f }.onSizeChanged { lineLength = it.width.toFloat() }.adjustable(
+            modifier = Modifier.weight(1f).scrobbleGlow(counted, scrubbed) { if (duration > 0) position.toFloat() / duration else 0f }.onSizeChanged { lineLength = it.width.toFloat() }.adjustable(
                 "Song position",
                 { if (duration > 0) position.toFloat() / duration else 0f },
                 { app.player.seekTo((it * duration).toLong()) },
@@ -330,6 +331,7 @@ private fun ProgressLine(app: AppState, state: PlayerState) {
             ),
             onScrub = { scrubbing = it },
             color = scrobbleInk(counted),
+            interactionSource = scrubbed,
         )
         val end = if (left && duration > 0) "-" + lengthText(((duration - shownMs).coerceAtLeast(0) / 1000).toInt()).ifEmpty { "0:00" } else lengthText((duration / 1000).toInt()).ifEmpty { "0:00" }
         val tip = rememberTooltipState()

@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 // changes once shipped; `light` says which Match slot a theme fills.
 @Serializable
 enum class ThemeChoice(val label: String, val light: Boolean) {
+    // ter0music's own: OLED black, white words, Catppuccin's pink (ter0music fork).
+    Ter0("ter0music", false),
     Octo("Octo", false),
     Moss("Moss", false),
     Dusk("Dusk", false),

@@ -32,7 +32,8 @@ class ResolvedFixtureTest {
     // keyed "<theme>/<accent>[/<art>]/glass-<on|off>/<role>", sorted by key.
     private fun fixtureOf(): SortedMap<String, String> {
         val out = TreeMap<String, String>()
-        for (theme in ThemeChoice.entries) {
+        // The fixture is Octo's own; ter0music's theme is not in it.
+        for (theme in ThemeChoice.entries.filter { it != ThemeChoice.Ter0 }) {
             for (choice in AccentChoice.entries) {
                 val seeds: List<Int?> = if (choice == AccentChoice.FromArt) artSeeds else listOf(null)
                 for (art in seeds) {

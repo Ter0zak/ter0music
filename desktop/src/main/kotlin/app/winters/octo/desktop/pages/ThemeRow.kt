@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +89,7 @@ internal fun ThemeRow(
         Modifier.settingsRow(THEME_CHOICE).fillMaxWidth().padding(horizontal = RowInset, vertical = Space.L).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(Space.M),
     ) {
-        ThemeChoice.entries.forEach { choice ->
+        ThemeChoice.entries.filter(Brand::themeShown).forEach { choice ->
             val tag = when {
                 !match -> null
                 choice == day -> "Day"

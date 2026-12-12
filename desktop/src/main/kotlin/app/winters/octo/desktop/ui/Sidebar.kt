@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.FavouritesRow
 import app.winters.octo.desktop.ter0.PlaylistReorderMark
 import app.winters.octo.desktop.ter0.playlistReorderTarget
 import app.winters.octo.desktop.ter0.sortPlaylists
@@ -185,7 +186,7 @@ fun Sidebar(
                 }
             }
             group(app, "yours", "Your music", rail, frame.foldedGroups) {
-                YourPlaces.forEach { place ->
+                YourPlaces.filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.forEach { place ->
                     item(key = "p:${place.label}") { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } }
                 }
                 // Live radio from the radio catalog, on any server.
@@ -227,6 +228,7 @@ fun Sidebar(
                 // Playlists dropped on the group's name leave their folders.
                 dropPlaylists = if (tree == null) null else ({ dropped -> app.placePlaylists(dropped.map { it.id }, null) }),
             ) {
+                if (Brand.FAVOURITES_AS_PLAYLIST) item(key = "ter0:favourites") { FavouritesRow(app, lit == SidebarItem.Top(Page.Favourites), rail) }
                 // Live lists first, each with its own mark (LiveListParts.kt).
                 items(liveLists, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
                 items(rows, key = { it.key }) { row ->

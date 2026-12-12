@@ -49,6 +49,6 @@ class ThemesTest {
 
     @Test
     fun storedNamesNeverChange() {
-        assertEquals(listOf("Octo", "Moss", "Dusk", "Daylight", "Paper"), ThemeChoice.entries.map { it.name })
+        assertEquals(listOf("Ter0", "Octo", "Moss", "Dusk", "Daylight", "Paper"), ThemeChoice.entries.map { it.name })
     }
 }

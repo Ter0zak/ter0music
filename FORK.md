@@ -89,3 +89,13 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### Window drags handed to KWin (0.2.2)
 - `window/Frame.kt`: `handOff(direction)`; `dragsWindow` hands the first move to `Ter0Window.MOVE`, `ResizeEdges` hands each edge's press to `Ter0Window.direction(dx, dy)`. Both fall back to Octo's own move when it returns false (not X11).
 - `desktop/build.gradle.kts`: `--add-opens=java.desktop/sun.awt=ALL-UNNAMED` for the toolkit lock.
+
+### 0.3.0
+- `shared/core/.../theme/Themes.kt`: `ThemeChoice.Ter0` first; `ResolvedPalette.kt`: its `ThemeBase`. Tests: `ThemesTest` names list, `ResolvedFixtureTest` leaves Ter0 out (Octo's fixture), `FamilyQrTest` leaves Ter0 out (its pure black page), `ThemePickerTest` counts `Brand::themeShown`.
+- `settings/SettingsStore.kt`: `theme`/`themeDark` default `Brand.DEFAULT_THEME`. `pages/ThemeRow.kt`: picker filters `Brand::themeShown`. `Main.kt`: `Ter0Look.applyOnce(settings)` before `makeApp` (once, `ter0.json` `look`).
+- `ui/Shell.kt` TitleBar: `TitleHomeLogo(app, ink)` before Back; `OwnCovers.Follow(app)`.
+- `ui/Sidebar.kt`: Favorites leaves "Your music" and leads the Playlists group as `FavouritesRow` (`Brand.FAVOURITES_AS_PLAYLIST`). `pages/LibraryPages.kt` FavouritesPage: `FavouritesHeader` in place of `PageHeader`.
+- `ui/PlaylistPictures.kt` PlaylistPicture: the server's picture also when `OwnCovers.has(id)`.
+- `subsonic/.../SubsonicClient.kt`: `internal fun ter0SignIn()` and `internal val ter0Http`, for `NavidromeNative.kt` (`playlistsWithOwnPicture`: `/auth/login`, then `/api/playlist`'s `uploadedImage`).
+- `ui/NowPlayingBar.kt` ProgressLine: one `MutableInteractionSource` shared by the Scrubber and `scrobbleGlow`.
+

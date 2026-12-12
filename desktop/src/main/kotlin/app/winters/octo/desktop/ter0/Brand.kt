@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.theme.ThemeChoice
+
 // ter0music: the app's own name and id, kept in one place.
 // ter0music is a personal build based on Octo Player (GPL-3.0). "Octo" and its
 // logo belong to their owner, so nothing the user sees carries them.
@@ -27,6 +29,20 @@ object Brand {
     // The quality badge in the player bar (ter0/QualityBadge.kt); not in
     // Octo's tests (ter0.upstreamLook), which measure its bar.
     val QUALITY_BADGE: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
+    // The ter0music theme is the default and is offered in Settings >
+    // Appearance; Octo's tests keep Octo's own.
+    val DEFAULT_THEME: ThemeChoice = if (System.getProperty("ter0.upstreamLook") == "true") ThemeChoice.Octo else ThemeChoice.Ter0
+
+    // Favorites as a playlist (ter0/Favourites.kt): at the top of the
+    // sidebar's playlists with its cover, and a playlist's header on its page.
+    val FAVOURITES_AS_PLAYLIST: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
+    // Playlists' own covers from Navidrome, Octo's designed cover for the
+    // rest (ter0/OwnCovers.kt).
+    val OWN_PLAYLIST_COVERS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
+    fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the
     // foot of the sidebar. Octo's tests (ter0.upstreamLook) keep them in the sidebar.
