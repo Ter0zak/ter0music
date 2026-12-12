@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.discord
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.catalog.SongIdentity
 import app.winters.octo.connection.distrustingTls
 import app.winters.octo.desktop.system.NowPlaying
@@ -232,7 +233,7 @@ private val http by lazy {
 }
 
 private fun httpGet(url: String): String? = runCatching {
-    http.newCall(Request.Builder().url(url).header("User-Agent", "Octo").build()).execute().use { response ->
+    http.newCall(Request.Builder().url(url).header("User-Agent", Brand.NAME).build()).execute().use { response ->
         if (response.isSuccessful) response.body.string() else null
     }
 }.getOrNull()

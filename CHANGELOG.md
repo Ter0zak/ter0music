@@ -3,6 +3,15 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.9
+
+- **Discord status**, as Feishin has it: Settings › System › Discord ›
+  "Show what you're playing". Your friends see "Listening to" the song (or
+  the artist, or ter0music; your pick), the artist and album, the cover and
+  the artist's photo (found on Deezer or iTunes by name, so nothing from
+  your server leaves this computer), and the time bar. Off until you turn
+  it on.
+
 ## 0.4.8
 
 - **Search like Spotify** when what you type names an artist: the Top

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.discord
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.system.NowPlaying
 import app.winters.octo.desktop.system.isOpenedFile
 import kotlinx.serialization.Serializable
@@ -82,7 +83,7 @@ const val TIME_SLACK_MS = 2_000L
 // Octo's icon, uploaded to the Discord application under this name: the
 // picture when no cover is found, or by choice. Never a cover from the
 // listener's server, since its address would carry the sign-in.
-const val DISCORD_ICON = "octo"
+const val DISCORD_ICON = "ter0music"
 
 // The badge shown while paused, uploaded under this name.
 const val DISCORD_PAUSE = "pause"
@@ -125,7 +126,7 @@ fun discordActivityFor(
     val (small, smallText) = when {
         !now.playing -> DISCORD_PAUSE to "Paused"
         prefs.badge == DiscordBadge.Artist -> art.artist?.takeIf { it.length <= URL_MAX } to discordText(now.artist)
-        prefs.badge == DiscordBadge.Icon && cover != null -> DISCORD_ICON to "Octo"
+        prefs.badge == DiscordBadge.Icon && cover != null -> DISCORD_ICON to Brand.SHOWN_NAME
         else -> null to null
     }
     // A station naming no song links nowhere.
@@ -138,7 +139,7 @@ fun discordActivityFor(
         startMs = start.takeIf { timed },
         endMs = length?.let { start + (it / speed).toLong() }?.takeIf { timed && prefs.time == DiscordTime.Remaining },
         largeImage = cover ?: DISCORD_ICON,
-        largeText = (if (prefs.albumName) discordText(album) else null) ?: if (cover == null) "Octo" else null,
+        largeText = (if (prefs.albumName) discordText(album) else null) ?: if (cover == null) Brand.SHOWN_NAME else null,
         smallImage = small,
         smallText = smallText.takeIf { small != null },
         detailsUrl = track?.takeIf { it.length <= URL_MAX },

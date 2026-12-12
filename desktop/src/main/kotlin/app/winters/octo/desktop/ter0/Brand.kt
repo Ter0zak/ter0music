@@ -12,6 +12,9 @@ object Brand {
     // The credit on the About page. GPL-3.0 keeps the original notices.
     const val CREDIT = "Based on Octo Player by Brandon Winters. Licensed under the GPL, version 3 or later."
 
+    // The name in the Discord status's picture captions ("Octo" in Octo's tests).
+    val SHOWN_NAME: String = if (System.getProperty("ter0.upstreamLook") == "true") "Octo" else NAME
+
     // Folder names, the desktop entry, the MPRIS bus name and the client name
     // Navidrome sees.
     const val ID = "ter0music"
