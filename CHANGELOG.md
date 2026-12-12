@@ -3,6 +3,17 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.3.3
+
+- **Folders, the way you'd expect**: drop a playlist (or a folder) between
+  other playlists and it goes to their level: among the top-level ones it
+  leaves its folder, among a folder's it joins that folder. The top part of
+  a folder's row drops just above the folder; the rest drops into it.
+  Outside Custom order the row lights instead of showing a line, since only
+  the folder changes.
+- **Playlist pages** no longer say "By ter0zak" or Private/Public; Settings ›
+  Appearance › Covers › "Show who made a playlist" brings them back.
+
 ## 0.3.2
 
 - **Playlist folders**, kept by the app (Navidrome keeps none): "+" ›

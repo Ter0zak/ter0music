@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.playlistDropBeside
 import androidx.compose.foundation.layout.width
 import app.winters.octo.desktop.ter0.LocalFolderRow
 import app.winters.octo.desktop.ter0.localFolderRows
@@ -7,7 +8,6 @@ import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.FavouritesRow
 import app.winters.octo.desktop.ter0.PlaylistReorderMark
-import app.winters.octo.desktop.ter0.playlistReorderTarget
 import app.winters.octo.desktop.ter0.sortPlaylists
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.PlaylistSortButton
@@ -553,7 +553,7 @@ private fun PlaylistRow(
                 .alpha(if (refuses) REFUSED_ALPHA else 1f)
                 .then(if (takes) Modifier.dropTarget(dropId, "Add to ${playlist.name}") { addDroppedSongs(app, playlist, it, pointer.point) } else Modifier)
                 .onGloballyPositioned { placed = it }
-                .playlistReorderTarget(playlist, order, drag.movingPlaylists && movable)
+                .playlistDropBeside(app, playlist, order, drag.movingPlaylists && movable)
                 .then(
                     if (movable) {
                         Modifier.pointerInput(playlist.id) {

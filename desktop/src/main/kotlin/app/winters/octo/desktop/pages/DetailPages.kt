@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.PlaylistFacts
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.design.WholeTxt
 import app.winters.octo.desktop.ui.PlaylistPicture
@@ -131,9 +132,9 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     playlist.name,
                     playlist.coverArt,
                     if (query.filters) {
-                        listOfNotNull(playlist.owner?.let { "By $it" }, filteredCount(songs.size, all.size, true)).joinToString(" · ")
+                        listOfNotNull(playlist.owner?.takeIf { PlaylistFacts.owner }?.let { "By $it" }, filteredCount(songs.size, all.size, true)).joinToString(" · ")
                     } else {
-                        playlistDetails(playlist.owner, all.size, all.sumOf { it.duration }, if (access.family) null else playlist.public)
+                        playlistDetails(playlist.owner?.takeIf { PlaylistFacts.owner }, all.size, all.sumOf { it.duration }, if (access.family || !PlaylistFacts.owner) null else playlist.public)
                     },
                     { app.play(songs) },
                     { app.play(songs, shuffle = true) },

@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.composed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -267,6 +271,7 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
     val drag = LocalDrag.current
     val folder = row.folder
     val dropId = "pf:${folder.id}"
+    val aboveId = "pfa:${folder.id}"
     val takes = drag.movingPlaylists && FolderDrag.folder != folder.id
     val lit = takes && isDropOver(dropId)
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -280,7 +285,6 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
                 .fillMaxWidth()
                 .height(RowHeight.Nav + Space.Xs)
                 .onGloballyPositioned { placed = it }
-                .then(if (takes) Modifier.playlistDropTarget(dropId, "Move to ${folder.name}") { dropped -> app.placeLocally(dropped.map { it.id }, folder.id) } else Modifier)
                 .then(
                     if (rail) {
                         Modifier
@@ -320,6 +324,27 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
             contentAlignment = if (rail) Alignment.Center else Alignment.CenterStart,
         ) {
             if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
+            // Over its top part, a drop goes just above the folder, beside it;
+            // over the rest, into it.
+            if (takes && !rail) {
+                val first = playlistsIn(folder.id, all, app.folderTree).firstOrNull()?.id
+                val above = besideLabel(app, folder.parent, drag.playlists.map { it.id })
+                Column(Modifier.matchParentSize()) {
+                    Box(
+                        Modifier.fillMaxWidth().weight(0.4f).then(
+                            if (above != null) Modifier.playlistDropTarget(aboveId, above) { dropped -> app.dropBeside(dropped.map { it.id }, first, folder.parent, before = true) } else Modifier,
+                        ),
+                    )
+                    Box(Modifier.fillMaxWidth().weight(0.6f).playlistDropTarget(dropId, "Move to ${folder.name}") { dropped -> app.placeLocally(dropped.map { it.id }, folder.id) })
+                }
+                if (isDropOver(aboveId)) {
+                    if (Ter0Settings.arranging) {
+                        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp).background(OctoColors.Accent, RoundedCornerShape(1.dp)))
+                    } else {
+                        Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
+                    }
+                }
+            }
             Row(
                 Modifier.padding(start = if (rail) Space.None else Space.M + FolderIndent * (row.depth - 1), end = if (rail) Space.None else Space.M),
                 verticalAlignment = Alignment.CenterVertically,
@@ -344,4 +369,47 @@ fun AppState.placeLocally(ids: List<String>, folderId: String?) {
     takeFolders(LocalFolders.place(ids, folderId))
     if (folderId != null) updateFrame { it.copy(openFolders = it.openFolders + folderId) }
     if (moving != null) FolderDrag.folder = null
+}
+
+// Playlists (or the folder being dragged) dropped beside a row: they go to
+// that row's level (`level`: its folder, null for none) and, in Custom
+// order, next to it (`target`; `before`: just before it, else on the side
+// they came from).
+fun AppState.dropBeside(ids: List<String>, target: String?, level: String?, before: Boolean = false) {
+    val dragged = FolderDrag.folder
+    val moving = ids.filter(PlaylistFolderTree::fileable)
+    if (dragged != null || moving.any { folderTree.folderOf(it) != level }) {
+        takeFolders(LocalFolders.place(moving, level))
+    }
+    if (target != null && Ter0Settings.arranging) {
+        val all = Ter0Settings.allShown
+        if (before) Ter0Settings.dropBefore(ids, target, all) else Ter0Settings.dropPlaylists(ids, target, all)
+    }
+    FolderDrag.folder = null
+}
+
+// What a drop beside a row at `level` does, said over it; null when it
+// would do nothing (not arranging, and they are at that level already).
+fun besideLabel(app: AppState, level: String?, moved: List<String>): String? {
+    val tree = app.folderTree
+    val dragged = FolderDrag.folder
+    val moves = if (dragged != null) tree.parentOf(dragged) != level else moved.any { tree.folderOf(it) != level }
+    return when {
+        Ter0Settings.arranging -> "Move here"
+        !moves -> null
+        level == null -> "Move out of the folder"
+        else -> "Move to ${tree.folder(level)?.name ?: "the folder"}"
+    }
+}
+
+// A playlist row as a drop target: with this app's folders, dropped
+// playlists (or a folder) join the row's level, and in Custom order sit
+// next to it; otherwise Octo's reorder, in Custom order only.
+fun Modifier.playlistDropBeside(app: AppState, playlist: Playlist, shown: List<String>, enabled: Boolean): Modifier = composed {
+    if (!enabled) return@composed this
+    if (!LocalFolders.serves(app)) return@composed playlistReorderTarget(playlist, shown, true)
+    val drag = LocalDrag.current
+    val level = app.folderTree.folderOf(playlist.id)
+    val label = besideLabel(app, level, drag.playlists.map { it.id }) ?: return@composed this
+    playlistDropTarget("order:${playlist.id}", label) { moved -> app.dropBeside(moved.map { it.id }, playlist.id, level) }
 }

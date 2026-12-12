@@ -111,3 +111,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ui/Sidebar.kt`: rows from `localFolderRows` and folders drawn by `LocalFolderRow` when local; `Ter0Settings.allShown` set to every playlist id; the sort button gets it; a spacer after the group's action (`Brand.SCROLLBAR_ROOM`). The virtual year rows of 0.3.1 are gone.
 - Artist shapes through `ArtistShapes` in `ui/Common.kt` (MediaCard), `pages/ArtistPage.kt` (ArtistPicture), `pages/Parts.kt` (ListHeader), `ui/Omnibox.kt`; the switch in `pages/SettingsPage.kt` and `pages/SettingsIndex.kt`.
 
+### 0.3.3
+- `ui/Sidebar.kt` PlaylistRow: `playlistDropBeside(app, …)` in place of `playlistReorderTarget` (the same with Octo's folders).
+- `pages/DetailPages.kt`: owner and public through `PlaylistFacts.owner`. `pages/SettingsPage.kt`/`SettingsIndex.kt`: its switch.
+

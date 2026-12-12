@@ -85,4 +85,25 @@ class LocalFoldersTest {
         val rows = localFolderRows(lists.take(2), emptyList(), tree(), emptySet(), rail = false)
         assertEquals(listOf("[New]", "On Repeat", "26 HoF"), shown(rows))
     }
+
+    // A folder dragged out to the top level, between playlists there.
+    @Test
+    fun aFolderDraggedOutGoesBackToTheTop() {
+        LocalFolders.save("a", "Asia", null)
+        LocalFolders.save("k", "K-pop", "a")
+        LocalFolders.place(listOf("Korean"), "k")
+        FolderDrag.folder = "k"
+        LocalFolders.place(listOf("Korean"), null)
+        assertNull(LocalFolders.saved.folders.first { it.id == "k" }.parent)
+        assertEquals("k", tree().folderOf("Korean"))
+    }
+
+    // Dropped above a folder, they go just before its first playlist.
+    @Test
+    fun droppedAboveAFolderTheyGoJustBeforeIt() {
+        val shown = listOf("a", "b", "f1", "f2", "c")
+        assertEquals(listOf("a", "c", "b", "f1", "f2"), reorderedBefore(shown, listOf("c"), "b"))
+        assertEquals(listOf("b", "a", "f1", "f2", "c"), reorderedBefore(shown, listOf("a"), "f1"))
+    }
 }
+

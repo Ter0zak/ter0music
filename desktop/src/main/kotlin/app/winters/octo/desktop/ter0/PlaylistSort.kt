@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.design.Corner
+import app.winters.octo.desktop.ui.DropLit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -107,6 +109,8 @@ object Ter0Settings {
         val yearFolders: Boolean = true,
         // Artists' pictures as circles (Octo's) rather than rounded squares.
         val roundArtists: Boolean = false,
+        // Who made a playlist, and whether it's public, on its page.
+        val playlistOwner: Boolean = false,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -146,6 +150,13 @@ object Ter0Settings {
 
     val roundArtists: Boolean get() = saved.roundArtists
 
+    val playlistOwner: Boolean get() = saved.playlistOwner
+
+    fun playlistOwner(on: Boolean) {
+        saved = saved.copy(playlistOwner = on)
+        save()
+    }
+
     fun roundArtists(on: Boolean) {
         saved = saved.copy(roundArtists = on)
         save()
@@ -176,6 +187,12 @@ object Ter0Settings {
 
     // "Save as custom order": the order shown now becomes the custom
     // one, and the sort moves to Custom.
+    fun dropBefore(moved: List<String>, target: String, shown: List<String>) {
+        val order = reorderedBefore(shown, moved, target) ?: return
+        saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = order)
+        save()
+    }
+
     fun keepAsCustom(shown: List<String>) {
         saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = shown)
         save()
@@ -189,6 +206,16 @@ object Ter0Settings {
 // The order `shown` with `moved` taken out and put back at `target`: after
 // it when they came from above (dragged down), before it otherwise. Null when
 // nothing would move (dropped on themselves).
+// The same, with the moved playlists always just before `target` (a
+// folder's first playlist, when they are dropped above its folder).
+fun reorderedBefore(shown: List<String>, moved: List<String>, target: String): List<String>? {
+    if (target in moved || target !in shown) return null
+    val movedHere = moved.filter { it in shown }.ifEmpty { return null }
+    val rest = shown.filterNot { it in movedHere }.toMutableList()
+    rest.addAll(rest.indexOf(target), movedHere)
+    return rest
+}
+
 fun reordered(shown: List<String>, moved: List<String>, target: String): List<String>? {
     if (target in moved || target !in shown) return null
     val movedHere = moved.filter { it in shown }.ifEmpty { return null }
@@ -278,6 +305,11 @@ fun BoxScope.PlaylistReorderMark(playlist: Playlist, shown: List<String>) {
     if (!isDropOver("order:${playlist.id}")) return
     val moved = LocalDrag.current.playlists.map { it.id }
     if (playlist.id in moved) return
+    // Not arranging, a drop here only moves them to this row's folder: the row lights.
+    if (!Ter0Settings.arranging) {
+        Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
+        return
+    }
     val below = dropsBelow(Ter0Settings.allShown.ifEmpty { shown }, moved, playlist.id)
     Box(
         Modifier
