@@ -3,6 +3,18 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.3.1
+
+- **Monthly playlists by year**: "26_04 April Change Up" shows as "April
+  Change Up" in a 2026 folder ("26 HoF" as "HoF", "26_12" as "December").
+  Only in the app; the names on Navidrome stay. Switch in the sort menu.
+- **Releases on one shelf**: an artist's albums, singles, EPs, compilations
+  and live releases together, newest first; "Split by type" beside the
+  shelf's title goes back to Octo's shelves.
+- **Page headers** like Spotify's, Sonor's and Feishin's: a bigger picture,
+  Play and Shuffle right under the name, the filters on their own line.
+- The sidebar has no Home row (the logo is Home) and no Folders row.
+
 ## 0.3.0
 
 - **ter0music theme**, the new default: OLED black, white words, and

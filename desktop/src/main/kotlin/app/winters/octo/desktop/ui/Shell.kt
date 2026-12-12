@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.OwnCovers
 import app.winters.octo.desktop.ter0.TitleHomeLogo
 import app.winters.octo.desktop.ter0.TitleSettingsButtons
@@ -694,6 +695,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
         }
         if (Brand.SETTINGS_IN_TITLE_BAR) TitleHomeLogo(app, ink)
         OwnCovers.Follow(app)
+        YearFolders.Follow(app)
         if (app.connection != null) {
             // In Settings it is always the way out, to Home when Settings
             // was the first page shown.

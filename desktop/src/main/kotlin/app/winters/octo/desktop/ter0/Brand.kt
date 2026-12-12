@@ -42,6 +42,19 @@ object Brand {
     // rest (ter0/OwnCovers.kt).
     val OWN_PLAYLIST_COVERS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Home is the title bar's logo, so the sidebar has no Home row; nor a
+    // Folders one (the music folders, not wanted here).
+    val HOME_IN_TITLE_BAR: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val FOLDERS_PAGE: Boolean = System.getProperty("ter0.upstreamLook") == "true"
+
+    // Pages' headers with Play under the name and a bigger picture (ter0/Headers.kt).
+    val ACTIONS_UNDER_NAME: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
+    // An artist's releases on one shelf (ter0/Releases.kt), and monthly
+    // playlists in year folders (ter0/YearFolders.kt), each with a switch.
+    val CONDENSE_RELEASES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val YEAR_FOLDERS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

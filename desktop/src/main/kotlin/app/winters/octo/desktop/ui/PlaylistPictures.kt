@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.OwnCovers
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -99,7 +100,7 @@ fun DesignedCover(app: AppState, order: CoverOrder, modifier: Modifier, shape: S
 // cover words from the server is a chart; a marked list carries its glyph.
 fun playlistOrder(playlist: Playlist, you: String?) = CoverOrder(
     playlist.id,
-    playlist.name,
+    YearFolders.shown(playlist.name),
     if (playlist.octoCoverTitle != null) CHART_COVER_LINE else PLAYLIST_COVER_LINE,
     playlistCoverFooter(playlist.songCount, playlist.owner, you),
     listOfNotNull(playlist.coverArt),

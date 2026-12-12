@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.togglesReleases
+import app.winters.octo.desktop.ter0.condenseShelves
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.design.LocalReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -155,7 +159,8 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
     val appears by produceState(emptyList<Album>(), index, id) {
         value = index?.let { withContext(Dispatchers.Default) { appearsOn(it, id, own) } }.orEmpty()
     }
-    val groups = remember(shelfAlbums, appears, known) { artistShelves(shelfAlbums, appears, own, known) }
+    val condensed = Brand.CONDENSE_RELEASES && Ter0Settings.condenseReleases
+    val groups = remember(shelfAlbums, appears, known, condensed) { artistShelves(shelfAlbums, appears, own, known).let { if (condensed) condenseShelves(it) else it } }
     val scope = rememberCoroutineScope()
     // Every song, read once the foot of the page is reached: from the
     // library when it has been read, else album by album from the server.
@@ -271,7 +276,14 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                 }
             }
             groups.forEach { shelf ->
-                page.item("group-${shelf.key}") { GroupTitle(shelf.title, shelf.albums.size) }
+                page.item("group-${shelf.key}") {
+                    // ter0music: one Releases shelf, or Octo's by kind.
+                    if (Brand.CONDENSE_RELEASES && togglesReleases(groups, shelf)) {
+                        GroupTitle(shelf.title, shelf.albums.size, if (condensed) "Split by type" else "Combine") { Ter0Settings.condenseReleases(!condensed) }
+                    } else {
+                        GroupTitle(shelf.title, shelf.albums.size)
+                    }
+                }
                 page.cards("group-${shelf.key}-cards", shelf.albums, columns) { AlbumCard(app, it, outside = it.isExternal) }
             }
             if (artist.similar.isNotEmpty()) {

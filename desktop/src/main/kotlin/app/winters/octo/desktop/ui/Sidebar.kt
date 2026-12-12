@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.YearFolderRow
+import app.winters.octo.desktop.ter0.yearFolderRows
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.FavouritesRow
 import app.winters.octo.desktop.ter0.PlaylistReorderMark
 import app.winters.octo.desktop.ter0.playlistReorderTarget
@@ -171,7 +174,7 @@ fun Sidebar(
         if (rail) RailSearch(app) else OmniField(app, Modifier.fillMaxWidth())
         Spacer(Modifier.height(Space.S))
         LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollbar(list), list) {
-            item(key = "home") { NavRow("Home", OctoIcons.Home, lit == SidebarItem.Top(Page.Home), rail) { go(Page.Home) } }
+            if (!Brand.HOME_IN_TITLE_BAR) item(key = "home") { NavRow("Home", OctoIcons.Home, lit == SidebarItem.Top(Page.Home), rail) { go(Page.Home) } }
             // The charts, from an Octo server that has them; asked once per server.
             val charts = app.search?.charts
             if (charts != null) {
@@ -181,7 +184,7 @@ fun Sidebar(
                 }
             }
             group(app, "library", "Library", rail, frame.foldedGroups) {
-                LibraryPlaces.forEach { place ->
+                LibraryPlaces.filter { Brand.FOLDERS_PAGE || it.page != Page.Folders }.forEach { place ->
                     item(key = "p:${place.label}") { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } }
                 }
             }
@@ -211,7 +214,7 @@ fun Sidebar(
             val mine = sortPlaylists(own.filterNot { it.octoUpkeep }, Ter0Settings.playlistSort, Ter0Settings.playlistOrder)
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
-            val rows = sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
+            val rows = if (tree == null && YearFolders.on) yearFolderRows(mine, pinned, frame.openFolders, rail, YearFolders.years) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
             // The playlists in the order their rows show, for shift clicks.
             val order = rows.mapNotNull { (it as? SidebarPlaylistRow.Item)?.playlist?.id }.distinct()
             group(
@@ -234,7 +237,7 @@ fun Sidebar(
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is SidebarPlaylistRow.Item -> PlaylistRow(app, row.playlist, lit == SidebarItem.PlaylistItem(row.playlist.id), rail, row.pinned, row.depth, picks, order, mine)
-                        is SidebarPlaylistRow.Folder -> FolderRow(app, row, rail)
+                        is SidebarPlaylistRow.Folder -> if (YearFolders.isYear(row.folder)) YearFolderRow(app, row, rail) else FolderRow(app, row, rail)
                     }
                 }
             }
@@ -600,7 +603,7 @@ private fun PlaylistRow(
                 ) {
                     PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape)
                     if (!rail) {
-                        CompositionLocalProvider(LocalKeyboardHere provides (here && keyboard)) { CutTxt(playlist.name, DesktopType.body, if (selected || picked) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f)) }
+                        CompositionLocalProvider(LocalKeyboardHere provides (here && keyboard)) { CutTxt(YearFolders.shown(playlist.name), DesktopType.body, if (selected || picked) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f)) }
                         if (pinned) Glyph(OctoIcons.Pinned, size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
                     }
                 }

@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ActionsThenControl
+import app.winters.octo.desktop.ter0.ter0HeaderArt
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.design.TitleAndActions
 import app.winters.octo.design.WholeTxt
 import androidx.compose.ui.semantics.Role
@@ -96,7 +99,7 @@ fun EntityHeader(
     actions: @Composable RowScope.() -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val art = headerArt(maxWidth)
+        val art = if (Brand.ACTIONS_UNDER_NAME) ter0HeaderArt(maxWidth) else headerArt(maxWidth)
         Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.Page)) {
             picture(Modifier.size(art))
             Column(Modifier.weight(1f)) {
@@ -108,7 +111,7 @@ fun EntityHeader(
                     }
                     if (aside != null) Box(Modifier.weight(1f, fill = false).widthIn(max = PageSize.Reading)) { aside() }
                 }
-                HeaderLine(control, actions)
+                if (Brand.ACTIONS_UNDER_NAME) ActionsThenControl(control, actions) else HeaderLine(control, actions)
             }
         }
     }

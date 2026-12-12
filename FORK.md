@@ -99,3 +99,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `subsonic/.../SubsonicClient.kt`: `internal fun ter0SignIn()` and `internal val ter0Http`, for `NavidromeNative.kt` (`playlistsWithOwnPicture`: `/auth/login`, then `/api/playlist`'s `uploadedImage`).
 - `ui/NowPlayingBar.kt` ProgressLine: one `MutableInteractionSource` shared by the Scrubber and `scrobbleGlow`.
 
+### 0.3.1
+- `pages/EntityParts.kt` EntityHeader: `ter0HeaderArt` and `ActionsThenControl` (`Brand.ACTIONS_UNDER_NAME`).
+- `pages/ArtistPage.kt`: shelves through `condenseShelves` while `Ter0Settings.condenseReleases`; the first own shelf's `GroupTitle` carries Combine / Split by type.
+- `ui/Sidebar.kt`: Home row behind `!Brand.HOME_IN_TITLE_BAR`; Folders filtered by `Brand.FOLDERS_PAGE`; rows from `yearFolderRows` when there is no Octo folder tree and `YearFolders.on`; year folders drawn by `YearFolderRow`; playlist names through `YearFolders.shown`.
+- `pages/DetailPages.kt` playlist title and `ui/PlaylistPictures.kt` `playlistOrder` name: `YearFolders.shown`. `ui/Shell.kt`: `YearFolders.Follow(app)`.
+

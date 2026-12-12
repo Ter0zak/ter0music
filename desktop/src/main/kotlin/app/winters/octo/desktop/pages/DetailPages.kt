@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.design.WholeTxt
 import app.winters.octo.desktop.ui.PlaylistPicture
 import app.winters.octo.desktop.ui.summary
@@ -140,7 +141,7 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     picture = { modifier -> PlaylistPicture(app, playlist.summary(), modifier, Corner.ArtLShape) },
                     titleContent = {
                         EditInPlace(playlist.name, "Playlist name", access.rename || access.mayRename, "Rename", TitleFieldWidth, { app.renamePlaylist(id, it) }) { modifier ->
-                            WholeTxt(playlist.name, DesktopType.pageTitle, modifier = modifier)
+                            WholeTxt(YearFolders.shown(playlist.name), DesktopType.pageTitle, modifier = modifier)
                         }
                     },
                     subtitle = {

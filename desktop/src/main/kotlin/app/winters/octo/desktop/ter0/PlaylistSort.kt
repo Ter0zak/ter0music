@@ -101,6 +101,10 @@ object Ter0Settings {
         // The ter0music look last put in place (Ter0Look), so it is put in
         // place once and the listener's own picks win after.
         val look: Int = 0,
+        // An artist's releases on one shelf (ter0/Releases.kt).
+        val condenseReleases: Boolean = true,
+        // Monthly playlists in year folders, without their prefix (ter0/YearFolders.kt).
+        val yearFolders: Boolean = true,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -124,6 +128,20 @@ object Ter0Settings {
     val playlistOrder: List<String> get() = saved.playlistOrder
 
     val look: Int get() = saved.look
+
+    val condenseReleases: Boolean get() = saved.condenseReleases
+
+    fun condenseReleases(on: Boolean) {
+        saved = saved.copy(condenseReleases = on)
+        save()
+    }
+
+    val yearFolders: Boolean get() = saved.yearFolders
+
+    fun yearFolders(on: Boolean) {
+        saved = saved.copy(yearFolders = on)
+        save()
+    }
 
     fun lookApplied(version: Int) {
         saved = saved.copy(look = version)
@@ -226,6 +244,11 @@ fun showPlaylistSortMenu(app: AppState, at: IntOffset, shown: List<String>) {
             MenuRow("Reverse", { Ter0Settings.sortPlaylistsBy(current.copy(reversed = !current.reversed)) }, checked = current.reversed)
             // Short enough for the menu: Custom's own row says "Drag to arrange".
             MenuRow("Save as custom order", { Ter0Settings.keepAsCustom(shown); close() })
+        }
+        if (Brand.YEAR_FOLDERS) {
+            MenuSeparator()
+            // "26_04 April Change Up" shows as "April Change Up" in a 2026 folder.
+            MenuRow("Monthly playlists by year", { Ter0Settings.yearFolders(!Ter0Settings.yearFolders) }, checked = Ter0Settings.yearFolders)
         }
     }
 }
