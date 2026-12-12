@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.NewReleasesShelf
 import app.winters.octo.desktop.ter0.releaseText
 import app.winters.octo.desktop.ter0.newReleases
 import app.winters.octo.desktop.ter0.playsText
@@ -126,7 +128,8 @@ fun HomePage(app: AppState, visit: Visit) {
     val live = remember(shelves.live, settings.liveRadio.kept) { liveShelf(shelves.live, app.liveRadio.kept(settings.liveRadio).stations) }
     val home = store.data
     // ter0music: the newest albums by full date (ter0/NewReleases.kt).
-    val newOnes = remember(index) { if (Brand.NEW_RELEASES) index?.let { newReleases(it) } else null }
+    val newOn = Brand.NEW_RELEASES && Ter0Settings.newReleases
+    val newOnes = remember(index, newOn) { if (newOn) index?.let { newReleases(it, count = 40) } else null }
     val failure = store.failure
     val found = store.rediscovered
     val list = rememberListState(app.navigator, visit)
@@ -166,7 +169,7 @@ fun HomePage(app: AppState, visit: Visit) {
                 // The shelves in the order saved in Settings, the hidden ones
                 // left out.
                 newOnes?.let { (title, albums) ->
-                    moving(key = "shelf:ter0-new") { ShelfRow(title, albums, { it.id }, null) { AlbumCard(app, it, detail = releaseText(it)) } }
+                    moving(key = "shelf:ter0-new") { NewReleasesShelf(app, title, albums) }
                 }
                 sections.filter { it.shown }.forEach { entry ->
                     when (entry.section) {

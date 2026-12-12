@@ -1,7 +1,8 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.subsonic.Album
+
 import app.winters.octo.catalog.ReleaseGroup
-import app.winters.octo.catalog.newestFirst
 import app.winters.octo.desktop.library.ArtistShelf
 
 // An artist's own releases on one shelf, newest first, rather than Octo's
@@ -19,12 +20,15 @@ fun condenseShelves(shelves: List<ArtistShelf>): List<ArtistShelf> {
     for (outside in listOf(false, true)) {
         val family = shelves.filter { it.outside == outside }
         val merging = family.filter { groupOf(it) in Merged }
-        if (merging.size < 2) {
+        // One kind alone is "Releases" too, so every artist reads the same.
+        if (merging.isEmpty()) {
             out += family
             continue
         }
         val first = merging.first()
-        val albums = newestFirst(merging.flatMap { it.albums }.distinctBy { it.id }, { it.year }, { it.name })
+        // Newest first by the whole release date, so two in one year keep their order.
+        val albums = merging.flatMap { it.albums }.distinctBy { it.id }
+            .sortedWith(compareByDescending<Album> { releasedOn(it).first }.thenByDescending { releasedOn(it).second }.thenByDescending { releasedOn(it).third }.thenBy { it.name.lowercase() })
         val title = if (first.title == groupTitle(first)) RELEASES_TITLE else "$RELEASES_TITLE not in your library"
         family.forEach { shelf ->
             when {

@@ -123,6 +123,10 @@ object Ter0Settings {
         val smartPlaylists: Map<String, String> = emptyMap(),
         // A romanized line under Korean and Japanese lyrics (Romanize.kt).
         val romanizeLyrics: Boolean = true,
+        // How roomy the sidebar's playlists are (SidebarLayout.kt).
+        val sidebarSize: SidebarSize = SidebarSize.Comfortable,
+        // Home's New releases shelf (NewReleases.kt).
+        val newReleases: Boolean = true,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -189,6 +193,20 @@ object Ter0Settings {
 
     val romanizeLyrics: Boolean get() = saved.romanizeLyrics
 
+    val sidebarSize: SidebarSize get() = saved.sidebarSize
+
+    fun sidebarSize(size: SidebarSize) {
+        saved = saved.copy(sidebarSize = size)
+        save()
+    }
+
+    val newReleases: Boolean get() = saved.newReleases
+
+    fun newReleases(on: Boolean) {
+        saved = saved.copy(newReleases = on)
+        save()
+    }
+
     fun romanizeLyrics(on: Boolean) {
         saved = saved.copy(romanizeLyrics = on)
         save()
@@ -250,6 +268,12 @@ object Ter0Settings {
 
     // "Save as custom order": the order shown now becomes the custom
     // one, and the sort moves to Custom.
+    fun dropAfter(moved: List<String>, target: String, shown: List<String>) {
+        val order = reorderedAfter(shown, moved, target) ?: return
+        saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = order)
+        save()
+    }
+
     fun dropBefore(moved: List<String>, target: String, shown: List<String>) {
         val order = reorderedBefore(shown, moved, target) ?: return
         saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = order)
@@ -271,6 +295,15 @@ object Ter0Settings {
 // nothing would move (dropped on themselves).
 // The same, with the moved playlists always just before `target` (a
 // folder's first playlist, when they are dropped above its folder).
+// The same, with them just after `target`.
+fun reorderedAfter(shown: List<String>, moved: List<String>, target: String): List<String>? {
+    if (target in moved || target !in shown) return null
+    val movedHere = moved.filter { it in shown }.ifEmpty { return null }
+    val rest = shown.filterNot { it in movedHere }.toMutableList()
+    rest.addAll(rest.indexOf(target) + 1, movedHere)
+    return rest
+}
+
 fun reorderedBefore(shown: List<String>, moved: List<String>, target: String): List<String>? {
     if (target in moved || target !in shown) return null
     val movedHere = moved.filter { it in shown }.ifEmpty { return null }

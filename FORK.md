@@ -148,3 +148,12 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.7
 - `pages/HomePage.kt`: the `albums` shelf helper takes a `detail` per album; Most played passes `playsText` (ter0/NewReleases.kt).
 
+### 0.4.8
+- Search (ter0/SearchTop.kt): `pages/SearchPage.kt` empties the song table and Octo's artists/albums when `spotifyTop` names an artist, and shows `TopResultRow`, `ArtistsLikeShelf`, `TheirAlbumsShelf`; playlist names through `YearFolders.shown`.
+- `ui/Sidebar.kt` PlaylistRow: `PlaylistDropHalves` in place of `PlaylistReorderMark` with this app's folders; row height and cover from `sidebarRows` (also `ui/SidebarFolders.kt` untouched: our `LocalFolderRow` and `FavouritesRow` use it).
+- `ui/SidePanels.kt` QueueHeader: `QueueHeaderLines`. `QueueActions.kt` `queueEdited`: a passing notice (`QUEUE_NOTICE_MS`).
+- `pages/HomePage.kt`: `NewReleasesShelf`, behind `Ter0Settings.newReleases`; `pages/SettingsPage.kt`/`SettingsIndex.kt`: `NewReleasesCard`.
+- `Main.kt`: `DesktopServices.files = KdeFilePicker` when kdialog is there (`Brand.KDE_FILES`).
+- `ter0/TitleButtons.kt`: `TitleBackupButton`.
+- `desktop/color-literals.txt`: ter0's fixed colours listed (Octo's ColorLiteralsTest).
+

@@ -1,8 +1,11 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.TheirAlbumsShelf
+import app.winters.octo.desktop.ter0.ArtistsLikeShelf
+import app.winters.octo.desktop.ter0.TopResultRow
+import app.winters.octo.desktop.ter0.spotifyTop
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.Brand
-import app.winters.octo.desktop.ter0.TopResult
-import app.winters.octo.desktop.ter0.topArtist
 import app.winters.octo.design.RowHeight
 import app.winters.octo.design.ControlHeight
 import app.winters.octo.desktop.ui.LocalKeyColour
@@ -125,12 +128,12 @@ private fun SearchBody(app: AppState, visit: Visit, fits: CardFits) {
     // above and below it.
     SongTable(
         app,
-        found?.let { tableSongs(it, model.filter) }.orEmpty(),
+        found?.let { if (spotifyTop(model.text, model.filter == SearchFilter.All, it.library.artists) != null) emptyList() else tableSongs(it, model.filter) }.orEmpty(),
         listOf(SongColumn.Number, SongColumn.Title, SongColumn.Artist, SongColumn.Album, SongColumn.Favourite, SongColumn.Length),
         list,
         id = "search",
         marksAlways = app.wantsOnline(),
-        note = found?.let { songsNote(app, it, model.filter, online) },
+        note = found?.takeIf { spotifyTop(model.text, model.filter == SearchFilter.All, it.library.artists) == null }?.let { songsNote(app, it, model.filter, online) },
         footer = { if (found != null) after(app, found, online, fits) },
     ) {
         // The field itself is at the top of the sidebar, on every page.
@@ -208,8 +211,14 @@ private fun LazyListScope.before(app: AppState, found: SearchFound, online: Onli
         item(key = "nothing") { NothingHere("Nothing found", "Try other words, or fewer of them.") }
         return
     }
-    val top = if (Brand.SEARCH_IN_TITLE_BAR && model.filter == SearchFilter.All) topArtist(model.text, library.artists) else null
-    if (top != null) item(key = "ter0:top") { TopResult(app, top) }
+    // ter0music: Spotify's page when an artist is named (ter0/SearchTop.kt).
+    val top = spotifyTop(model.text, model.filter == SearchFilter.All, library.artists)
+    if (top != null) {
+        item(key = "ter0:top") { TopResultRow(app, top) }
+        item(key = "ter0:artists") { ArtistsLikeShelf(app, top, library.artists) }
+        item(key = "ter0:albums") { TheirAlbumsShelf(app, top, library.albums) }
+        return
+    }
     if (library.artists.isNotEmpty()) {
         val all = model.filter == SearchFilter.All
         val waiting = look(online, app.wantsOnline(), outside.artists.size) == OutsideLook.Looking
@@ -253,10 +262,12 @@ private fun LazyListScope.after(app: AppState, found: SearchFound, online: Onlin
         }
         SearchFilter.All, SearchFilter.Songs, SearchFilter.Playlists -> Unit
     }
-    artistTopSongs(app, model.tops)
+    // ter0music: with an artist named, their songs and albums are above already.
+    val ter0Top = spotifyTop(model.text, model.filter == SearchFilter.All, library.artists) != null
+    if (!ter0Top) artistTopSongs(app, model.tops)
     val all = model.filter == SearchFilter.All
     val outsideAlbums = outside.partAlbums + outside.albums
-    if (library.albums.size + outsideAlbums.size > 0) {
+    if (!ter0Top && library.albums.size + outsideAlbums.size > 0) {
         val albumsLook = look(online, wanted, outsideAlbums.size)
         val show = cardShow(library.albums.size, outsideAlbums.size, fits.line, all, library.moreAlbums, albumsLook == OutsideLook.Looking)
         item(key = "albums") { SectionTitle("Albums", action = seeAll(app, show.cut)) { model.pick(SearchFilter.Albums) } }
@@ -276,7 +287,7 @@ private fun LazyListScope.after(app: AppState, found: SearchFound, online: Onlin
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape)
-                Txt(playlist.name, OctoType.bodySmall, modifier = Modifier.weight(1f))
+                Txt(YearFolders.shown(playlist.name), OctoType.bodySmall, modifier = Modifier.weight(1f))
                 Txt("${playlist.songCount} songs", OctoType.caption, OctoColors.TextMuted)
             }
         }

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.system.DesktopServices
+import app.winters.octo.desktop.ter0.KdeFilePicker
 import app.winters.octo.desktop.ter0.Ter0Look
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.Ter0Window
@@ -311,6 +313,8 @@ fun main(args: Array<String>) {
             systemText = parts.systemText
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             Ter0Look.applyOnce(settings)
+            // ter0music: Plasma's own file window where kdialog is there (ter0/KdeFiles.kt).
+            if (Brand.KDE_FILES && KdeFilePicker.offered()) DesktopServices.files = KdeFilePicker
             val app = makeApp(settings, places, os, parts, scope, deviceDark, portal)
             val crash = desktopCrashRuntime(settings, app.accounts, os, scope, logs)
             app.crash = crash

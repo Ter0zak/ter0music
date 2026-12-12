@@ -182,6 +182,8 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
     val popular = if (Brand.ARTIST_EXTRAS) remember(top, ownSongs, mix) { popularSongs(mix, top, ownSongs) } else top
     val aboutAtFoot = Brand.ARTIST_EXTRAS
     val similarTitle = if (Brand.ARTIST_EXTRAS) "Fans also like" else "Similar artists"
+    // ter0music: room for 8 before "Show all".
+    val topShown = if (Brand.ARTIST_EXTRAS) 8 else TOP_SHOWN
     // Every song, read once the foot of the page is reached: from the
     // library when it has been read, else album by album from the server.
     var all by remember(id) { mutableStateOf<Load<List<Song>>?>(null) }
@@ -274,7 +276,7 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
             artist.about?.takeIf { !besideName && !aboutAtFoot }?.let { about -> page.item("about") { Biography(about) } }
             if (popular.isNotEmpty() || (Brand.ARTIST_EXTRAS && (top.isNotEmpty() || ownSongs.isNotEmpty()))) {
                 val action = when {
-                    popular.size <= TOP_SHOWN -> null
+                    popular.size <= topShown -> null
                     topAll -> "Show fewer"
                     else -> "Show all ${popular.size}"
                 }
@@ -285,7 +287,7 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                     if (popular.isEmpty()) {
                         Txt(if (Ter0Settings.popularMix == PopularMix.Community) "Last.fm has no ranking for them." else "Nothing of theirs played here yet.", DesktopType.body, OctoColors.TextMuted, Modifier.padding(bottom = Space.L))
                     } else {
-                        TopSongs(app, if (topAll) popular else popular.take(TOP_SHOWN))
+                        TopSongs(app, if (topAll) popular else popular.take(topShown))
                     }
                 }
             }

@@ -101,6 +101,9 @@ object Brand {
     // Album, artist and playlist headers washed in their cover's colour (HeaderFade.kt).
     val HEADER_FADE: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Plasma's file window through kdialog (KdeFiles.kt).
+    val KDE_FILES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

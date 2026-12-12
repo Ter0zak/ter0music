@@ -204,11 +204,14 @@ private fun Fact(value: String, label: String) {
     }
 }
 
-// A top list in two columns: its rank, picture, name and plays.
+// A top list in two columns, read down: its rank, picture, name and plays.
 private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, title: String, items: List<StatItem>, shape: Shape, onClick: (StatItem) -> Unit) {
     if (items.isEmpty()) return
     item(key = "$key-title") { SectionTitle(title) }
-    items.withIndex().chunked(2).forEachIndexed { row, pair ->
+    // Down the left column, then the right: 1 to 5, then 6 to 10.
+    val rows = (items.size + 1) / 2
+    for (row in 0 until rows) {
+        val pair = listOfNotNull(IndexedValue(row, items[row]), items.getOrNull(row + rows)?.let { IndexedValue(row + rows, it) })
         item(key = "$key-$row") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                 pair.forEach { (at, item) -> StatRow(at + 1, item, shape, Modifier.weight(1f)) { onClick(item) } }

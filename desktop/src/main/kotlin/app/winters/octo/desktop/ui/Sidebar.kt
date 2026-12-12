@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.PlaylistDropHalves
+import app.winters.octo.desktop.ter0.sidebarRows
 import app.winters.octo.desktop.ter0.PlayableCover
 import app.winters.octo.desktop.ter0.SidebarEntry
 import app.winters.octo.desktop.ter0.SidebarLayout
@@ -556,7 +558,7 @@ private fun PlaylistRow(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(RowHeight.Nav + Space.Xs)
+                .height(sidebarRows.row)
                 .alpha(if (refuses) REFUSED_ALPHA else 1f)
                 .then(if (takes) Modifier.dropTarget(dropId, "Add to ${playlist.name}") { addDroppedSongs(app, playlist, it, pointer.point) } else Modifier)
                 .onGloballyPositioned { placed = it }
@@ -608,14 +610,14 @@ private fun PlaylistRow(
         ) {
             if (selected || picked) GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
             if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
-            PlaylistReorderMark(playlist, order)
+            if (LocalFolders.serves(app)) PlaylistDropHalves(app, playlist, drag.movingPlaylists && movable) else PlaylistReorderMark(playlist, order)
             SelectedFill((selected || picked) && LocalOctoSurfaces.current.light) {
                 Row(
                     Modifier.padding(start = if (rail) Space.None else Space.M + FolderIndent * depth, end = if (rail) Space.None else Space.M),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
                 ) {
-                    PlayableCover(app, playlist, Brand.SIDEBAR_LAYOUT && !rail) { PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape) }
+                    PlayableCover(app, playlist, Brand.SIDEBAR_LAYOUT && !rail) { PlaylistPicture(app, playlist, Modifier.size(sidebarRows.cover), Corner.ArtSShape) }
                     if (!rail) {
                         CompositionLocalProvider(LocalKeyboardHere provides (here && keyboard)) { CutTxt(YearFolders.shown(playlist.name), DesktopType.body, if (selected || picked) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f)) }
                         if (pinned) Glyph(OctoIcons.Pinned, size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)

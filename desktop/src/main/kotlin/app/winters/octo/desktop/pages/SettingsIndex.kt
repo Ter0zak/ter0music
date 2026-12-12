@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.NEW_RELEASES_SETTING
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SIDEBAR_CARD
 import app.winters.octo.desktop.ter0.BACKUP_CARD
@@ -330,6 +331,10 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
     page(SettingsKey.Home) {
         card("Shelves", keywords = listOf("home", "shelves", "sections", "order", "rearrange", "reorder", "move", "hide", "show", "layout", "customize", "edit home", "reset"), summary = "The order of Home's shelves, and which ones show") {
             row(HOME_SECTIONS_TITLE, listOf("home", "shelves", "sections", "order", "rearrange", "reorder", "hide", "show", "layout", "customize", "edit home"), "The order of Home's shelves, and which ones show")
+        }
+        if (Brand.NEW_RELEASES) {
+            card("New releases", keywords = listOf("new", "releases", "home", "latest", "date"), summary = "The newest albums of artists you love, on Home")
+            row(NEW_RELEASES_SETTING, listOf("new releases", "latest", "hearted", "home"), "At the top of Home, by release date")
         }
     }
     page(SettingsKey.System) {

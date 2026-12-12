@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.ui.ChoiceButton
+import app.winters.octo.desktop.pages.SettingRow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -68,6 +72,18 @@ object SidebarLayout {
 
 const val SIDEBAR_CARD = "Sidebar"
 
+// How roomy the sidebar's playlist, folder and Favorites rows are: Octo's
+// own (Compact), a little more (Comfortable), or more again (Large).
+@kotlinx.serialization.Serializable
+enum class SidebarSize(val label: String, val row: Dp, val cover: Dp) {
+    Compact("Compact", 40.dp, 32.dp),
+    Comfortable("Comfortable", 46.dp, 38.dp),
+    Large("Large", 54.dp, 44.dp),
+}
+
+// The size in use: Octo's in Octo's look.
+val sidebarRows: SidebarSize get() = if (Brand.SIDEBAR_LAYOUT) Ter0Settings.sidebarSize else SidebarSize.Compact
+
 // A sidebar entry with its right-click menu: move up, move down, hide, and
 // the way to Settings to show hidden ones again.
 @Composable
@@ -96,6 +112,9 @@ fun SidebarCard() {
             SwitchRow(name, null, SidebarLayout.shows(name)) { on -> SidebarLayout.hide(name, !on) }
         }
         ActionRow("Original order", "Puts the entries back in the order they came in. A right click on an entry moves it.", "Reset", { Ter0Settings.sidebar(order = emptyList()) }, enabled = Ter0Settings.sidebarOrder.isNotEmpty())
+        SettingRow("Playlist size", "How tall the playlists, folders and Favorites are in the sidebar.") {
+            ChoiceButton(SidebarSize.entries, Ter0Settings.sidebarSize, { it.label }, { Ter0Settings.sidebarSize(it) }, title = "Playlist size")
+        }
     }
 }
 

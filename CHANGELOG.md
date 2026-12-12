@@ -3,6 +3,31 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.8
+
+- **Search like Spotify** when what you type names an artist: the Top
+  result card beside their four most played songs, then Artists (them and
+  the artists like them in your library: "fans also like"), then their
+  albums, newest first, then playlists.
+- **Search's playlists** show their names as the sidebar does ("Dramatic
+  February", not "25_02 Dramatic February").
+- **Folders**: a playlist row's top half drops above it, the bottom half
+  below it, whichever way you drag, so you can land right between a folder
+  and the playlist under it.
+- **Backup button** in the title bar (the folder, beside Refresh): Export a
+  backup / Import a backup.
+- **Roomier sidebar**: Settings › Appearance › Sidebar › Playlist size:
+  Compact (as before), Comfortable (new default) or Large.
+- **Queue panel**: the summary has a line of its own, the buttons sit under
+  it. "Upcoming songs cleared" (with Undo) leaves after 4 seconds.
+- **New releases on Home**: two rows, then Show more; a switch in Settings ›
+  Home › New releases.
+- **Artist pages**: an artist with only singles/EPs (or only albums) shows
+  "Releases" too, sorted by full release date; Popular shows 8 songs.
+- **Stats** lists read down: 1–5 on the left, 6–10 on the right.
+- **File windows** (playlist covers, backups, imports) are Plasma's own Qt
+  ones, through kdialog.
+
 ## 0.4.7
 
 - **Most played on Home** says how many plays each album has ("103 plays")

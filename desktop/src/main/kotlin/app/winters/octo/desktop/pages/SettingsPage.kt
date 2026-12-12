@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.NewReleasesCard
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SidebarCard
 import app.winters.octo.desktop.ter0.BackupCard
@@ -96,7 +97,10 @@ fun SettingsPage(app: AppState, visit: Visit) {
                 SettingsKey.Offline -> OfflineRows(app, settings)
                 SettingsKey.Listening -> ListeningCards(app, settings)
                 SettingsKey.Look -> AppearanceCards(app, settings)
-                SettingsKey.Home -> HomeSectionsGroup(app, settings.appearance.homeSections)
+                SettingsKey.Home -> {
+                    HomeSectionsGroup(app, settings.appearance.homeSections)
+                    if (Brand.NEW_RELEASES) NewReleasesCard()
+                }
                 SettingsKey.System -> {
                     SystemRows(app)
                     TaskbarAndStartupRows(app)

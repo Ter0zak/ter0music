@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.QueueHeaderLines
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.QueueButtons
 import app.winters.octo.catalog.isExplicit
@@ -615,13 +616,24 @@ private fun QueueHeader(app: AppState, state: PlayerState, menu: Boolean, toNow:
         }
     }
     val summary = remember(state, now) { queueSummary(state, state.durationMs - app.player.positionMs(), now) }
+    // ter0music: the summary on a line of its own, the buttons on the next (ter0/PlayerStrip.kt).
+    if (Brand.QUEUE_BUTTONS && state.live == null) {
+        QueueHeaderLines(summary.orEmpty().replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM"), {
+            QueueButtons(app, state)
+        }) {
+            if (state.current != null) {
+                IconAction(OctoIcons.Lossless, "Show the song playing", toNow, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = OctoColors.TextSecondary)
+            }
+            if (menu) QueueMenuButton(app, state)
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = Space.L + Space.Xs, end = Space.S, top = Space.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A time's "AM" or "PM" never wraps away from it.
         Txt(summary.orEmpty().replace(" AM", " AM").replace(" PM", " PM"), OctoType.caption, OctoColors.TextMuted, Modifier.weight(1f), maxLines = 2)
-        if (Brand.QUEUE_BUTTONS && state.live == null) QueueButtons(app, state)
         if (state.current != null) {
             IconAction(OctoIcons.Lossless, "Show the song playing", toNow, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = OctoColors.TextSecondary)
         }

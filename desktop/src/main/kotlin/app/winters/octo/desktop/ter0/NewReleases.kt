@@ -1,5 +1,25 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.ui.ShelfCardWidth
+import app.winters.octo.desktop.ui.SectionTitle
+import app.winters.octo.desktop.pages.SwitchRow
+import app.winters.octo.desktop.pages.SettingsCard
+import app.winters.octo.desktop.pages.AlbumCard
+import app.winters.octo.desktop.AppState
+import app.winters.octo.design.OctoIcons
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.subsonic.Album
 import java.time.Month
@@ -44,5 +64,38 @@ fun playsText(plays: Long): String? = when {
     plays <= 0 -> null
     plays == 1L -> "1 play"
     else -> "$plays plays"
+}
+
+const val NEW_RELEASES_SETTING = "New releases on Home"
+
+// Settings > Home: the shelf on or off.
+@Composable
+fun NewReleasesCard() {
+    SettingsCard("New releases", OctoIcons.Album) {
+        SwitchRow(NEW_RELEASES_SETTING, "The newest albums of the artists you hearted (or of all your music), by release date, at the top of Home.", Ter0Settings.newReleases) { Ter0Settings.newReleases(it) }
+    }
+}
+
+// The shelf: two rows of cards at first, every album after Show more.
+@Composable
+fun NewReleasesShelf(app: AppState, title: String, albums: List<Album>) {
+    var all by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fit = (maxWidth / ShelfCardWidth).toInt().coerceAtLeast(1)
+        val width = maxWidth / fit
+        val shown = if (all) albums else albums.take(fit * 2)
+        Column(Modifier.fillMaxWidth()) {
+            SectionTitle(title, action = when {
+                albums.size <= fit * 2 -> null
+                all -> "Show fewer"
+                else -> "Show more"
+            }) { all = !all }
+            shown.chunked(fit).forEach { row ->
+                Row {
+                    row.forEach { album -> key(album.id) { Box(Modifier.width(width)) { AlbumCard(app, album, detail = releaseText(album)) } } }
+                }
+            }
+        }
+    }
 }
 

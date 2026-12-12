@@ -105,5 +105,13 @@ class LocalFoldersTest {
         assertEquals(listOf("a", "c", "b", "f1", "f2"), reorderedBefore(shown, listOf("c"), "b"))
         assertEquals(listOf("b", "a", "f1", "f2", "c"), reorderedBefore(shown, listOf("a"), "f1"))
     }
+
+    // Dropped on a row's bottom half, they go just after it.
+    @Test
+    fun droppedBelowARowTheyGoJustAfterIt() {
+        val shown = listOf("a", "b", "c", "d")
+        assertEquals(listOf("b", "c", "a", "d"), reorderedAfter(shown, listOf("a"), "c"))
+        assertEquals(listOf("a", "d", "b", "c"), reorderedAfter(shown, listOf("d"), "a"))
+    }
 }
 

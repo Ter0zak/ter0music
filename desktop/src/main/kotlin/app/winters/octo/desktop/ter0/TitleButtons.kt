@@ -43,6 +43,7 @@ import app.winters.octo.desktop.nav.SettingsKey
 fun RowScope.TitleSettingsButtons(app: AppState, ink: Color?) {
     if (app.connection == null) return
     if (Brand.REFRESH_BUTTON) TitleRefreshButton(app, ink)
+    if (Brand.REFRESH_BUTTON) TitleBackupButton(app, ink)
     val onSound = app.inSettings && app.settingsUi.page == SettingsKey.Sound
     val onSettings = app.inSettings && !onSound
     IconAction(

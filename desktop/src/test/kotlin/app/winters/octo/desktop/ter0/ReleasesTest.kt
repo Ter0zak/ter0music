@@ -25,10 +25,13 @@ class ReleasesTest {
         assertTrue(togglesReleases(shelves, shelves.first()))
     }
 
+    // One kind alone is "Releases" too (an artist with only singles and EPs).
     @Test
-    fun aSingleShelfStaysAsItIs() {
-        val shelves = listOf(ArtistShelf("Albums", "Albums", listOf(album("a", 2020))))
-        assertEquals(shelves, condenseShelves(shelves))
-        assertFalse(togglesReleases(shelves, shelves.first()))
+    fun aSingleKindIsReleasesToo() {
+        val shelves = listOf(ArtistShelf("SinglesAndEps", "Singles and EPs", listOf(album("a", 2023), album("b", 2024))))
+        val condensed = condenseShelves(shelves)
+        assertEquals(listOf("Releases"), condensed.map { it.title })
+        assertEquals(listOf("b", "a"), condensed.first().albums.map { it.id })
+        assertEquals(emptyList<ArtistShelf>(), condenseShelves(emptyList()))
     }
 }

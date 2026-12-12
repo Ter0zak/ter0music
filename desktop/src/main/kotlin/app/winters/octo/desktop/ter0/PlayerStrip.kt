@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.design.Txt
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +78,9 @@ private val VolumeLength = 104.dp
 // becomes Octo's button.
 private val StripCompact = 1000.dp
 private const val StripDrop = "player"
+
+// How long a queue edit's notice (with Undo) stays.
+const val QUEUE_NOTICE_MS = 4_000L
 
 // The player as Sonor's strip along the window's foot: the cover and the
 // song (title, artist, album, heart) on the left; shuffle, back, play,
@@ -222,3 +228,19 @@ fun QueueButtons(app: AppState, state: PlayerState) {
         tooltip = "Remove played (Ctrl+Z brings them back)",
     )
 }
+
+// The queue's header in two lines: how much is still to come, then the
+// edits on the left and the way to the song playing and the menu on the
+// right.
+@Composable
+fun QueueHeaderLines(summary: String, edits: @Composable () -> Unit, rest: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = Space.L + Space.Xs, end = Space.S, top = Space.S)) {
+        Txt(summary, app.winters.octo.design.OctoType.caption, OctoColors.TextMuted, maxLines = 2)
+        Row(Modifier.fillMaxWidth().offset(x = -Space.S), verticalAlignment = Alignment.CenterVertically) {
+            edits()
+            Spacer(Modifier.weight(1f))
+            rest()
+        }
+    }
+}
+

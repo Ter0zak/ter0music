@@ -77,7 +77,7 @@ fun FavouritesRow(app: AppState, selected: Boolean, rail: Boolean) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(RowHeight.Nav + Space.Xs)
+                .height(sidebarRows.row)
                 .hoverLift(Corner.ControlShape, lifted = false)
                 .clickable(role = Role.Tab) { app.navigator.go(Page.Favourites) }
                 .semantics {
@@ -92,7 +92,7 @@ fun FavouritesRow(app: AppState, selected: Boolean, rail: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
             ) {
-                FavouritesCover(Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape)
+                FavouritesCover(Modifier.size(sidebarRows.cover), Corner.ArtSShape)
                 if (!rail) CutTxt(FAVOURITES_NAME, DesktopType.body, if (selected) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f))
             }
         }

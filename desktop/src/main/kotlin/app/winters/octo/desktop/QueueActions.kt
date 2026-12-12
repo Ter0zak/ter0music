@@ -1,5 +1,7 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.QUEUE_NOTICE_MS
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.player.songsToSave
 import app.winters.octo.subsonic.Song
 
@@ -18,6 +20,8 @@ fun AppState.actionFor(text: String): NoticeAction? = noticeAction?.takeIf { it.
 
 // Says what happened to the queue in the notice, with Undo, until it is closed or replaced.
 fun AppState.queueEdited(words: String) {
+    // ter0music: it leaves after a few seconds (Ctrl+Z still undoes).
+    if (Brand.QUEUE_BUTTONS) return passingNotice(words, undoAction(words), showFor = QUEUE_NOTICE_MS)
     notice = words
     noticeDetail = null
     noticeAction = undoAction(words)

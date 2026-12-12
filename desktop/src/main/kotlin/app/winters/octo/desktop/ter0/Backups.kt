@@ -1,8 +1,23 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.ui.windowRect
+import app.winters.octo.design.OctoColors
+import app.winters.octo.design.MenuRow
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.IconAction
+import app.winters.octo.design.FrameSize
+import app.winters.octo.design.ControlHeight
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.pages.ActionRow
@@ -107,40 +122,67 @@ fun AppState.restoreBackup(backup: Ter0Backup): Int {
 
 const val BACKUP_CARD = "Folders and order"
 
+// Saves a backup where the listener picks.
+fun AppState.exportBackup() {
+    scope.launch {
+        val file = DesktopServices.files.choose(FileRequest("Save the backup", save = true, suggested = "ter0music backup ${LocalDate.now()}.json")) ?: return@launch
+        val done = withContext(Dispatchers.IO) { runCatching { file.writeText(Backups.text(Backups.make(playlists))) }.isSuccess }
+        notice = if (done) "Backed up to ${file.name}" else "The backup couldn't be saved there."
+    }
+}
+
+// Puts back a backup the listener picks (the daily copies' folder first).
+fun AppState.importBackup() {
+    scope.launch {
+        val file = DesktopServices.files.choose(FileRequest("Choose a backup", folder = Backups.folder.takeIf { it.isDirectory }, extensions = setOf("json"))) ?: return@launch
+        val backup = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }?.let(Backups::read)
+        if (backup == null) {
+            notice = "That isn't a ter0music backup."
+            return@launch
+        }
+        val found = restoreBackup(backup)
+        notice = "Restored from ${backup.made.ifEmpty { file.name }}: $found of ${backup.names.size} playlists found."
+    }
+}
+
 // Settings > Across your devices: save a backup, or put one back.
 @Composable
 fun BackupCard(app: AppState) {
     if (!LocalFolders.serves(app)) return
-    val scope = rememberCoroutineScope()
     SettingsCard(BACKUP_CARD, OctoIcons.PlaylistFolder) {
         ActionRow(
             "Back up",
             "Your playlist folders, custom order and ter0music's settings, to a file. A copy is kept each day too (the last 14), in ${shownPath(Backups.folder)}.",
             "Export",
-            {
-                scope.launch {
-                    val file = DesktopServices.files.choose(FileRequest("Save the backup", save = true, suggested = "ter0music backup ${LocalDate.now()}.json")) ?: return@launch
-                    val done = withContext(Dispatchers.IO) { runCatching { file.writeText(Backups.text(Backups.make(app.playlists))) }.isSuccess }
-                    app.notice = if (done) "Backed up to ${file.name}" else "The backup couldn't be saved there."
-                }
-            },
+            { app.exportBackup() },
         )
         ActionRow(
             "Restore",
             "Puts back the folders, order and settings from a backup, in place of these. Playlists are found by name where their ids changed.",
             "Import",
+            { app.importBackup() },
+        )
+    }
+}
+
+// The same two in the title bar, beside Refresh.
+@Composable
+fun TitleBackupButton(app: AppState, ink: Color?) {
+    if (!LocalFolders.serves(app)) return
+    var anchor by remember { mutableStateOf(IntRect.Zero) }
+    Box(Modifier.onGloballyPositioned { anchor = it.windowRect() }) {
+        IconAction(
+            OctoIcons.PlaylistFolder,
+            "Back up or restore folders and order",
             {
-                scope.launch {
-                    val file = DesktopServices.files.choose(FileRequest("Choose a backup", folder = Backups.folder.takeIf { it.isDirectory }, extensions = setOf("json"))) ?: return@launch
-                    val backup = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }?.let(Backups::read)
-                    if (backup == null) {
-                        app.notice = "That isn't a ter0music backup."
-                        return@launch
-                    }
-                    val found = app.restoreBackup(backup)
-                    app.notice = "Restored from ${backup.made.ifEmpty { file.name }}: $found of ${backup.names.size} playlists found."
+                app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
+                    MenuRow("Export a backup", { close(); app.exportBackup() }, OctoIcons.Download, detail = "Folders, order, settings")
+                    MenuRow("Import a backup", { close(); app.importBackup() }, OctoIcons.AddToLibrary)
                 }
             },
+            size = ControlHeight.S,
+            iconSize = IconSize.Toolbar,
+            tint = ink ?: OctoColors.TextPrimary,
         )
     }
 }
