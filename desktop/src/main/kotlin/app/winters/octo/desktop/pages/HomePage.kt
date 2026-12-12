@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.QuickTiles
+import app.winters.octo.desktop.ter0.GreetingTitle
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.NewReleasesShelf
@@ -139,9 +141,13 @@ fun HomePage(app: AppState, visit: Visit) {
     LazyColumn(Modifier.scrollbar(list, LocalBottomRoom.current), state = list, contentPadding = pagePadding(LocalBottomRoom.current)) {
         // Changing the shelves is a quiet word at the end of the title's line.
         item(key = "title") {
-            PageTitle("Home", trailing = {
-                TextAction(EDIT_HOME, { app.openSettings(SettingsKey.Home) })
-            })
+            if (Brand.NEW_RELEASES) {
+                GreetingTitle(app) { TextAction(EDIT_HOME, { app.openSettings(SettingsKey.Home) }) }
+            } else {
+                PageTitle("Home", trailing = {
+                    TextAction(EDIT_HOME, { app.openSettings(SettingsKey.Home) })
+                })
+            }
         }
         app.queueSync.offer?.let { offer -> item(key = "resume") { ResumeCard(app, offer) } }
         when {
@@ -169,6 +175,8 @@ fun HomePage(app: AppState, visit: Visit) {
             else -> {
                 // The shelves in the order saved in Settings, the hidden ones
                 // left out.
+                // ter0music: eight albums played lately as tiles under the greeting.
+                if (Brand.NEW_RELEASES) home.recentlyPlayed.takeIf { it.isNotEmpty() }?.let { tiles -> moving(key = "ter0:tiles") { QuickTiles(app, tiles) } }
                 newOnes?.let { (title, albums) ->
                     moving(key = "shelf:ter0-new") { NewReleasesShelf(app, title, albums) }
                 }
@@ -253,7 +261,8 @@ private fun LazyListScope.albums(app: AppState, title: String, albums: List<Albu
 // A part of Home that glides to its new place when the shelves are
 // reordered or one is shown or hidden.
 internal fun LazyListScope.moving(key: String, content: @Composable () -> Unit) {
-    item(key = key) { Box(Modifier.animateItem()) { content() } }
+    // ter0music: a little more room between shelves (Sonor's, a touch tighter).
+    item(key = key) { Box(Modifier.animateItem().padding(bottom = if (Brand.NEW_RELEASES) Space.L else Space.None)) { content() } }
 }
 
 // A shelf: its name, See all at the right when it leads to more, and one

@@ -19,3 +19,8 @@ suspend fun SubsonicClient.sonicSimilar(id: String, count: Int = 30): List<Sonic
 // A path from `start` to `end` (both in it, first and last), at most `count` songs.
 suspend fun SubsonicClient.sonicPath(start: String, end: String, count: Int = 25): List<SonicMatch> =
     get("findSonicPath", mapOf("startSongId" to start, "endSongId" to end, "count" to "$count"), "sonicMatch", ListSerializer(SonicMatch.serializer()), emptyList())
+
+// Artists like `id`, those not in the library too (Navidrome's
+// includeNotPresent): the ones it doesn't have come with no id.
+suspend fun SubsonicClient.artistsLikeEverywhere(id: String, count: Int = 12): List<Artist> =
+    get("getArtistInfo2", mapOf("id" to id, "count" to "$count", "includeNotPresent" to "true"), "artistInfo2", ArtistInfo.serializer(), ArtistInfo()).similarArtist

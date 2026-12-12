@@ -168,3 +168,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `design/OctoColors.kt` Highlight: the accent in ter0music's theme (its colours listed in design/color-literals.txt). `ui/Common.kt` ShelfCardWidth scaled by `coverScale` (ter0/CoverSize.kt); its row in `pages/SettingsPage.kt`/`SettingsIndex.kt`.
 - `packaging/install.sh`: per-user install with a desktop entry.
 
+### 0.6.8
+- `pages/HomePage.kt`: `GreetingTitle` and `QuickTiles` (ter0/Greeting.kt), shelves spaced in `moving`; `GreetingCard` in `pages/SettingsPage.kt`.
+- `ui/SongTable.kt` rating cell: `RatingStars` (ter0/RatingStars.kt, `Brand.CLICK_STARS`).
+- `pages/ArtistPage.kt`: `FansOutside` after Fans also like (`subsonic/SonicSimilarity.kt` `artistsLikeEverywhere`, includeNotPresent).
+- `discord/DiscordMark.kt`: `DiscordMarkPink`, used in `pages/SettingsNav.kt`.
+

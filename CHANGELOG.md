@@ -3,6 +3,21 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.6.8
+
+- **Home greets you**: "Good afternoon, ter0zak" (or "Up late…?" at night),
+  with eight albums you played lately as tiles under it, and a little more
+  room between shelves. The name is your Navidrome account's unless you set
+  one in Settings › Home › Greeting.
+- **New releases**: one row, then Show more.
+- **Stars**: click the stars in any song list to rate (hover to preview;
+  click the same rating again to clear it), as in Feishin.
+- **Fans also like** also lists artists you don't have, dimmed, under
+  "Not in your library"; a click opens them on Last.fm.
+- The player bar's panel buttons follow the panel: Queue, Lyrics, Info.
+- The Discord icon in Settings is pink.
+- AudioMuse confirmed working (the plugin needed its API token).
+
 ## 0.6.7
 
 (Numbers 0.5.1 to 0.6.6 skipped on purpose.)

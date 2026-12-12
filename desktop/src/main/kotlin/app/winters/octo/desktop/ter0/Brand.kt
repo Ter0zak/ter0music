@@ -110,6 +110,9 @@ object Brand {
     // AudioMuse-AI's sonic mix, song path and "Sounds like" (Sonic.kt).
     val SONIC: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Stars set with a click in song tables; the pink Discord mark (RatingStars.kt).
+    val CLICK_STARS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

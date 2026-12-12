@@ -67,3 +67,4 @@ desktop/src/main/kotlin/app/winters/octo/desktop/ter0/QualityBadge.kt | Color(0x
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/QualityBadge.kt | Color(0xFF33FFEE) | signal
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/SidebarLayout.kt | Color.Black | scrim
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/SidebarLayout.kt | Color.White | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/discord/DiscordMark.kt | Color(0xFFF5C2E7) | signal

@@ -135,8 +135,9 @@ fun PlayerStrip(app: AppState, backdrop: HazeState, modifier: Modifier = Modifie
 private fun StripRight(app: AppState, state: PlayerState, compact: Boolean) {
     if (!compact && state.live == null && Brand.QUALITY_BADGE) QualityBadge(state)
     if (!compact) {
-        if (state.live == null) PanelButton(app, SidePanel.Lyrics, OctoIcons.Lyrics, "Lyrics")
+        // In the panel's order: Queue, Lyrics, Info.
         if (state.live == null || state.queue.size > 1) PanelButton(app, SidePanel.Queue, OctoIcons.Queue, if (state.live != null) "Stations" else "Queue")
+        if (state.live == null) PanelButton(app, SidePanel.Lyrics, OctoIcons.Lyrics, "Lyrics")
         if (app.connection != null && state.live == null) PanelButton(app, SidePanel.Info, OctoIcons.Info, "Info")
     }
     if (compact) VolumeButton(app, state.volume) else VolumeLine(app, state.volume)

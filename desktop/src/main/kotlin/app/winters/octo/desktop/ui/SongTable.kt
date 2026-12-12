@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ter0.PlayCounts
 import androidx.compose.ui.unit.dp
 import app.winters.octo.design.LocalReduceMotion
@@ -918,7 +920,10 @@ private fun SongCell(
         SongColumn.Plays -> if (!outside) Txt(PlayCounts.of(song)?.takeIf { it > 0 }?.toString().orEmpty(), numbers, muted, align = TextAlign.End)
         // Shown only: rating is in the menu, where a stray click cannot set
         // it (on an Octo server one star can take a song out of the library).
-        SongColumn.Rating -> if (!outside) Stars(app.ratingOf(song))
+        SongColumn.Rating -> if (!outside) {
+            // ter0music: stars set with a click (ter0/RatingStars.kt).
+            if (Brand.CLICK_STARS) RatingStars(app, song, app.ratingOf(song)) else Stars(app.ratingOf(song))
+        }
         SongColumn.Format -> if (!outside) Txt(formatLabel(PlayFormat(libraryFormat(song), null)).orEmpty(), numbers, muted)
         SongColumn.Bpm -> Txt(song.bpm?.takeIf { it > 0 }?.toString().orEmpty(), numbers, muted, align = TextAlign.End)
         SongColumn.Size -> Txt(song.size?.takeIf { it > 0 }?.let { sizeText(it) }.orEmpty(), numbers, muted, align = TextAlign.End)

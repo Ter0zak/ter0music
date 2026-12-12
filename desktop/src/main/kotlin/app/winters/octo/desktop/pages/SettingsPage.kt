@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.GreetingCard
 import app.winters.octo.desktop.ter0.CoverSizeRow
 import app.winters.octo.desktop.ter0.NewReleasesCard
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
@@ -101,6 +102,7 @@ fun SettingsPage(app: AppState, visit: Visit) {
                 SettingsKey.Home -> {
                     HomeSectionsGroup(app, settings.appearance.homeSections)
                     if (Brand.NEW_RELEASES) NewReleasesCard()
+                    if (Brand.NEW_RELEASES) GreetingCard(app)
                 }
                 SettingsKey.System -> {
                     SystemRows(app)

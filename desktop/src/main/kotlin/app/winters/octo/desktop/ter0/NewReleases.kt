@@ -109,17 +109,17 @@ fun NewReleasesCard() {
     }
 }
 
-// The shelf: two rows of cards at first, every album after Show more.
+// The shelf: one row of cards at first, every album after Show more.
 @Composable
 fun NewReleasesShelf(app: AppState, title: String, albums: List<Album>) {
     var all by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fit = (maxWidth / ShelfCardWidth).toInt().coerceAtLeast(1)
         val width = maxWidth / fit
-        val shown = if (all) albums else albums.take(fit * 2)
+        val shown = if (all) albums else albums.take(fit)
         Column(Modifier.fillMaxWidth()) {
             SectionTitle(title, action = when {
-                albums.size <= fit * 2 -> null
+                albums.size <= fit -> null
                 all -> "Show fewer"
                 else -> "Show more"
             }) { all = !all }

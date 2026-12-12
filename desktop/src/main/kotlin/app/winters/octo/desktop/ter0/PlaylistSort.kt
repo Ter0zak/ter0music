@@ -129,6 +129,8 @@ object Ter0Settings {
         val newReleases: Boolean = true,
         // The cards' size (CoverSize.kt).
         val coverSize: CoverSize = CoverSize.Medium,
+        // The name Home's greeting uses; empty for the Navidrome account's (Greeting.kt).
+        val greetingName: String = "",
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -205,6 +207,13 @@ object Ter0Settings {
     val newReleases: Boolean get() = saved.newReleases
 
     val coverSize: CoverSize get() = saved.coverSize
+
+    val greetingName: String get() = saved.greetingName
+
+    fun greetingName(name: String) {
+        saved = saved.copy(greetingName = name)
+        save()
+    }
 
     fun coverSize(size: CoverSize) {
         saved = saved.copy(coverSize = size)

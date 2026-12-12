@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.FansOutside
 import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.PopularMix
 import app.winters.octo.desktop.ter0.artistLinks
@@ -326,6 +327,8 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                     ) { similarAll = !similarAll }
                 }
                 page.cards("similar", if (similarAll) artist.similar else artist.similar.take(artistColumns), artistColumns) { ArtistCard(app, it) }
+                // ter0music: and those not in the library, dimmed (ter0/ArtistExtras.kt).
+                if (Brand.ARTIST_EXTRAS) page.item("ter0:fans-outside") { FansOutside(app, id, index?.artists?.mapTo(HashSet()) { it.id }.orEmpty()) }
             }
             if (aboutAtFoot && artist.about != null) {
                 page.item("about-title") { GroupTitle("About") }

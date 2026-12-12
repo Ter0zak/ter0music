@@ -18,6 +18,13 @@ val DiscordMark: ImageVector by lazy {
         .build()
 }
 
+// ter0music: the same mark in the theme's pink, for Settings' list.
+val DiscordMarkPink: ImageVector by lazy {
+    ImageVector.Builder("discord_mark_pink", 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes(DISCORD_PATH), fill = SolidColor(Color(0xFFF5C2E7)))
+        .build()
+}
+
 // Discord's brand colour.
 val DiscordBlurple = Color(0xFF5865F2)
 

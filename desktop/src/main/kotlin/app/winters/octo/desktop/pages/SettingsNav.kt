@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.discord.DiscordMarkPink
 import app.winters.octo.diagnostics.crash.CrashRules
 
 import androidx.compose.foundation.Image
@@ -150,7 +152,7 @@ internal fun settingsPageIcon(key: String): ImageVector = when (key) {
     SettingsKey.Home -> OctoIcons.Home
     SettingsKey.System -> OctoIcons.System
     SettingsKey.Keys -> OctoIcons.Keyboard
-    SettingsKey.Discord -> DiscordMark
+    SettingsKey.Discord -> if (Brand.CLICK_STARS) DiscordMarkPink else DiscordMark
     else -> OctoIcons.Info
 }
 
