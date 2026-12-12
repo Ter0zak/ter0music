@@ -221,7 +221,7 @@ fun Sidebar(
                 frame.foldedGroups,
                 action = {
                     val pointer = LocalPointer.current
-                    PlaylistSortButton(app, ControlSize)
+                    PlaylistSortButton(app, ControlSize, order)
                     IconAction(OctoIcons.AddToLibrary, "New playlist, folder or live list", { showNewListMenu(app, pointer.point) }, size = ControlSize, iconSize = IconSize.Table, tint = OctoColors.TextSecondary)
                 },
                 // Playlists dropped on the group's name leave their folders.
@@ -253,7 +253,7 @@ fun Sidebar(
         DownloadsRow(app, rail)
         // Sound opens Settings on its Sound page, and is lit while that shows.
         val onSound = app.inSettings && app.settingsUi.page == SettingsKey.Sound
-        NavRow("Sound", OctoIcons.Sound, onSound, rail, modifier = soundRow?.let { Modifier.focusRequester(it) } ?: Modifier) { app.openSettings(SettingsKey.Sound) }
+        if (!Brand.SETTINGS_IN_TITLE_BAR) NavRow("Sound", OctoIcons.Sound, onSound, rail, modifier = soundRow?.let { Modifier.focusRequester(it) } ?: Modifier) { app.openSettings(SettingsKey.Sound) }
         // A small dot while an update waits to go in, the news itself in
         // Settings > About, or while a newer Octo waits for the server, in Settings > Servers.
         val serverUpdate = serverUpdateWaits(app)
@@ -262,7 +262,7 @@ fun Sidebar(
             serverUpdate -> "server update available"
             else -> null
         }
-        NavRow(
+        if (!Brand.SETTINGS_IN_TITLE_BAR) NavRow(
             "Settings",
             OctoIcons.Settings,
             lit == SidebarItem.Top(Page.Settings) && !onSound,
@@ -522,7 +522,7 @@ private fun PlaylistRow(
     val refuses = drag.active && adds && !takes
     val lit = takes && isDropOver(dropId)
     val picked = picks != null && playlist.id in picks.picked
-    val movable = picks != null && !rail && (app.playlistFoldersOffered || Brand.DRAG_PLAYLISTS) && PlaylistFolderTree.fileable(playlist.id)
+    val movable = picks != null && !rail && (app.playlistFoldersOffered || Ter0Settings.arranging) && PlaylistFolderTree.fileable(playlist.id)
     // Where the row is in the window, to follow a drag of playlists, and the
     // keys held at the last press: 1 picks one more, 2 picks a run.
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }

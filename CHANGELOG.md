@@ -3,6 +3,16 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.2.1
+- **Custom order is locked:** dragging arranges playlists only while the sort
+  is Custom, so another sort never changes it. "Make this the custom order"
+  starts it from the order shown.
+- **Sort either way:** click the sort in use again to turn it around (A to Z /
+  Z to A, newest / oldest first...); the direction shows beside it. "Reverse"
+  is always in the menu too.
+- **Player bar:** "Artist · Album" under the title, each its own link.
+- **Sound and Settings** moved to the top right, in the title bar.
+
 ## 0.2.0
 - **Custom playlist order:** drag playlists in the sidebar (several at once with
   Ctrl or Shift), with a line showing where they land. "Custom" joins the sort menu.

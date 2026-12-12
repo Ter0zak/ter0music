@@ -18,6 +18,8 @@ updates from upstream can be reviewed and merged with care.
 | `desktop/.../desktop/ter0/Ter0Tray.kt` | Native KDE tray (StatusNotifierItem + dbusmenu): right-click menu with Restart, transparent icon, left-click shows/hides, middle-click play/pause, wheel = volume |
 | `desktop/.../desktop/ter0/PlaylistSort.kt` | Playlist sort button and menu on the sidebar, custom order by drag and drop; `Ter0Settings` (our own `ter0.json` beside Octo's settings) |
 | `desktop/.../desktop/ter0/PlayCounts.kt` | Play counts that go up as songs are heard (Octo showed the count from when the page loaded) |
+| `desktop/.../desktop/ter0/PlayerBarParts.kt` | The player bar's "Artist · Album" line, both links |
+| `desktop/.../desktop/ter0/TitleButtons.kt` | Sound and Settings in the title bar |
 | `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager); maximize through the window manager |
 | `desktop-design/.../design/ter0/Ter0Words.kt` | Shows "ter0music" for the word "Octo" in on-screen text |
 | `desktop/icons/ter0music.svg`, `.png`; `desktop/src/main/resources/ter0music-*.svg` | Icon artwork (original) |
@@ -32,13 +34,15 @@ updates from upstream can be reviewed and merged with care.
 | `system/LinkRegistration.kt` | Desktop entry name `ter0music.desktop` |
 | `system/SystemIntegration.kt` | Linux desktop-entry and `octo://` registration off (`Brand.REGISTER_DESKTOP_ENTRY`); Linux tray is `Ter0Tray` (falls back to `AwtTray`) |
 | `system/Tray.kt` | `AwtTray` implements `ShownTray`; `KeptTray` takes a `ShownTray` (4 lines) |
-| `ui/Sidebar.kt` | Live radio row behind `Brand.LIVE_RADIO`; playlists sorted by `sortPlaylists`; `PlaylistSortButton` beside "+"; rows draggable without Octo's folders (`Brand.DRAG_PLAYLISTS`), each a drop spot (`playlistReorderTarget`, `PlaylistReorderMark`) (6 lines) |
+| `ui/Sidebar.kt` | Live radio row behind `Brand.LIVE_RADIO`; playlists sorted by `sortPlaylists`; `PlaylistSortButton` beside "+"; rows draggable without Octo's folders while sorted by Custom (`Ter0Settings.arranging`); Sound/Settings rows hidden (`Brand.SETTINGS_IN_TITLE_BAR`), each a drop spot (`playlistReorderTarget`, `PlaylistReorderMark`) (6 lines) |
 | `pages/HomePage.kt` | Live radio shelf behind `Brand.LIVE_RADIO` |
 | `pages/RadioStationsSection.kt` | Settings > Radio: live radio cards behind `Brand.LIVE_RADIO` |
 | `pages/CrashReportsPage.kt` | "Report on GitHub" goes to `Brand.ISSUES_REPO` (`ter0Issue`) |
 | `listening/PlayReporter.kt` | A counted play raises `PlayCounts` |
 | `ui/SongTable.kt`, `library/SongFacts.kt`, `library/SongFilters.kt` | Plays column, Info panel, and plays sort/filter read `PlayCounts.of` |
 | `window/Frame.kt` | On X11/XWayland the window manager maximizes (`Ter0Window.managerMaximizes`), so the window leaves the Plasma panel clear (6 lines) |
+| `ui/NowPlayingBar.kt` | Artist line is `ArtistAlbumLine` |
+| `ui/Shell.kt` | `TitleSettingsButtons` before the window buttons (`Brand.SETTINGS_IN_TITLE_BAR`) |
 | `system/SystemPrefs.kt` | Close to tray on by default (`Brand.CLOSE_TO_TRAY`) |
 | `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |
 | `settings/Places.kt` | Linux folders `~/.config/ter0music`, `~/.cache/ter0music` |

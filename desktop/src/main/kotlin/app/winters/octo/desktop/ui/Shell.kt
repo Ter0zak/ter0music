@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.TitleSettingsButtons
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.animation.core.Animatable
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
@@ -707,6 +709,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
             )
         }
         Box(Modifier.weight(1f).fillMaxHeight().then(if (frame != null) Modifier.dragsWindow(frame) else Modifier))
+        if (Brand.SETTINGS_IN_TITLE_BAR) TitleSettingsButtons(app, ink)
         if (frame != null) WindowButtons(frame, onClose, ink)
     }
 }

@@ -24,9 +24,9 @@ object Brand {
     // Closing the window leaves ter0music playing in the tray (Octo's default is off).
     const val CLOSE_TO_TRAY = true
 
-    // Playlists can be dragged in the sidebar to set a custom order (Octo
-    // lets them be dragged only into folders, on its own server).
-    const val DRAG_PLAYLISTS = true
+    // Sound and Settings sit in the title bar at the top right, not at the
+    // foot of the sidebar. Octo's tests (ter0.upstreamLook) keep them in the sidebar.
+    val SETTINGS_IN_TITLE_BAR: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
     // Octo's live (internet) radio: off. Song radio, mixed from the library, stays.
     // On in tests run with Octo's own look (ter0.upstreamLook), which check it.

@@ -80,12 +80,14 @@ fun sortPlaylists(lists: List<Playlist>, choice: PlaylistSortChoice, custom: Lis
     return if (choice.reversed) sorted.asReversed() else sorted
 }
 
-// The words for the direction switch under each order.
-fun reverseLabel(order: PlaylistOrder): String = when (order) {
-    PlaylistOrder.Server, PlaylistOrder.Custom -> "Reverse"
-    PlaylistOrder.Name -> "Z to A"
-    PlaylistOrder.Updated, PlaylistOrder.Created -> "Oldest first"
-    PlaylistOrder.Songs -> "Fewest songs first"
+// The words for each order's two directions: as it first sorts, and turned
+// around (`reversed`).
+fun directionLabel(order: PlaylistOrder, reversed: Boolean): String = when (order) {
+    PlaylistOrder.Server -> if (reversed) "Reversed" else "As listed"
+    PlaylistOrder.Custom -> "Drag to arrange"
+    PlaylistOrder.Name -> if (reversed) "Z to A" else "A to Z"
+    PlaylistOrder.Updated, PlaylistOrder.Created -> if (reversed) "Oldest first" else "Newest first"
+    PlaylistOrder.Songs -> if (reversed) "Fewest first" else "Most first"
 }
 
 // ter0music's own settings, in their own file beside Octo's
@@ -123,13 +125,24 @@ object Ter0Settings {
         save()
     }
 
-    // Playlists dropped on a row: the shown order becomes the custom one,
-    // with them moved to the drop.
+    // Playlists dropped on a row (only while sorted by Custom): the shown
+    // order, with them moved to the drop, becomes the custom one.
     fun dropPlaylists(moved: List<String>, target: String, shown: List<String>) {
         val order = reordered(shown, moved, target) ?: return
         saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = order)
         save()
     }
+
+    // "Make this the custom order": the order shown now becomes the custom
+    // one, and the sort moves to Custom.
+    fun keepAsCustom(shown: List<String>) {
+        saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = shown)
+        save()
+    }
+
+    // Dragging arranges playlists only while they are sorted by Custom, so
+    // the custom order never changes behind another sort.
+    val arranging: Boolean get() = saved.playlistSort.order == PlaylistOrder.Custom
 }
 
 // The order `shown` with `moved` taken out and put back at `target`: after
@@ -153,32 +166,55 @@ fun dropsBelow(shown: List<String>, moved: List<String>, target: String): Boolea
 }
 
 // The sort button on the sidebar's Playlists header, beside Octo's "+",
-// the same size (`size`) and look.
+// the same size (`size`) and look. `shown`: the playlist ids in the order the
+// sidebar shows them, for "Make this the custom order".
 @Composable
-fun PlaylistSortButton(app: AppState, size: Dp) {
+fun PlaylistSortButton(app: AppState, size: Dp, shown: List<String>) {
     val pointer = LocalPointer.current
     val choice = Ter0Settings.playlistSort
-    val tip = if (choice.order == PlaylistOrder.Server) "Sort playlists" else "Sorted by ${choice.order.label.lowercase()}"
+    val tip = when (choice.order) {
+        PlaylistOrder.Server -> "Sort playlists"
+        PlaylistOrder.Custom -> "Sorted by your own order"
+        else -> "Sorted by ${choice.order.label.lowercase()}, ${directionLabel(choice.order, choice.reversed).lowercase()}"
+    }
     IconAction(
         OctoIcons.Sort,
         tip,
-        { showPlaylistSortMenu(app, pointer.point) },
+        { showPlaylistSortMenu(app, pointer.point, shown) },
         size = size,
         iconSize = IconSize.Table,
         tint = if (choice.order == PlaylistOrder.Server) OctoColors.TextSecondary else OctoColors.Accent,
     )
 }
 
-fun showPlaylistSortMenu(app: AppState, at: IntOffset) {
+// The sort menu. Clicking the order in use again turns it around; its
+// direction shows beside it.
+fun showPlaylistSortMenu(app: AppState, at: IntOffset, shown: List<String>) {
     app.popups.showAt(at) { close ->
         val current = Ter0Settings.playlistSort
         MenuTitle("Sort playlists")
         PlaylistOrder.entries.forEach { order ->
-            MenuRow(order.label, { Ter0Settings.sortPlaylistsBy(current.copy(order = order)); close() }, selected = current.order == order)
+            val inUse = current.order == order
+            val detail = when {
+                order == PlaylistOrder.Custom -> "Drag to arrange"
+                inUse -> directionLabel(order, current.reversed)
+                else -> null
+            }
+            MenuRow(
+                order.label,
+                {
+                    val next = if (inUse && order != PlaylistOrder.Custom) current.copy(reversed = !current.reversed) else PlaylistSortChoice(order)
+                    Ter0Settings.sortPlaylistsBy(next)
+                    if (!inUse || order == PlaylistOrder.Custom) close()
+                },
+                detail = detail,
+                selected = inUse,
+            )
         }
-        if (current.order != PlaylistOrder.Server) {
+        if (current.order != PlaylistOrder.Custom) {
             MenuSeparator()
-            MenuRow(reverseLabel(current.order), { Ter0Settings.sortPlaylistsBy(current.copy(reversed = !current.reversed)); close() }, checked = current.reversed)
+            MenuRow("Reverse", { Ter0Settings.sortPlaylistsBy(current.copy(reversed = !current.reversed)) }, checked = current.reversed)
+            MenuRow("Make this the custom order", { Ter0Settings.keepAsCustom(shown); close() }, detail = "Then drag to arrange")
         }
     }
 }
@@ -186,7 +222,7 @@ fun showPlaylistSortMenu(app: AppState, at: IntOffset) {
 // The drop spot on a playlist row while playlists are dragged: a line in
 // the accent where they will land, above or below the row.
 fun Modifier.playlistReorderTarget(playlist: Playlist, shown: List<String>, enabled: Boolean): Modifier =
-    if (!enabled) this else playlistDropTarget("order:${playlist.id}", "Move here") { moved ->
+    if (!enabled || !Ter0Settings.arranging) this else playlistDropTarget("order:${playlist.id}", "Move here") { moved ->
         Ter0Settings.dropPlaylists(moved.map { it.id }, playlist.id, shown)
     }
 
