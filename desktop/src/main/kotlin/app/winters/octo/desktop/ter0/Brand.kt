@@ -23,4 +23,24 @@ object Brand {
 
     // Closing the window leaves ter0music playing in the tray (Octo's default is off).
     const val CLOSE_TO_TRAY = true
+
+    // Octo's live (internet) radio: off. Song radio, mixed from the library, stays.
+    // On in tests run with Octo's own look (ter0.upstreamLook), which check it.
+    val LIVE_RADIO: Boolean = System.getProperty("ter0.upstreamLook") == "true"
+
+    // Where a crash report's "Report on GitHub" goes: ter0music's own
+    // repository, not Octo's, whose developer can't fix ter0music's changes.
+    const val ISSUES_REPO = "Ter0zak/ter0music"
+}
+
+// Octo's crash-report draft, pointed at ter0music's repository.
+fun ter0Issue(draft: app.winters.octo.diagnostics.crash.Draft): app.winters.octo.diagnostics.crash.Draft {
+    val from = "https://github.com/${draft.repo}/"
+    val to = "https://github.com/${Brand.ISSUES_REPO}/"
+    return draft.copy(
+        repo = Brand.ISSUES_REPO,
+        url = draft.url.replace(from, to),
+        urlNoCopy = draft.urlNoCopy.replace(from, to),
+        urlPrefix = draft.urlPrefix.replace(from, to),
+    )
 }

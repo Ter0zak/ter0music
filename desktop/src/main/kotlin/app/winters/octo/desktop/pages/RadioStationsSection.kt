@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -69,6 +70,7 @@ data class StationDraft(val id: String?, val name: String, val streamUrl: String
 @Composable
 internal fun RadioRows(app: AppState, settings: AppSettings) {
     SongRadioRows(app, settings)
+    if (!Brand.LIVE_RADIO) return
     SettingsCard(LIVE_RADIO, OctoIcons.Globe, footer = LIVE_RADIO_ABOUT) {
         ActionRow(FIND_STATIONS_NEAR, "Stations on the air around a place, to play or keep.", "Open", { app.navigator.go(Page.LiveRadio) })
     }

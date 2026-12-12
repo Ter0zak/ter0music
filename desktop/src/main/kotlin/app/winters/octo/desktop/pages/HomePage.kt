@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ui.StationPicture
 import app.winters.octo.desktop.ui.PlaylistPicture
 import androidx.compose.foundation.layout.Arrangement
@@ -215,7 +216,7 @@ fun HomePage(app: AppState, visit: Visit) {
                             albums(app, AlbumShelf.NeverPlayed.title, it.neverPlayed, whole = it.neverPlayed.size < SHELF_SIZE, seeAll = open(AlbumShelf.NeverPlayed))
                         }
                         // Always shown, since it opens with the way to find stations.
-                        HomeSection.InternetRadio -> moving(key = "shelf:live") {
+                        HomeSection.InternetRadio -> if (Brand.LIVE_RADIO) moving(key = "shelf:live") {
                             ShelfRow(entry.section.title, listOf<ShelfStation?>(null) + live, { it?.streamUrl ?: "find" }, { app.navigator.go(Page.LiveRadio) }) { station ->
                                 if (station == null) FindStationsCard(app) else LiveShelfCard(app, station, live)
                             }

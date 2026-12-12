@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ter0Issue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -198,8 +199,8 @@ private fun copyText(text: String): Boolean =
     runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }.isSuccess
 
 internal fun reportOnGitHub(app: AppState, record: CrashRecord) {
-    val draft = IssueDraft.build(CrashReports.draftInput(record.report, record.report.details))
-    val repo = IssueDraft.repoFor("desktop")
+    val draft = ter0Issue(IssueDraft.build(CrashReports.draftInput(record.report, record.report.details)))
+    val repo = draft.repo
     app.scope.launch(Dispatchers.IO) {
         var wasCopied = false
         reportFlow(
