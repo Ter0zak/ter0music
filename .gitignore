@@ -19,3 +19,5 @@ packaging/out/
 .sandbox/
 *.env
 .env
+# Octo's phone apps and release workflows, kept locally (and in tag ter0-archive-mobile).
+archive/

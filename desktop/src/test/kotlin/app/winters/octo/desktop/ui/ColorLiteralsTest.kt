@@ -14,7 +14,7 @@ class ColorLiteralsTest {
 
     // Each module's code and the list of the fixed colors it keeps.
     private val modules = listOf(
-        "app" to "app/color-literals.txt",
+        // ter0music: Octo's Android app ("app") is archived, so it has no list here.
         "desktop" to "desktop/color-literals.txt",
         "design" to "design/color-literals.txt",
         "desktop-design" to "desktop-design/color-literals.txt",

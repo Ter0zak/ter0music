@@ -75,17 +75,7 @@ class BlendSessionVectorsTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
-    // The copy OctoKit's tests embed (BlendSessionVectorsData.swift) holds the
-    // same JSON as this file.
-    @Test
-    fun theSwiftCopyHoldsTheSameVectors() {
-        val swift = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "ios/Tests/OctoKitTests/Playback/BlendSessionVectorsData.swift") }
-            .firstOrNull(File::isFile)
-            ?: error("BlendSessionVectorsData.swift not found above ${File("").absolutePath}")
-        val embedded = swift.readText().substringAfter("##\"\"\"").substringBefore("\"\"\"##")
-        assertEquals(file, Json.parseToJsonElement(embedded))
-    }
+    // (ter0music: the check against the iOS app's copy went with the iOS app, see archive/.)
 
     // The runner itself: a step whose action is one frame off, and one that
     // waits for an event that never comes, are both reported.

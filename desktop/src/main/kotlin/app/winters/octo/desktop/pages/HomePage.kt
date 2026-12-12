@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.offersSection
 import app.winters.octo.desktop.ter0.QuickTiles
 import app.winters.octo.desktop.ter0.GreetingTitle
 import app.winters.octo.desktop.ter0.AlbumDates
@@ -180,7 +181,7 @@ fun HomePage(app: AppState, visit: Visit) {
                 newOnes?.let { (title, albums) ->
                     moving(key = "shelf:ter0-new") { NewReleasesShelf(app, title, albums) }
                 }
-                sections.filter { it.shown }.forEach { entry ->
+                sections.filter { it.shown && offersSection(app, it.section) }.forEach { entry ->
                     when (entry.section) {
                         HomeSection.RecentlyPlayed -> albums(app, entry.section.title, home.recentlyPlayed) { app.navigator.go(Page.History) }
                         HomeSection.MadeForYou -> if (forYou.isNotEmpty()) {

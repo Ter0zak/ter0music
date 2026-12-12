@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.OCTO_EXTRAS
 import app.winters.octo.desktop.ter0.COVER_SIZE
 import app.winters.octo.desktop.ter0.NEW_RELEASES_SETTING
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
@@ -337,6 +338,10 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         if (Brand.NEW_RELEASES) {
             card("New releases", keywords = listOf("new", "releases", "home", "latest", "date"), summary = "The newest albums of artists you love, on Home")
             row(NEW_RELEASES_SETTING, listOf("new releases", "latest", "hearted", "home"), "At the top of Home, by release date")
+        }
+        if (Brand.OCTO_SWITCH) {
+            card(OCTO_EXTRAS, keywords = listOf("octo", "server", "mixes", "charts", "stations", "discovery"), summary = "Shelves and radio that need Octo's server")
+            row("Show Octo server features", listOf("octo", "made for you", "mixes", "charts", "discovery radio", "stations"), "Off: hidden, since Navidrome doesn't fill them")
         }
     }
     page(SettingsKey.System) {

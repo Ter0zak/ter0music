@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.offersSection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,7 +75,7 @@ import sh.calvin.reorderable.ReorderableColumn
 @Composable
 internal fun HomeSectionsGroup(app: AppState, stored: String?) {
     val entries = remember(stored) { homeSectionOrder(stored) }
-    val listed = entries.filter { it.section in DesktopHomeSections }
+    val listed = entries.filter { it.section in DesktopHomeSections && offersSection(app, it.section) }
     fun save(next: List<HomeSectionEntry>) = app.settings.update { it.copy(appearance = it.appearance.copy(homeSections = encodeHomeSections(next))) }
     val popups = LocalPopups.current
     Column(Modifier.fillMaxWidth()) {

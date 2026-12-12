@@ -89,7 +89,7 @@ const val QUEUE_NOTICE_MS = 4_000L
 // panels (lyrics, queue, info), the volume line and More on the right.
 // Songs dragged onto it go to the end of the queue.
 @Composable
-fun PlayerStrip(app: AppState, backdrop: HazeState, modifier: Modifier = Modifier) {
+fun PlayerStrip(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifier) {
     val state by app.player.state.collectAsState()
     val song = state.current?.song
     val live = state.live

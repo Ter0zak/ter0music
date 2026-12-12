@@ -37,7 +37,11 @@ mv "$dest.new" "$dest"
 rm -rf "$dest.old"
 
 mkdir -p "$HOME/.local/bin"
-ln -sf "$dest/bin/ter0music" "$HOME/.local/bin/ter0music"
+# A small launcher: glibc keeps fewer memory pools (MALLOC_ARENA_MAX=2),
+# which saves a good deal of RAM in a many-threaded Java app.
+rm -f "$HOME/.local/bin/ter0music"
+printf '#!/bin/sh\nexport MALLOC_ARENA_MAX=2\nexec "%s/bin/ter0music" "$@"\n' "$dest" > "$HOME/.local/bin/ter0music"
+chmod +x "$HOME/.local/bin/ter0music"
 
 icon_dir="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$icon_dir"
@@ -53,7 +57,7 @@ Type=Application
 Name=ter0music
 GenericName=Music Player
 Comment=Navidrome player
-Exec=$dest/bin/ter0music %U
+Exec=env MALLOC_ARENA_MAX=2 $dest/bin/ter0music %U
 Icon=ter0music
 Terminal=false
 Categories=AudioVideo;Audio;Player;

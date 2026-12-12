@@ -133,6 +133,8 @@ object Ter0Settings {
         val greetingName: String = "",
         // Playlists played lately, newest first (Greeting.kt's tiles).
         val playedPlaylists: List<String> = emptyList(),
+        // Octo server shelves and Discovery radio shown (OctoExtras.kt).
+        val octoExtras: Boolean = false,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -213,6 +215,13 @@ object Ter0Settings {
     val greetingName: String get() = saved.greetingName
 
     val playedPlaylists: List<String> get() = saved.playedPlaylists
+
+    val octoExtras: Boolean get() = saved.octoExtras
+
+    fun octoExtras(on: Boolean) {
+        saved = saved.copy(octoExtras = on)
+        save()
+    }
 
     fun playedPlaylist(id: String) {
         if (saved.playedPlaylists.firstOrNull() == id) return

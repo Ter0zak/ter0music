@@ -113,6 +113,9 @@ object Brand {
     // Stars set with a click in song tables; the pink Discord mark (RatingStars.kt).
     val CLICK_STARS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Octo-server features behind a switch (OctoExtras.kt).
+    val OCTO_SWITCH: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

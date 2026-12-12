@@ -183,3 +183,10 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `subsonic/Models.kt` Artist: `roles` (OpenSubsonic). `search/SearchModel.kt`: local and server artists filtered by `performs` (ter0/TitleSearch.kt).
 - `shared/core/.../theme/Themes.kt`: Ter0's label "0LEDpuccin" (stored name unchanged).
 
+### 1.0.0
+- Merged Octo's main of 2026-12-11 (commit 2fbdbe94): conflicts resolved in `ui/Menus.kt` (Discovery radio beside ter0's Sonic rows), `ui/Shell.kt` (Octo's new player overlay in the non-strip branch), `ui/SidePanels.kt` (RadioMixBar under ter0's two-line queue header). `PlayerStrip` takes `HazeState?`.
+- Archived (gitignored `archive/`, tag `ter0-archive-mobile`): `:app` (Android), `ios/`, `fdroid/`, `.github/`. `settings.gradle.kts` no longer includes `:app`. `desktop/build.gradle.kts`: `FlowingLyricsText.kt` copied to `desktop/src/main/kotlin/app/winters/octo/player/` instead of synced from the Android app. `BlendSessionVectorsTest.theSwiftCopyHoldsTheSameVectors` removed (it read the iOS app).
+- Octo extras switch (ter0/OctoExtras.kt, `Brand.OCTO_SWITCH`): `pages/HomeSectionsGroup.kt`, `pages/HomePage.kt` (offersSection), `ui/Menus.kt` (canDiscoveryRadio), `pages/SettingsPage.kt`/`SettingsIndex.kt`.
+- `packaging/install.sh`: launcher and desktop entry set `MALLOC_ARENA_MAX=2`.
+
+- Kept from the archive: `.github/workflows/desktop-installers.yml` (manual-only), since Octo's tests find the repo root by `.github/workflows` and check that file. `ColorLiteralsTest` no longer lists the archived `app` module; `LibraryJsonTest`'s artist has `roles`.

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.octoExtrasOn
 import app.winters.octo.desktop.ter0.SonicRows
 import app.winters.octo.ui.family.offersRemoveOn
 import app.winters.octo.desktop.removeFromMyLibrary
@@ -147,7 +148,7 @@ fun ColumnScope.SongMenu(
             val index = app.library?.index
             val outsideSongs = songs.filter { isOutsideSong(it, index, canFetch = true) }
             val saved = outsideSongs.isNotEmpty() && outsideSongs.all(app::isStarred)
-            val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null
+            val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null && octoExtrasOn(app)
             val canFix = one != null && app.offersSongFixFor(one, outsideHint = outside)
             val adminManage = app.offersOctoAdminLibraryActions(songs)
             val fixLabel = if (app.listsSongFix) SongFixWords.MENU_ROW else StreamVersionWords.MENU_ROW
@@ -400,7 +401,7 @@ fun ColumnScope.AlbumMenu(app: AppState, album: Album, close: () -> Unit, outsid
     val lossy = remember(album.id, library, upgrades?.canUpgrade, outside) {
         if (upgrades?.canUpgrade == true && !outside && library != null) upgradableOf(albumSongs, upgrades) else emptyList()
     }
-    val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null
+    val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null && octoExtrasOn(app)
     albumMenuActions(
         outside,
         jumpList = jumpList != null,
@@ -481,7 +482,7 @@ private fun askToFindFlac(app: AppState, upgrades: UpgradeModel, name: String, s
 @Composable
 fun ColumnScope.ArtistMenu(app: AppState, id: String, name: String, starred: String?, close: () -> Unit, outside: Boolean = false) {
     MenuTitle(name)
-    val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null
+    val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null && octoExtrasOn(app)
     artistMenuActions(outside, discoveryRadio = canDiscoveryRadio).forEachIndexed { index, group ->
         if (index > 0) MenuSeparator()
         group.forEach { action ->

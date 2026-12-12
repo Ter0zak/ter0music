@@ -1,18 +1,71 @@
 # ter0music
 
-A personal Navidrome desktop player for Linux (KDE Plasma), based on
-[Octo Player](https://github.com/winters27/octo-player) (GPL-3.0) and
-reshaped to look like Spotify / Sonor: OLED black with Catppuccin pink, a
-full-width player strip, local playlist folders, stats, AudioMuse-AI,
-Discord status and more. What changed in each version: [CHANGELOG.md](CHANGELOG.md).
-What differs from Octo, file by file: [FORK.md](FORK.md). Octo's own README:
-[OCTO-README.md](OCTO-README.md).
+A desktop music player for **Navidrome**, made for Linux (KDE Plasma,
+Wayland or X11). It looks like Spotify or Sonor (OLED black, Catppuccin
+pink) and is built on [Octo Player](https://github.com/winters27/octo-player)
+(GPL-3.0), keeping Octo's audio engine.
 
-## Install (from a GitHub release)
+**Version 1.0.0**: see [CHANGELOG.md](CHANGELOG.md) for what each version
+changed, and [FORK.md](FORK.md) for every change to Octo's own files.
+
+![Home](docs/screenshots/home.jpg)
+
+<table>
+<tr>
+<td><img src="docs/screenshots/artist.jpg" alt="Artist page"></td>
+<td><img src="docs/screenshots/search.jpg" alt="Search"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/stats.jpg" alt="Stats"></td>
+<td><img src="docs/screenshots/album.jpg" alt="Album page"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/queue.jpg" alt="Queue panel"></td>
+<td><img src="docs/screenshots/info.jpg" alt="Info panel"></td>
+</tr>
+</table>
+
+<sub>The screenshots come from the app's own picture tests, so the covers
+are made-up test art.</sub>
+
+## What it does
+
+- **Spotify / Sonor layout**: a full-width player strip (with the album on
+  its own line and an always-visible volume), the search box in the title
+  bar, a Home page with a greeting and quick tiles, and headers tinted with
+  the cover's colour.
+- **Home**: new releases from artists you love (by full release date), most
+  played, recently added, favorites and more. Shelves can be reordered and
+  hidden, and cards come in three sizes.
+- **Search**: results appear as you type. An artist's name gets Spotify's
+  layout (top result, their songs, similar artists, their albums). Latin
+  letters also find Korean and Japanese names ("jeon somi" finds 전소미).
+  Composer-only credits stay out.
+- **Artist pages**: Popular (mixed, yours, or Last.fm's), releases sorted by
+  date, "Fans also like" (artists you don't have are dimmed), and About with
+  links.
+- **Playlists**: custom order, folders kept by the app (with backups),
+  uploaded covers, and live lists saved to Navidrome as smart playlists.
+- **Stats**: your plays, hours, and top artists, albums and songs, all time
+  or per year, month or week.
+- **Lyrics**: synced word by word, with a romanized line under Korean,
+  Japanese (kanji included) and Chinese (pinyin) lyrics.
+- **AudioMuse-AI** (through its Navidrome plugin): Sonic mix, song paths
+  between two songs, and "Sounds like" in the Info panel.
+- **Ratings and favorites**: click the stars in any song list; a pink heart
+  for liked songs.
+- **Discord status**, MPRIS media controls (KDE's media widget), a tray
+  icon, a quality badge (hi-res / CD / lossy), ReplayGain, gapless playback,
+  crossfade and an equalizer.
+- Scrobbling goes through Navidrome (and from there to Last.fm).
+
+## Install
+
+Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
 
 1. Download `ter0music-<version>-linux-x64.tar.gz` from the
-   [Releases](../../releases) page.
-2. Unpack it and run the installer (no sudo; everything goes in your home):
+   [latest release](../../releases/latest).
+2. Unpack it and run the installer:
 
    ```sh
    tar xzf ter0music-*-linux-x64.tar.gz
@@ -20,17 +73,18 @@ What differs from Octo, file by file: [FORK.md](FORK.md). Octo's own README:
    ./install.sh
    ```
 
-3. Start **ter0music** from the app menu. To update, do the same with a
-   newer release (quit ter0music first).
+3. Start **ter0music** from the app menu (if the icon doesn't show at
+   first, log out and back in, or run `kbuildsycoca6`).
 
-The installer puts the app in `~/.local/opt/ter0music`, a launcher in
-`~/.local/bin/ter0music`, and the menu entry in
-`~/.local/share/applications/ter0music.desktop`. Settings live in
-`~/.config/ter0music` (playlist folders, order, backups/).
+To update, quit ter0music and do the same with a newer release. The app
+goes in `~/.local/opt/ter0music`, with a launcher in
+`~/.local/bin/ter0music` and the menu entry in
+`~/.local/share/applications/`. Settings live in `~/.config/ter0music`
+(including daily backups of your playlist folders).
 
 ## Build from source
 
-Needs JDK 25, a Rust toolchain (cargo) and git.
+You need JDK 25, a Rust toolchain (cargo) and git.
 
 ```sh
 git clone https://github.com/Ter0zak/ter0music.git
@@ -39,20 +93,28 @@ JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew --no-daemon :desktop:createDist
 packaging/install.sh
 ```
 
-The app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
+The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
 
 ## Server side
 
-- **Navidrome** (0.61+ for playlist pictures; full features with an admin
-  account: scans, picture uploads).
-- **AudioMuse-AI** (optional): install its Navidrome plugin and set the
-  plugin's address and API token in Navidrome; the song menu then offers
-  Sonic mix and song paths.
-- **Discord** (optional): the build carries ter0music's Discord application
-  id (`octo.discordAppId` in `gradle.properties`). Turn it on in Settings ›
-  System › Discord.
+- **Navidrome** 0.61 or newer. An admin account unlocks scans and playlist
+  cover uploads.
+- **AudioMuse-AI** (optional): install its Navidrome plugin, and set the
+  plugin's API URL and **API token** in Navidrome › Plugins.
+- **Discord** (optional): the build carries ter0music's Discord
+  application. Turn it on in Settings › System › Discord.
+
+## What's different from Octo
+
+- **Desktop only.** Octo's Android and iOS apps, F-Droid files and release
+  workflows are not part of this repo (they're kept under the tag
+  `ter0-archive-mobile`).
+- **Octo server features** (Made for you, mixes, charts, stations,
+  Discovery radio) need Octo's own server next to Navidrome. They're hidden
+  by default: Settings › Home › Octo server extras.
+- **No self-updates**: new versions come from this repo's releases.
+- ter0music carries neither Octo's name nor its logo.
 
 ## License
 
-GPL-3.0, as Octo Player. "Octo" and its logo belong to their owner; this
-build carries neither.
+GPL-3.0, as Octo Player. "Octo" and its logo belong to their owner.

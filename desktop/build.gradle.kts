@@ -201,20 +201,13 @@ if (packsNatives) {
     tasks.jar { exclude("$jnaFolder/**") }
 }
 
-// The phone app's word-by-word lyrics layout, which uses nothing from
-// Android, compiled here from the same file so the two apps lay lyrics out
-// alike. The drawing around it is ported in lyrics/FlowingLyrics.kt.
-val shareLyricsText = tasks.register<Sync>("shareLyricsText") {
-    from(rootProject.file("app/src/main/java/app/winters/octo/player")) { include("FlowingLyricsText.kt") }
-    into(layout.buildDirectory.dir("generated/sharedLyrics/kotlin"))
-}
-
+// The word-by-word lyrics layout, once shared with Octo's phone app
+// (archived); ter0music keeps its own copy in desktop/src/main/kotlin/app/winters/octo/player.
 sourceSets.main {
     resources.srcDir(shareIcon)
     resources.srcDir(shareSystemShim)
     resources.srcDir(shareAudioEngine)
     kotlin.srcDir(rootProject.file("audio-engine/bindings/kotlin"))
-    kotlin.srcDir(shareLyricsText)
 }
 
 // Writes the installers' and the systems' icon files (icons/), each size

@@ -3,6 +3,23 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.0.0
+
+The first official version.
+
+- **Octo's latest fixes merged** (27 changes from Octo's main line since
+  1.15.1): closed memory leaks in the graphics and caches, steadier
+  playback and audio engine, and Octo's Radio mix bar.
+- **Less memory**: the launcher and menu entry cap the system's memory
+  pools for the app (`MALLOC_ARENA_MAX=2`), which usually saves 100 MB or
+  more.
+- **Octo server extras switch** (Settings › Home): Made for you, the mixes,
+  Charts, stations and Discovery radio are hidden unless it's on (or you're
+  signed in to an Octo server), since Navidrome leaves them empty.
+- **Desktop only**: Octo's Android and iOS apps, F-Droid files and release
+  workflows moved out of the repo (kept in the tag `ter0-archive-mobile`).
+- **README** rewritten for ter0music, with screenshots.
+
 ## 0.7.0
 
 - **No composers in search**: names that only wrote, produced or
