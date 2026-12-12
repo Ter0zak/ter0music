@@ -5,7 +5,7 @@ Wayland or X11). It looks like Spotify or Sonor (OLED black, Catppuccin
 pink) and is built on [Octo Player](https://github.com/winters27/octo-player)
 (GPL-3.0), keeping Octo's audio engine.
 
-**Version 1.2.0**: see [CHANGELOG.md](CHANGELOG.md) for what each version
+**Newest version:** see the [latest release](../../releases/latest). See [CHANGELOG.md](CHANGELOG.md) for what each version
 changed, and [FORK.md](FORK.md) for every change to Octo's own files.
 
 ![Home](docs/screenshots/home.jpg)
@@ -119,7 +119,8 @@ The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
 - **Octo server features** (Made for you, mixes, charts, stations,
   Discovery radio) need Octo's own server next to Navidrome. They're hidden
   by default: Settings › Home › Octo server extras.
-- **No self-updates**: new versions come from this repo's releases.
+- **Updates come from this repo**, not Octo's: the title bar's Update
+  button installs the newest release here (Octo's own updater is off).
 - ter0music carries neither Octo's name nor its logo.
 
 ## License
