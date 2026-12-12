@@ -1,7 +1,9 @@
 package app.winters.octo.desktop.ui
 
-import app.winters.octo.desktop.ter0.YearFolderRow
-import app.winters.octo.desktop.ter0.yearFolderRows
+import androidx.compose.foundation.layout.width
+import app.winters.octo.desktop.ter0.LocalFolderRow
+import app.winters.octo.desktop.ter0.localFolderRows
+import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.FavouritesRow
 import app.winters.octo.desktop.ter0.PlaylistReorderMark
@@ -214,7 +216,10 @@ fun Sidebar(
             val mine = sortPlaylists(own.filterNot { it.octoUpkeep }, Ter0Settings.playlistSort, Ter0Settings.playlistOrder)
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
-            val rows = if (tree == null && YearFolders.on) yearFolderRows(mine, pinned, frame.openFolders, rail, YearFolders.years) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
+            val local = tree != null && LocalFolders.serves(app)
+            val rows = if (local) localFolderRows(mine, pinned, tree!!, frame.openFolders, rail) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
+            // Custom order works on every playlist, shown or in a shut folder.
+            Ter0Settings.allShown = mine.map { it.id }
             // The playlists in the order their rows show, for shift clicks.
             val order = rows.mapNotNull { (it as? SidebarPlaylistRow.Item)?.playlist?.id }.distinct()
             group(
@@ -225,7 +230,7 @@ fun Sidebar(
                 frame.foldedGroups,
                 action = {
                     val pointer = LocalPointer.current
-                    PlaylistSortButton(app, ControlSize, order)
+                    PlaylistSortButton(app, ControlSize, Ter0Settings.allShown.ifEmpty { order })
                     IconAction(OctoIcons.AddToLibrary, "New playlist, folder or live list", { showNewListMenu(app, pointer.point) }, size = ControlSize, iconSize = IconSize.Table, tint = OctoColors.TextSecondary)
                 },
                 // Playlists dropped on the group's name leave their folders.
@@ -237,7 +242,7 @@ fun Sidebar(
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is SidebarPlaylistRow.Item -> PlaylistRow(app, row.playlist, lit == SidebarItem.PlaylistItem(row.playlist.id), rail, row.pinned, row.depth, picks, order, mine)
-                        is SidebarPlaylistRow.Folder -> if (YearFolders.isYear(row.folder)) YearFolderRow(app, row, rail) else FolderRow(app, row, rail)
+                        is SidebarPlaylistRow.Folder -> if (local) LocalFolderRow(app, row, rail, mine) else FolderRow(app, row, rail)
                     }
                 }
             }
@@ -363,6 +368,8 @@ private fun LazyListScope.group(
                 Glyph(OctoIcons.Chevron, Modifier.padding(start = Space.Xs).rotate(if (shut) 0f else 90f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
                 Spacer(Modifier.weight(1f))
                 action?.invoke()
+                // ter0music: room for the scrollbar, which would cover the last button.
+                if (Brand.SCROLLBAR_ROOM && action != null) Spacer(Modifier.width(Space.M))
             }
         }
     }

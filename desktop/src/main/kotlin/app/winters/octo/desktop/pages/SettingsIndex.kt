@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ROUND_ARTISTS
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.animated.AnimatedArtSetting
 import app.winters.octo.covers.PLAYLIST_COVERS_SETTING
 import app.winters.octo.desktop.liveradio.FIND_STATIONS_NEAR
@@ -302,6 +304,7 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         }
         card("Covers", listed = false) {
             row(PLAYLIST_COVERS_SETTING, listOf("playlist", "cover", "artwork", "mosaic", "picture", "designed"), "Designed covers, or the covers of their albums")
+            if (Brand.SQUARE_ARTISTS) row(ROUND_ARTISTS, listOf("artist", "circle", "round", "square", "picture", "photo"), "Circles, or rounded squares like the albums")
         }
         card("Motion", keywords = listOf("animation", "animations", "moving"), listed = false) {
             row("Moving full player background", listOf("player", "animated", "moving", "motion", "colours", "colors", "live background", "drift"), "The cover's colors drift behind the full player")

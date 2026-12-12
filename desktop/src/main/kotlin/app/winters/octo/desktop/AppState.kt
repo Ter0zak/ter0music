@@ -1,5 +1,6 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.animated.AnimatedArtSetting
 import app.winters.octo.desktop.animated.AnimatedArtModel
 import app.winters.octo.desktop.animated.KeptLoops
@@ -1074,7 +1075,10 @@ class AppState(
             } catch (e: SubsonicException) {
                 // The sidebar keeps what it had.
             }
-            if (folders) {
+            if (folders && LocalFolders.serves(this@AppState)) {
+                // ter0music: this app keeps them (LocalFolders).
+                takeFolders(LocalFolders.answer())
+            } else if (folders) {
                 try {
                     val answer = client.playlistFolders()
                     // Not for a server left meanwhile.
@@ -1294,7 +1298,7 @@ class AppState(
 
     // Whether the server keeps the listener's playlist folders.
     val playlistFoldersOffered: Boolean
-        get() = connection?.supports(PLAYLIST_FOLDERS_EXTENSION) == true
+        get() = connection?.supports(PLAYLIST_FOLDERS_EXTENSION) == true || LocalFolders.serves(this)
 
     // Sort orders kept between runs.
 

@@ -105,6 +105,8 @@ object Ter0Settings {
         val condenseReleases: Boolean = true,
         // Monthly playlists in year folders, without their prefix (ter0/YearFolders.kt).
         val yearFolders: Boolean = true,
+        // Artists' pictures as circles (Octo's) rather than rounded squares.
+        val roundArtists: Boolean = false,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -129,6 +131,10 @@ object Ter0Settings {
 
     val look: Int get() = saved.look
 
+    // Every playlist id in the order the sidebar has them, shown or in a
+    // shut folder, set by the sidebar as it draws; custom order works on it.
+    var allShown: List<String> = emptyList()
+
     val condenseReleases: Boolean get() = saved.condenseReleases
 
     fun condenseReleases(on: Boolean) {
@@ -137,6 +143,13 @@ object Ter0Settings {
     }
 
     val yearFolders: Boolean get() = saved.yearFolders
+
+    val roundArtists: Boolean get() = saved.roundArtists
+
+    fun roundArtists(on: Boolean) {
+        saved = saved.copy(roundArtists = on)
+        save()
+    }
 
     fun yearFolders(on: Boolean) {
         saved = saved.copy(yearFolders = on)
@@ -257,7 +270,7 @@ fun showPlaylistSortMenu(app: AppState, at: IntOffset, shown: List<String>) {
 // the accent where they will land, above or below the row.
 fun Modifier.playlistReorderTarget(playlist: Playlist, shown: List<String>, enabled: Boolean): Modifier =
     if (!enabled || !Ter0Settings.arranging) this else playlistDropTarget("order:${playlist.id}", "Move here") { moved ->
-        Ter0Settings.dropPlaylists(moved.map { it.id }, playlist.id, shown)
+        Ter0Settings.dropPlaylists(moved.map { it.id }, playlist.id, Ter0Settings.allShown.ifEmpty { shown })
     }
 
 @Composable
@@ -265,7 +278,7 @@ fun BoxScope.PlaylistReorderMark(playlist: Playlist, shown: List<String>) {
     if (!isDropOver("order:${playlist.id}")) return
     val moved = LocalDrag.current.playlists.map { it.id }
     if (playlist.id in moved) return
-    val below = dropsBelow(shown, moved, playlist.id)
+    val below = dropsBelow(Ter0Settings.allShown.ifEmpty { shown }, moved, playlist.id)
     Box(
         Modifier
             .align(if (below) Alignment.BottomCenter else Alignment.TopCenter)

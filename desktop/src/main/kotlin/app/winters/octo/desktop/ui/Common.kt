@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.design.TitleAndActions
 import app.winters.octo.desktop.AppState
 import androidx.compose.foundation.layout.widthIn
@@ -386,7 +387,7 @@ fun MediaCard(
     // A quiet third line, like how much of an album found online the library holds.
     note: String? = null,
 ) {
-    val shape = if (round) CircleShape else RoundedCornerShape(8.dp)
+    val shape = if (round) ArtistShapes.card else RoundedCornerShape(8.dp)
     val pointer = LocalPointer.current
     var here by remember { mutableStateOf(false) }
     val keyboard = LocalFocusVisibility.current.keyboard

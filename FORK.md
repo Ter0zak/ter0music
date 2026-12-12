@@ -105,3 +105,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ui/Sidebar.kt`: Home row behind `!Brand.HOME_IN_TITLE_BAR`; Folders filtered by `Brand.FOLDERS_PAGE`; rows from `yearFolderRows` when there is no Octo folder tree and `YearFolders.on`; year folders drawn by `YearFolderRow`; playlist names through `YearFolders.shown`.
 - `pages/DetailPages.kt` playlist title and `ui/PlaylistPictures.kt` `playlistOrder` name: `YearFolders.shown`. `ui/Shell.kt`: `YearFolders.Follow(app)`.
 
+### 0.3.2
+- `AppState.kt`: `playlistFoldersOffered` also when `LocalFolders.serves(this)`; `refreshPlaylists` takes `LocalFolders.answer()` then.
+- `PlaylistFolderActions.kt`: `folderChange(..., local)` runs the local change when `LocalFolders.serves`; `placePlaylists` hands a dragged folder to `placeLocally`.
+- `ui/Sidebar.kt`: rows from `localFolderRows` and folders drawn by `LocalFolderRow` when local; `Ter0Settings.allShown` set to every playlist id; the sort button gets it; a spacer after the group's action (`Brand.SCROLLBAR_ROOM`). The virtual year rows of 0.3.1 are gone.
+- Artist shapes through `ArtistShapes` in `ui/Common.kt` (MediaCard), `pages/ArtistPage.kt` (ArtistPicture), `pages/Parts.kt` (ListHeader), `ui/Omnibox.kt`; the switch in `pages/SettingsPage.kt` and `pages/SettingsIndex.kt`.
+

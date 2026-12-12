@@ -1,5 +1,8 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.placeLocally
+import app.winters.octo.desktop.ter0.FolderDrag
+import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.playlists.PlaylistFolderTree
 import app.winters.octo.playlists.PlaylistFolderWords
 import app.winters.octo.subsonic.PlaylistFolders
@@ -24,7 +27,7 @@ fun AppState.createFolder(name: String, parent: String?, then: (String) -> Unit 
         return
     }
     val id = PlaylistFolderTree.newId()
-    folderChange("Couldn't make the folder", { it.savePlaylistFolder(id, clean, parent) }) {
+    folderChange("Couldn't make the folder", { it.savePlaylistFolder(id, clean, parent) }, { LocalFolders.save(id, clean, parent) }) {
         if (parent != null) openFolder(parent)
         then(id)
     }
@@ -34,14 +37,14 @@ fun AppState.renameFolder(id: String, name: String) {
     val clean = PlaylistFolderTree.cleanName(name) ?: return
     val folder = folderTree.folder(id) ?: return
     if (clean == folder.name) return
-    folderChange("Couldn't rename the folder", { it.savePlaylistFolder(id, clean, folder.parent) })
+    folderChange("Couldn't rename the folder", { it.savePlaylistFolder(id, clean, folder.parent) }, { LocalFolders.save(id, clean, folder.parent) })
 }
 
 // Deletes a folder: its folders and playlists move to its parent, or to the
 // top level. No playlist is deleted.
 fun AppState.deleteFolder(id: String) {
     folderTree.folder(id) ?: return
-    folderChange("Couldn't delete the folder", { it.deletePlaylistFolder(id) }) {
+    folderChange("Couldn't delete the folder", { it.deletePlaylistFolder(id) }, { LocalFolders.delete(id) }) {
         updateFrame { it.copy(openFolders = it.openFolders - id) }
     }
 }
@@ -50,8 +53,10 @@ fun AppState.deleteFolder(id: String) {
 // opens so they show where they went. Octo's own lists are never filed.
 fun AppState.placePlaylists(ids: List<String>, folderId: String?) {
     val filed = ids.distinct().filter(PlaylistFolderTree::fileable)
+    // ter0music: a folder dragged here (its playlists dropped) moves itself.
+    if (LocalFolders.serves(this) && FolderDrag.folder != null) return placeLocally(filed, folderId)
     if (filed.isEmpty() || filed.all { folderTree.folderOf(it) == folderId }) return
-    folderChange("Couldn't move the playlists", { it.setPlaylistFolder(filed, folderId) }) {
+    folderChange("Couldn't move the playlists", { it.setPlaylistFolder(filed, folderId) }, { LocalFolders.place(filed, folderId) }) {
         if (folderId != null) openFolder(folderId)
     }
 }
@@ -65,7 +70,13 @@ fun AppState.openFolder(id: String) {
 
 // Sends one folder change and takes the folders it answers, unless the
 // server in use changed meanwhile.
-private fun AppState.folderChange(failure: String, call: suspend (SubsonicClient) -> PlaylistFolders, then: () -> Unit = {}) {
+private fun AppState.folderChange(failure: String, call: suspend (SubsonicClient) -> PlaylistFolders, local: (() -> PlaylistFolders)? = null, then: () -> Unit = {}) {
+    // ter0music: on a server that keeps no folders, this app keeps them.
+    if (local != null && LocalFolders.serves(this)) {
+        takeFolders(local())
+        then()
+        return
+    }
     val client = connection?.client ?: return
     scope.launch {
         try {

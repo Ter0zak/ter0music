@@ -1,0 +1,347 @@
+package app.winters.octo.desktop.ter0
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import app.winters.octo.design.Corner
+import app.winters.octo.design.CutTxt
+import app.winters.octo.design.DesktopType
+import app.winters.octo.design.FrameSize
+import app.winters.octo.design.Glyph
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.OctoColors
+import app.winters.octo.design.OctoIcons
+import app.winters.octo.design.OctoTooltip
+import app.winters.octo.design.RowHeight
+import app.winters.octo.design.Space
+import app.winters.octo.design.TooltipSide
+import app.winters.octo.design.hoverLift
+import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.settings.AppPlaces
+import app.winters.octo.desktop.playlists.SidebarPlaylistRow
+import app.winters.octo.desktop.ui.DropLit
+import app.winters.octo.desktop.ui.FolderContents
+import app.winters.octo.desktop.ui.FolderIndent
+import app.winters.octo.desktop.ui.FolderMenu
+import app.winters.octo.desktop.ui.FolderTile
+import app.winters.octo.desktop.ui.LocalDrag
+import app.winters.octo.desktop.ui.LocalPointer
+import app.winters.octo.desktop.ui.isDropOver
+import app.winters.octo.design.menuKey
+import app.winters.octo.desktop.ui.onRightClick
+import app.winters.octo.desktop.ui.playlistDropTarget
+import app.winters.octo.playlists.PlaylistFolderTree
+import app.winters.octo.subsonic.PLAYLIST_FOLDERS_EXTENSION
+import app.winters.octo.subsonic.Playlist
+import app.winters.octo.subsonic.PlaylistFolder
+import app.winters.octo.subsonic.PlaylistFolders
+import app.winters.octo.subsonic.PlaylistPlace
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+
+// Playlist folders kept by this app (~/.config/ter0music/folders.json), for
+// a server that keeps none (Navidrome): Octo's folders (New folder, Move to
+// folder, rename, delete, drag playlists in) work as on an Octo server, but
+// nothing is written to the server, so Symfonium and Navidrome see the
+// playlists as they were. The year folders (YearFolders.kt) are folders
+// here too, filled by name: a playlist moved by hand stays where it was put.
+// Folders sit among the playlists where their first playlist would, so
+// dragging one (in Custom order) moves its playlists together.
+
+@Serializable
+data class LocalFolderSave(
+    val folders: List<PlaylistFolder> = emptyList(),
+    val places: List<PlaylistPlace> = emptyList(),
+    // Playlists filed by hand, which the year folders leave alone.
+    val byHand: Set<String> = emptySet(),
+    // Years whose folder was deleted, so it isn't made again.
+    val declinedYears: Set<Int> = emptySet(),
+)
+
+object LocalFolders {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+    private val file: File by lazy { File(AppPlaces.forSystem().config, "folders.json") }
+
+    // Set by the tests, which keep it in memory.
+    internal var keep: Boolean = true
+
+    var saved: LocalFolderSave = load()
+        internal set
+
+    private fun load(): LocalFolderSave =
+        runCatching { json.decodeFromString<LocalFolderSave>(file.readText()) }.getOrDefault(LocalFolderSave())
+
+    private fun write() {
+        if (!keep) return
+        runCatching {
+            file.parentFile?.mkdirs()
+            val temp = File(file.parentFile, "folders.json.tmp")
+            temp.writeText(json.encodeToString(LocalFolderSave.serializer(), saved))
+            temp.renameTo(file) || run { file.delete(); temp.renameTo(file) }
+        }.onFailure { System.err.println("ter0music: could not save folders.json: $it") }
+    }
+
+    // Whether this app keeps the folders: on, signed in, and the server keeps none.
+    fun serves(app: AppState): Boolean {
+        if (!Brand.LOCAL_FOLDERS) return false
+        val connection = app.connection ?: return false
+        return !connection.supports(PLAYLIST_FOLDERS_EXTENSION)
+    }
+
+    fun answer(): PlaylistFolders = PlaylistFolders(folders = saved.folders, places = saved.places)
+
+    private fun change(next: LocalFolderSave): PlaylistFolders {
+        saved = next
+        write()
+        return answer()
+    }
+
+    // Makes a folder, or renames or moves one.
+    fun save(id: String, name: String, parent: String?): PlaylistFolders {
+        val others = saved.folders.filterNot { it.id == id }
+        val old = saved.folders.firstOrNull { it.id == id }
+        val folder = PlaylistFolder(id, name, parent, old?.created ?: System.currentTimeMillis().toString())
+        val at = saved.folders.indexOfFirst { it.id == id }
+        val folders = if (at < 0) others + folder else others.toMutableList().apply { add(at, folder) }
+        return change(saved.copy(folders = folders))
+    }
+
+    // Deletes a folder: its folders and playlists move to its parent. A
+    // year's folder deleted stays deleted.
+    fun delete(id: String): PlaylistFolders {
+        val folder = saved.folders.firstOrNull { it.id == id } ?: return answer()
+        val folders = saved.folders.filterNot { it.id == id }.map { if (it.parent == id) it.copy(parent = folder.parent) else it }
+        val up = folder.parent
+        val places = saved.places.mapNotNull { place ->
+            when {
+                place.folder != id -> place
+                up != null -> place.copy(folder = up)
+                else -> null
+            }
+        }
+        val declined = yearOfFolder(id)?.let { saved.declinedYears + it } ?: saved.declinedYears
+        return change(saved.copy(folders = folders, places = places, declinedYears = declined))
+    }
+
+    // Puts playlists in a folder (null: none), by hand. While a folder is
+    // dragged (its playlists are what is dropped), the folder moves instead.
+    fun place(ids: List<String>, folderId: String?): PlaylistFolders {
+        FolderDrag.folder?.let { dragged ->
+            if (dragged != folderId && !inside(folderId, dragged)) {
+                val folder = saved.folders.firstOrNull { it.id == dragged }
+                if (folder != null) return save(folder.id, folder.name, folderId)
+            }
+            return answer()
+        }
+        val moving = ids.toSet()
+        val places = saved.places.filterNot { it.playlist in moving } + (folderId?.let { f -> ids.map { PlaylistPlace(it, f) } } ?: emptyList())
+        return change(saved.copy(places = places, byHand = saved.byHand + ids))
+    }
+
+    // Whether folder `id` is `ancestor` or sits somewhere in it.
+    private fun inside(id: String?, ancestor: String): Boolean {
+        var at = id
+        var steps = 0
+        while (at != null && steps++ < 64) {
+            if (at == ancestor) return true
+            at = saved.folders.firstOrNull { it.id == at }?.parent
+        }
+        return false
+    }
+
+    // Files the dated playlists in their year's folder, making it when
+    // needed; with the switch off, takes the ones it filed back out and
+    // drops their emptied folders. Null when nothing changed.
+    fun fileByYear(playlists: List<Playlist>, years: Set<Int>, on: Boolean): PlaylistFolders? {
+        var folders = saved.folders
+        var places = saved.places
+        val placed = places.associateBy { it.playlist }
+        if (on) {
+            for (playlist in playlists) {
+                val year = yearOf(playlist.name, years) ?: continue
+                if (playlist.id in saved.byHand || playlist.id in placed || year in saved.declinedYears) continue
+                val id = yearFolderId(year)
+                if (folders.none { it.id == id }) folders = folders + PlaylistFolder(id, year.toString(), null, System.currentTimeMillis().toString())
+                places = places + PlaylistPlace(playlist.id, id)
+            }
+        } else {
+            places = places.filterNot { yearOfFolder(it.folder) != null && it.playlist !in saved.byHand }
+            val used = places.mapTo(HashSet()) { it.folder } + folders.mapNotNull { it.parent }
+            folders = folders.filterNot { yearOfFolder(it.id) != null && it.id !in used }
+        }
+        if (folders == saved.folders && places == saved.places) return null
+        return change(saved.copy(folders = folders, places = places))
+    }
+}
+
+fun yearFolderId(year: Int): String = "$YEAR_FOLDER$year"
+
+fun yearOfFolder(id: String): Int? = id.removePrefix(YEAR_FOLDER).takeIf { id.startsWith(YEAR_FOLDER) }?.toIntOrNull()
+
+// The folder being dragged in the sidebar, while it is.
+object FolderDrag {
+    var folder by mutableStateOf<String?>(null)
+}
+
+// The sidebar's playlist rows with this app's folders: pinned playlists
+// first, then playlists and folders in the order given, each folder where
+// its first playlist would be (an empty one first), holding its folders and
+// playlists in the same way while open.
+fun localFolderRows(playlists: List<Playlist>, pinned: List<String>, tree: PlaylistFolderTree, open: Set<String>, rail: Boolean): List<SidebarPlaylistRow> {
+    val out = ArrayList<SidebarPlaylistRow>()
+    val byId = playlists.associateBy { it.id }
+    val pinnedIds = pinned.toSet()
+    pinned.distinct().mapNotNull(byId::get).forEach { out += SidebarPlaylistRow.Item(it, 0, pinned = true, first = true) }
+    val position = playlists.withIndex().associate { (i, p) -> p.id to i }
+    val inFolder = playlists.filter { PlaylistFolderTree.fileable(it.id) }.groupBy { tree.folderOf(it.id) }
+    // The first place any playlist in a folder, or its folders, takes.
+    fun firstOf(folder: String): Int {
+        val own = inFolder[folder].orEmpty().minOfOrNull { position.getValue(it.id) } ?: Int.MAX_VALUE
+        val kids = tree.children(folder).minOfOrNull { firstOf(it.id) } ?: Int.MAX_VALUE
+        return minOf(own, kids)
+    }
+    fun walk(parent: String?, depth: Int) {
+        val loose = if (parent == null) {
+            playlists.filter { (!PlaylistFolderTree.fileable(it.id) || tree.folderOf(it.id) == null) && it.id !in pinnedIds }
+        } else {
+            inFolder[parent].orEmpty()
+        }
+        val entries = tree.children(parent).map { folder -> firstOf(folder.id).let { if (it == Int.MAX_VALUE) -1 else it } to folder } +
+            loose.map { position.getValue(it.id) to it }
+        for ((_, entry) in entries.sortedBy { it.first }) {
+            when (entry) {
+                is PlaylistFolder -> {
+                    val shown = !rail && entry.id in open
+                    out += SidebarPlaylistRow.Folder(entry, depth + 1, shown, inFolder[entry.id].orEmpty().size, tree.children(entry.id).size)
+                    if (shown) walk(entry.id, depth + 1)
+                }
+                is Playlist -> out += SidebarPlaylistRow.Item(entry, depth, pinned = entry.id in pinnedIds)
+            }
+        }
+    }
+    walk(null, 0)
+    return out
+}
+
+// Every playlist in a folder and the folders in it, in the order given.
+fun playlistsIn(folder: String, playlists: List<Playlist>, tree: PlaylistFolderTree): List<Playlist> {
+    val within = HashSet<String>()
+    fun gather(id: String) {
+        within += id
+        tree.children(id).forEach { gather(it.id) }
+    }
+    gather(folder)
+    return playlists.filter { tree.folderOf(it.id) in within }
+}
+
+// A folder's row: Octo's folder row (its menu, playlists dropped in), and
+// it can be dragged: onto a folder to go in it, onto the Playlists title to
+// go to the top, or (in Custom order) between playlists to move there with
+// everything in it. `all`: the playlists in the order the sidebar has them.
+@Composable
+fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean, all: List<Playlist>) {
+    val pointer = LocalPointer.current
+    val drag = LocalDrag.current
+    val folder = row.folder
+    val dropId = "pf:${folder.id}"
+    val takes = drag.movingPlaylists && FolderDrag.folder != folder.id
+    val lit = takes && isDropOver(dropId)
+    var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val count = listOfNotNull(
+        "${row.playlists} playlist${if (row.playlists == 1) "" else "s"}",
+        row.folders.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
+    ).joinToString(", ")
+    val content: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(RowHeight.Nav + Space.Xs)
+                .onGloballyPositioned { placed = it }
+                .then(if (takes) Modifier.playlistDropTarget(dropId, "Move to ${folder.name}") { dropped -> app.placeLocally(dropped.map { it.id }, folder.id) } else Modifier)
+                .then(
+                    if (rail) {
+                        Modifier
+                    } else {
+                        Modifier.pointerInput(folder.id) {
+                            detectDragGestures(
+                                onDragStart = { local ->
+                                    val inside = playlistsIn(folder.id, all, app.folderTree)
+                                    if (inside.isNotEmpty()) {
+                                        FolderDrag.folder = folder.id
+                                        placed?.let { drag.startPlaylists(inside, it.localToWindow(local)) }
+                                    }
+                                },
+                                onDragEnd = { drag.drop(); FolderDrag.folder = null },
+                                onDragCancel = { drag.cancel(); FolderDrag.folder = null },
+                            ) { change, _ ->
+                                change.consume()
+                                placed?.let { drag.move(it.localToWindow(change.position)) }
+                            }
+                        }
+                    },
+                )
+                .hoverLift(Corner.ControlShape, lifted = false)
+                .onRightClick { app.popups.showAt(pointer.point) { close -> FolderMenu(app, folder.id, close) } }
+                .menuKey { at -> app.popups.showUnder(at) { close -> FolderMenu(app, folder.id, close) } }
+                .clickable(role = Role.Button) {
+                    if (rail) {
+                        app.popups.showAt(pointer.point) { close -> FolderContents(app, folder.id, close) }
+                    } else {
+                        app.updateFrame { it.copy(openFolders = if (row.open) it.openFolders - folder.id else it.openFolders + folder.id) }
+                    }
+                }
+                .semantics {
+                    contentDescription = "${folder.name}, folder, $count"
+                    if (!rail) stateDescription = if (row.open) "Open" else "Folded"
+                },
+            contentAlignment = if (rail) Alignment.Center else Alignment.CenterStart,
+        ) {
+            if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
+            Row(
+                Modifier.padding(start = if (rail) Space.None else Space.M + FolderIndent * (row.depth - 1), end = if (rail) Space.None else Space.M),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
+            ) {
+                FolderTile(Modifier.size(FrameSize.PlaylistCover))
+                if (!rail) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
+                        CutTxt(folder.name, DesktopType.body, OctoColors.TextSecondary, Modifier.weight(1f, fill = false))
+                        Glyph(OctoIcons.Chevron, Modifier.rotate(if (row.open) 90f else 0f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
+                    }
+                }
+            }
+        }
+    }
+    if (rail) OctoTooltip("${folder.name} · $count", side = TooltipSide.Right) { content() } else content()
+}
+
+// Puts playlists in a folder here, opening it so they show where they went.
+fun AppState.placeLocally(ids: List<String>, folderId: String?) {
+    val moving = FolderDrag.folder
+    takeFolders(LocalFolders.place(ids, folderId))
+    if (folderId != null) updateFrame { it.copy(openFolders = it.openFolders + folderId) }
+    if (moving != null) FolderDrag.folder = null
+}

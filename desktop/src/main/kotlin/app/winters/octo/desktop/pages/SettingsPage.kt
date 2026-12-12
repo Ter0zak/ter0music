@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ROUND_ARTISTS
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -210,6 +213,7 @@ private fun AppearanceCards(app: AppState, settings: AppSettings) {
         PictureChoiceRow(PLAYLIST_COVERS_SETTING, playlistCoverStyleHelp(look.playlistCovers), PlaylistCoverStyle.entries, look.playlistCovers, ::playlistCoverStyleName, { style ->
             appearance { it.copy(playlistCovers = style) }
         }) { PlaylistCoverPicture(it) }
+        if (Brand.SQUARE_ARTISTS) SwitchRow(ROUND_ARTISTS, "Circles, or rounded squares like the albums.", Ter0Settings.roundArtists) { Ter0Settings.roundArtists(it) }
     }
     SettingsCard("Motion", OctoIcons.Wave) {
         SwitchRow(MOVING_BACKGROUND, "The cover's colors drift behind the full player.", look.wash.moving) { on ->

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.desktop.ter0.togglesReleases
 import app.winters.octo.desktop.ter0.condenseShelves
 import app.winters.octo.desktop.ter0.Ter0Settings
@@ -362,7 +363,7 @@ private fun Biography(text: String, beside: Boolean = false) {
 private fun ArtistPicture(name: String, coverArt: String?, url: String?, modifier: Modifier) {
     val client = LocalCovers.current
     val context = LocalPlatformContext.current
-    Box(modifier.clip(CircleShape).background(OctoColors.BackgroundTertiary), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(ArtistShapes.header).background(OctoColors.BackgroundTertiary), contentAlignment = Alignment.Center) {
         Txt(monogramOf(name), PageType.monogram, OctoColors.TextMuted)
         val px = with(LocalDensity.current) { PageSize.HeaderArt.roundToPx() }
         val request = remember(client, coverArt, url, px) {
@@ -373,6 +374,6 @@ private fun ArtistPicture(name: String, coverArt: String?, url: String?, modifie
             }
         }
         if (request != null) AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.matchParentSize().artworkRim(CircleShape))
+        Box(Modifier.matchParentSize().artworkRim(ArtistShapes.header))
     }
 }

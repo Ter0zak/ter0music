@@ -55,6 +55,17 @@ object Brand {
     val CONDENSE_RELEASES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val YEAR_FOLDERS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Playlist folders kept by this app when the server keeps none
+    // (ter0/LocalFolders.kt), and room for the sidebar's scrollbar beside the
+    // Playlists title's buttons.
+    val LOCAL_FOLDERS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val SCROLLBAR_ROOM: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
+    // Artists in rounded squares (ter0/ArtistShapes.kt), and a refresh
+    // button in the title bar (ter0/Refresh.kt).
+    val SQUARE_ARTISTS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val REFRESH_BUTTON: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

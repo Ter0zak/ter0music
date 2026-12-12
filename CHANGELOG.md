@@ -3,6 +3,26 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.3.2
+
+- **Playlist folders**, kept by the app (Navidrome keeps none): "+" ›
+  New folder, right-click a playlist › Move to folder, drag playlists onto
+  a folder, right-click a folder to rename or delete it. Folders can be
+  dragged too: onto another folder to go inside it, onto the Playlists
+  title to go back to the top, or (in Custom order) between playlists.
+  Nothing changes on Navidrome or in Symfonium.
+- **Year folders are real folders now**: filled by name, but a playlist you
+  move by hand stays where you put it, and a year folder you delete isn't
+  made again.
+- **Fix**: dragging in Custom order no longer forgets the playlists inside
+  a closed folder.
+- **Artists in rounded squares**; Settings › Appearance › Covers › "Round
+  artist pictures" brings the circles back.
+- **Refresh button** at the top right: Refresh reads playlists and the
+  library again; Scan for new music has Navidrome look for new files, then
+  refreshes when it's done.
+- The scrollbar no longer covers the Playlists "+".
+
 ## 0.3.1
 
 - **Monthly playlists by year**: "26_04 April Change Up" shows as "April

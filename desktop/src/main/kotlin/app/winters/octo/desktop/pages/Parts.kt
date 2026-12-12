@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.design.WholeTxt
 import app.winters.octo.design.LocalReduceMotion
 import androidx.compose.foundation.gestures.scrollBy
@@ -142,7 +143,7 @@ fun ListHeader(
                 Cover(
                     coverId,
                     modifier,
-                    shape = if (round) CircleShape else Corner.ArtLShape,
+                    shape = if (round) ArtistShapes.header else Corner.ArtLShape,
                     online = online,
                     placeholder = if (round) OctoIcons.Artist else OctoIcons.Album,
                 )

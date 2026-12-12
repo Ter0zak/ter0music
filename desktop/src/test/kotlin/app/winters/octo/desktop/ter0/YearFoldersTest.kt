@@ -1,7 +1,5 @@
 package app.winters.octo.desktop.ter0
 
-import app.winters.octo.desktop.playlists.SidebarPlaylistRow
-import app.winters.octo.subsonic.Playlist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -30,18 +28,5 @@ class YearFoldersTest {
         assertEquals("50 Cent", shownName("50 Cent", years))
         assertEquals("Korean", shownName("Korean", years))
         assertNull(datedName("26_13 Nope"))
-    }
-
-    private fun playlist(name: String) = Playlist(id = name, name = name)
-
-    @Test
-    fun aYearsFolderSitsWhereItsFirstPlaylistWould() {
-        val lists = names.map(::playlist)
-        val folded = yearFolderRows(lists, emptyList(), emptySet(), rail = false, years)
-        val shown = folded.map { if (it is SidebarPlaylistRow.Folder) "[${it.folder.name} ${it.playlists}]" else (it as SidebarPlaylistRow.Item).playlist.name }
-        assertEquals(listOf("On Repeat — Monthly", "[2026 4]", "[2025 2]", "4*+", "Korean", "50 Cent"), shown)
-        val open = yearFolderRows(lists, emptyList(), setOf("${YEAR_FOLDER}2026"), rail = false, years)
-        val inside = open.filterIsInstance<SidebarPlaylistRow.Item>().filter { it.depth == 1 }.map { it.playlist.name }
-        assertEquals(listOf("26 HoF", "26_12", "26_11 November", "26_04 April Change Up"), inside)
     }
 }
