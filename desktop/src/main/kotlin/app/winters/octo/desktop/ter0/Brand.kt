@@ -95,6 +95,9 @@ object Brand {
     // A live list saved on Navidrome as a smart playlist (SmartPlaylists.kt).
     val SMART_PLAYLISTS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // "About the artist" at the foot of the Info panel (AboutArtist.kt).
+    val ABOUT_ARTIST: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

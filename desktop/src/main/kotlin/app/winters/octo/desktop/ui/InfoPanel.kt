@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.AboutArtistCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -102,6 +104,7 @@ fun InfoPanel(app: AppState, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (Brand.ABOUT_ARTIST && !outside) item(key = "ter0:about") { AboutArtistCard(app, song) }
     }
 }
 

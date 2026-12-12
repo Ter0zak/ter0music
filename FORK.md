@@ -136,3 +136,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.3
 - Smart playlists (ter0/SmartPlaylists.kt, `Brand.SMART_PLAYLISTS`): `ui/LiveListParts.kt` live list menu gets Save/Update on Navidrome. `subsonic/NavidromeNative.kt`: `saveSmartPlaylist` (POST/PUT `/api/playlist` with `rules`).
 
+### 0.4.4
+- `ui/InfoPanel.kt`: `AboutArtistCard` (ter0/AboutArtist.kt, `Brand.ABOUT_ARTIST`) after the facts.
+

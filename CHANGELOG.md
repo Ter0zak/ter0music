@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.4
+
+- **About the artist** at the foot of the Info panel (Sonor's Now Playing
+  card): the artist's picture and name (a click opens their page), a heart
+  for the artist, and their biography, a few lines with Read more showing
+  all of it.
+
 ## 0.4.3
 
 - **Smart playlists on Navidrome**: right-click a live list (New → Live
