@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 object SidebarLayout {
     // Every entry that can be hidden, by group, in Octo's order.
     val Library = listOf("Songs", "Albums", "Artists", "Genres", "Library health")
-    val Yours = listOf("Recently played", "Recently added")
+    val Yours = listOf("Recently played", "Recently added", "Stats")
     const val FAVOURITES = "Favorites"
 
     fun shows(name: String): Boolean = name !in Ter0Settings.sidebarHidden

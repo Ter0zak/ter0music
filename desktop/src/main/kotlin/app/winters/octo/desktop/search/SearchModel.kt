@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.search
 
+import app.winters.octo.desktop.ter0.withRomanized
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.romanMatches
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +112,8 @@ fun localResults(index: LibraryIndex, query: String, filter: SearchFilter, playl
     val words = searchKey(query).split(' ').filter(String::isNotEmpty)
     fun matches(vararg texts: String?): Boolean {
         val all = searchKey(texts.filterNotNull().joinToString(" "))
-        return words.all(all::contains)
+        // ter0music: "jeon somi" finds 전소미 too (ter0/Romanize.kt).
+        return words.all(all::contains) || Brand.ROMANIZED_SEARCH && romanMatches(query, *texts)
     }
     val artists = if (caps.artists > 0) index.artists.filter { matches(it.name) } else emptyList()
     val albums = if (caps.albums > 0) index.albums.filter { matches(it.name, it.artist) } else emptyList()
@@ -294,7 +298,7 @@ class SearchModel(
                 return@launch
             }
             val shown = (state as? SearchState.Done)?.found?.library
-            state = SearchState.Done(split(sent, query, filter).let { it.copy(library = it.library.inOrderOf(shown)) }.also { tops.follow(query, it, filter) })
+            state = SearchState.Done(split(sent, query, filter).let { it.copy(library = withRomanized(it.library, local, query).inOrderOf(shown)) }.also { tops.follow(query, it, filter) })
             // Music the server took in since the library was read is taken
             // in now; once it is, the same answer is split again, so it
             // lists as the library's everywhere.

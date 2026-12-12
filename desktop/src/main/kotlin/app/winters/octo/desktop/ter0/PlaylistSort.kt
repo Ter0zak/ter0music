@@ -117,6 +117,8 @@ object Ter0Settings {
         val sidebarOrder: List<String> = emptyList(),
         // How an artist's Popular songs are picked (ArtistExtras.kt).
         val popularMix: PopularMix = PopularMix.Mixed,
+        // The Stats page's stretch (Stats.kt).
+        val statsPeriod: StatsPeriod = StatsPeriod.AllTime,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -176,6 +178,13 @@ object Ter0Settings {
     val sidebarHidden: Set<String> get() = saved.sidebarHidden
 
     val popularMix: PopularMix get() = saved.popularMix
+
+    val statsPeriod: StatsPeriod get() = saved.statsPeriod
+
+    fun statsPeriod(period: StatsPeriod) {
+        saved = saved.copy(statsPeriod = period)
+        save()
+    }
 
     fun popularMix(mix: PopularMix) {
         saved = saved.copy(popularMix = mix)

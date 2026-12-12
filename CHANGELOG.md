@@ -3,6 +3,21 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.1
+
+- **Stats page** (sidebar › Your music › Stats): your plays, hours listened,
+  songs and artists, then your top 10 artists, albums and songs. "All
+  time" uses Navidrome's play counts from every device (Symfonium too);
+  "This year", "This month" and "Last 7 days" use the plays logged on this
+  computer, which started when ter0music first played. Play and Shuffle
+  play your top songs; a click on a song plays from it, on an artist or
+  album opens it.
+- **Romanized search**: typing in Latin letters finds names written in
+  Hangul or Japanese kana: "jeon somi" finds 전소미, "jisoo" 지수,
+  "yorushika" ヨルシカ. Kanji and Chinese characters still need to be
+  typed as they are.
+- The backup card says where the daily copies really are.
+
 ## 0.4.0
 
 - **The player is a strip along the bottom**, Sonor's way, under the
@@ -21,7 +36,7 @@ features, the last one for fixes.
   Folders and order: Export saves your folders, custom order and
   ter0music's settings to a file; Import puts them back, finding playlists
   by name if their ids changed. A copy is also kept each day, the last 14,
-  in ~/.config/ter0music/backups.
+  in the settings folder's backups (the card says where).
 - **Sidebar your way**: right-click Songs, Albums, Artists, Genres, Library
   health, Recently played, Recently added or Favorites to move it up or
   down, or hide it. Settings › Appearance › Sidebar shows hidden ones again

@@ -20,6 +20,7 @@ fun queueNameFor(page: Page, songs: List<Song>, playlistName: (String) -> String
         Page.Songs -> "Songs"
         Page.Favourites -> "Favorites"
         Page.History -> "Recently played"
+        Page.Stats -> "Your top songs"
         Page.RecentlyAdded -> "Recently added"
         Page.Charts -> "Charts"
         Page.Search -> album ?: "Search"

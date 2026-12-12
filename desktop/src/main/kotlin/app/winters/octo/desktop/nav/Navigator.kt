@@ -32,6 +32,8 @@ sealed interface Page {
     data object LiveRadio : Page
     // Settings, on the page SettingsUi names (Sound is one of them).
     data object Settings : Page
+    // ter0music: the most played (ter0/Stats.kt).
+    data object Stats : Page
     data class Album(val id: String) : Page
     data class Artist(val id: String, val name: String = "") : Page
     data class Genre(val name: String) : Page
@@ -64,7 +66,7 @@ sealed interface SidebarItem {
 // it was opened from.
 fun sidebarItemOf(page: Page): SidebarItem? = when (page) {
     Page.Home, Page.Search, Page.Songs, Page.Albums, Page.Artists, Page.Genres, Page.Folders,
-    Page.Favourites, Page.History, Page.RecentlyAdded, Page.LibraryHealth, Page.Imports, Page.Charts, Page.Family, Page.LiveRadio, Page.Settings,
+    Page.Favourites, Page.History, Page.RecentlyAdded, Page.LibraryHealth, Page.Imports, Page.Charts, Page.Family, Page.LiveRadio, Page.Settings, Page.Stats,
     -> SidebarItem.Top(page)
     is Page.Playlist -> SidebarItem.PlaylistItem(page.id)
     is Page.Album, is Page.Artist, is Page.Genre, is Page.Folder -> null

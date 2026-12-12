@@ -38,7 +38,9 @@ data class Ter0Backup(
 object Backups {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-    // A copy each day, the last KEEP_DAYS kept: ~/.config/ter0music/backups.
+    // A copy each day, the last KEEP_DAYS kept, in the settings folder's backups
+    // (~/.config/ter0music/backups, or the sandbox's when run through
+    // scripts/run-sandboxed.sh).
     val folder: File by lazy { File(AppPlaces.forSystem().config, "backups") }
     private const val KEEP_DAYS = 14
 
@@ -113,7 +115,7 @@ fun BackupCard(app: AppState) {
     SettingsCard(BACKUP_CARD, OctoIcons.PlaylistFolder) {
         ActionRow(
             "Back up",
-            "Your playlist folders, custom order and ter0music's settings, to a file. A copy is kept each day too (the last 14), in ~/.config/ter0music/backups.",
+            "Your playlist folders, custom order and ter0music's settings, to a file. A copy is kept each day too (the last 14), in ${shownPath(Backups.folder)}.",
             "Export",
             {
                 scope.launch {
@@ -141,4 +143,10 @@ fun BackupCard(app: AppState) {
             },
         )
     }
+}
+
+// A folder as the listener reads it: the home folder as ~.
+private fun shownPath(folder: File): String {
+    val home = System.getProperty("user.home").orEmpty()
+    return if (home.isNotEmpty() && folder.path.startsWith(home)) "~" + folder.path.removePrefix(home) else folder.path
 }

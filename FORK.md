@@ -126,3 +126,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - Search (ter0/TitleSearch.kt, `Brand.SEARCH_IN_TITLE_BAR`): `ui/Shell.kt` TitleBar puts `TitleSearch` over the window-dragging space and shows `OmniboxOver` only while `searchListShown`; `ui/Sidebar.kt` leaves out its field; `ui/Omnibox.kt` OmniField calls `followTyping` and skips its keys while the list is hidden; `pages/SearchPage.kt` adds `TopResult` and hides Live radio unless `Brand.LIVE_RADIO`.
 - Artist page (ter0/ArtistExtras.kt, `Brand.ARTIST_EXTRAS`): `pages/ArtistPage.kt` keeps `lastFm` and `musicBrainz` on `ArtistView`, reads the artist's songs for `popularSongs`, titles the top songs `PopularTitle`, names similar artists "Fans also like", and puts the biography and `ArtistLinks` at the foot.
 
+### 0.4.1
+- Stats (ter0/Stats.kt, `Brand.STATS_PAGE`): `Page.Stats` in `nav/Navigator.kt` (and its sidebar item), `StatsPage` in `ui/Shell.kt`'s page host, its queue name in `queue/QueueNames.kt`, its sidebar place in `ui/Sidebar.kt`.
+- Romanized search (ter0/Romanize.kt, `Brand.ROMANIZED_SEARCH`): `search/SearchModel.kt` `localResults` also takes `romanMatches`, and the server's answer gets `withRomanized` extras.
+

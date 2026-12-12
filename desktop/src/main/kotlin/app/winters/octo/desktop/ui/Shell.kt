@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.StatsPage
 import app.winters.octo.desktop.ter0.TitleSearch
 import app.winters.octo.desktop.ter0.searchListShown
 import app.winters.octo.desktop.ter0.Backups
@@ -839,6 +840,7 @@ private fun PageFor(app: AppState, visit: Visit) {
         Page.Folders -> FoldersPage(app, visit)
         Page.Favourites -> FavouritesPage(app, visit)
         Page.History -> HistoryPage(app, visit)
+        Page.Stats -> StatsPage(app, visit)
         Page.RecentlyAdded -> RecentlyAddedPage(app, visit)
         Page.LibraryHealth -> LibraryHealthPage(app, visit)
         Page.Imports -> ImportPage(app, visit)
