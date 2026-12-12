@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.QualityBadge
 import app.winters.octo.desktop.ter0.ArtistAlbumLine
 import app.winters.octo.design.OctoDuration
 import app.winters.octo.design.octoTween
@@ -349,6 +351,7 @@ private val TimeWidth = Space.Wide + Space.S
 @Composable
 private fun UtilityZone(app: AppState, state: PlayerState, compact: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.Xxs), verticalAlignment = Alignment.CenterVertically) {
+        if (!compact && state.live == null && Brand.QUALITY_BADGE) QualityBadge(state)
         if (!compact) {
             // A station has no lyrics.
             if (state.live == null) IconAction(

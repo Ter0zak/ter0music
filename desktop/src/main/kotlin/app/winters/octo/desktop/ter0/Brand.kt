@@ -24,6 +24,10 @@ object Brand {
     // Closing the window leaves ter0music playing in the tray (Octo's default is off).
     const val CLOSE_TO_TRAY = true
 
+    // The quality badge in the player bar (ter0/QualityBadge.kt); not in
+    // Octo's tests (ter0.upstreamLook), which measure its bar.
+    val QUALITY_BADGE: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     // Sound and Settings sit in the title bar at the top right, not at the
     // foot of the sidebar. Octo's tests (ter0.upstreamLook) keep them in the sidebar.
     val SETTINGS_IN_TITLE_BAR: Boolean = System.getProperty("ter0.upstreamLook") != "true"

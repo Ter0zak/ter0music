@@ -18,6 +18,7 @@ updates from upstream can be reviewed and merged with care.
 | `desktop/.../desktop/ter0/Ter0Tray.kt` | Native KDE tray (StatusNotifierItem + dbusmenu): right-click menu with Restart, transparent icon, left-click shows/hides, middle-click play/pause, wheel = volume |
 | `desktop/.../desktop/ter0/PlaylistSort.kt` | Playlist sort button and menu on the sidebar, custom order by drag and drop; `Ter0Settings` (our own `ter0.json` beside Octo's settings) |
 | `desktop/.../desktop/ter0/PlayCounts.kt` | Play counts that go up as songs are heard (Octo showed the count from when the page loaded) |
+| `desktop/.../desktop/ter0/QualityBadge.kt` | The player bar's quality badge: song format, and native or converted from the sound card's real rate (`/proc/asound`) |
 | `desktop/.../desktop/ter0/PlayerBarParts.kt` | The player bar's "Artist · Album" line, both links |
 | `desktop/.../desktop/ter0/TitleButtons.kt` | Sound and Settings in the title bar |
 | `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager); maximize through the window manager |
@@ -41,7 +42,7 @@ updates from upstream can be reviewed and merged with care.
 | `listening/PlayReporter.kt` | A counted play raises `PlayCounts` |
 | `ui/SongTable.kt`, `library/SongFacts.kt`, `library/SongFilters.kt` | Plays column, Info panel, and plays sort/filter read `PlayCounts.of` |
 | `window/Frame.kt` | On X11/XWayland the window manager maximizes (`Ter0Window.managerMaximizes`), so the window leaves the Plasma panel clear (6 lines) |
-| `ui/NowPlayingBar.kt` | Artist line is `ArtistAlbumLine` |
+| `ui/NowPlayingBar.kt` | Artist line is `ArtistAlbumLine`; `QualityBadge` first in the utility zone (`Brand.QUALITY_BADGE`) |
 | `ui/Shell.kt` | `TitleSettingsButtons` before the window buttons (`Brand.SETTINGS_IN_TITLE_BAR`) |
 | `system/SystemPrefs.kt` | Close to tray on by default (`Brand.CLOSE_TO_TRAY`) |
 | `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |

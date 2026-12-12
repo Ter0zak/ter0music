@@ -12,6 +12,10 @@ features, the last one for fixes.
   is always in the menu too.
 - **Player bar:** "Artist · Album" under the title, each its own link.
 - **Sound and Settings** moved to the top right, in the title bar.
+- **Quality badge** in the player bar, after Tidal's: the song's format
+  ("FLAC 24/96") in the accent when the sound card runs at the song's own rate,
+  or "FLAC 16/44.1 → 48" when another app holds the card at another rate.
+  It reads the card's real rate; hover for the details.
 
 ## 0.2.0
 - **Custom playlist order:** drag playlists in the sidebar (several at once with
