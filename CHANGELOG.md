@@ -33,6 +33,11 @@ features, the last one for fixes.
   you type, with All / Songs / Albums / Artists / Playlists. Typing an
   artist's name puts the artist first as the **Top result**, with Play. The
   list under the box keeps your recent searches and the > commands.
+- **Artist page**: "Popular" in place of Top songs, with a switch: Mixed
+  (Last.fm's ranking and your own plays together, the default), Yours (your
+  most played) or Last.fm. "Fans also like" in place of Similar artists.
+  About moves to the foot of the page, with Read more and links to Last.fm,
+  MusicBrainz (when Navidrome knows the artist's id) and Spotify.
 
 ## 0.3.3
 

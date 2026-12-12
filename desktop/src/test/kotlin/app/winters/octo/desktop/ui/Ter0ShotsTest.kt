@@ -54,6 +54,13 @@ class Ter0ShotsTest {
                         SwingUtilities.invokeAndWait { rig.app.openSearch() }
                         rig.shot(scene, "ter0/${size.label}-search-empty", 1_500)
                         rig.reset(scene)
+                        for ((name, page) in listOf("artist" to Page.Artist("ar-sufjan", "Sufjan Stevens"), "artist-1" to Page.Artist("ar-f-0", "Artist 1"))) {
+                            SwingUtilities.invokeAndWait { rig.app.navigator.go(page) }
+                            rig.shot(scene, "ter0/${size.label}-$name", 2_000)
+                            rig.wheel(scene, 12)
+                            rig.shot(scene, "ter0/${size.label}-$name-down", 1_500)
+                            rig.reset(scene)
+                        }
                     }
                 }
             }

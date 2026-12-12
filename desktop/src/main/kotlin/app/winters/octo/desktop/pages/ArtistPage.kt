@@ -1,5 +1,10 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.PopularMix
+import app.winters.octo.desktop.ter0.artistLinks
+import app.winters.octo.desktop.ter0.ArtistLinks
+import app.winters.octo.desktop.ter0.popularSongs
+import app.winters.octo.desktop.ter0.PopularTitle
 import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.desktop.ter0.togglesReleases
 import app.winters.octo.desktop.ter0.condenseShelves
@@ -98,6 +103,9 @@ class ArtistView(
     val similar: List<Artist>,
     val picture: String?,
     val about: String?,
+    // ter0music: where to read more (ArtistExtras.kt).
+    val lastFm: String? = null,
+    val musicBrainz: String? = null,
 )
 
 // How many top songs show before "Show all".
@@ -137,6 +145,8 @@ private suspend fun loadArtist(connection: Connection, id: String): ArtistView =
         found?.similarArtist.orEmpty().filter { it.id.isNotEmpty() },
         found?.largeImageUrl?.takeIf(String::isNotBlank),
         found?.biography?.let(::cleanBiography),
+        found?.lastFmUrl,
+        found?.musicBrainzId,
     )
 }
 
@@ -163,6 +173,14 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
     val condensed = Brand.CONDENSE_RELEASES && Ter0Settings.condenseReleases
     val groups = remember(shelfAlbums, appears, known, condensed) { artistShelves(shelfAlbums, appears, own, known).let { if (condensed) condenseShelves(it) else it } }
     val scope = rememberCoroutineScope()
+    // ter0music: Popular from Last.fm's ranking and the plays here (ArtistExtras.kt).
+    val ownSongs by produceState(emptyList<Song>(), index, id, playAlbums) {
+        value = if (Brand.ARTIST_EXTRAS) index?.let { withContext(Dispatchers.Default) { librarySongsOfArtist(it, id, playAlbums) } }.orEmpty() else emptyList()
+    }
+    val mix = Ter0Settings.popularMix
+    val popular = if (Brand.ARTIST_EXTRAS) remember(top, ownSongs, mix) { popularSongs(mix, top, ownSongs) } else top
+    val aboutAtFoot = Brand.ARTIST_EXTRAS
+    val similarTitle = if (Brand.ARTIST_EXTRAS) "Fans also like" else "Similar artists"
     // Every song, read once the foot of the page is reached: from the
     // library when it has been read, else album by album from the server.
     var all by remember(id) { mutableStateOf<Load<List<Song>>?>(null) }
@@ -232,16 +250,17 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                         JumpLinks(
                             app,
                             buildList {
-                                if (top.isNotEmpty()) add("Top songs" to { jump("top-title") })
+                                if (popular.isNotEmpty()) add((if (Brand.ARTIST_EXTRAS) "Popular" else "Top songs") to { jump("top-title") })
                                 // The shelves found online share one link, to the first of them.
                                 groups.filterNot { it.outside }.forEach { shelf -> add(shelf.title to { jump("group-${shelf.key}") }) }
                                 groups.firstOrNull { it.outside }?.let { first -> add("Not in your library" to { jump("group-${first.key}") }) }
-                                if (artist.similar.isNotEmpty()) add("Similar artists" to { jump("similar-title") })
+                                if (artist.similar.isNotEmpty()) add(similarTitle to { jump("similar-title") })
+                                if (aboutAtFoot && artist.about != null) add("About" to { jump("about-title") })
                                 if (playAlbums.isNotEmpty()) add("All songs" to { jump("all-title") })
                             },
                         )
                     },
-                    aside = artist.about?.takeIf { besideName }?.let { about -> { Biography(about, beside = true) } },
+                    aside = artist.about?.takeIf { besideName && !aboutAtFoot }?.let { about -> { Biography(about, beside = true) } },
                 ) {
                     PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty())
                     val starred = app.isArtistStarred(id, index?.artists?.firstOrNull { it.id == id }?.starred)
@@ -250,19 +269,23 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                     MoreButton(app, "More for this artist") { close -> ArtistMenu(app, id, name, index?.artists?.firstOrNull { it.id == id }?.starred, close) }
                 }
             }
-            artist.about?.takeIf { !besideName }?.let { about -> page.item("about") { Biography(about) } }
-            if (top.isNotEmpty()) {
-                page.item("top-title") {
-                    GroupTitle(
-                        "Top songs",
-                        action = when {
-                            top.size <= TOP_SHOWN -> null
-                            topAll -> "Show fewer"
-                            else -> "Show all ${top.size}"
-                        },
-                    ) { topAll = !topAll }
+            artist.about?.takeIf { !besideName && !aboutAtFoot }?.let { about -> page.item("about") { Biography(about) } }
+            if (popular.isNotEmpty() || (Brand.ARTIST_EXTRAS && (top.isNotEmpty() || ownSongs.isNotEmpty()))) {
+                val action = when {
+                    popular.size <= TOP_SHOWN -> null
+                    topAll -> "Show fewer"
+                    else -> "Show all ${popular.size}"
                 }
-                page.item("top") { TopSongs(app, if (topAll) top else top.take(TOP_SHOWN)) }
+                page.item("top-title") {
+                    if (Brand.ARTIST_EXTRAS) PopularTitle(action) { topAll = !topAll } else GroupTitle("Top songs", action = action) { topAll = !topAll }
+                }
+                page.item("top") {
+                    if (popular.isEmpty()) {
+                        Txt(if (Ter0Settings.popularMix == PopularMix.Community) "Last.fm has no ranking for them." else "Nothing of theirs played here yet.", DesktopType.body, OctoColors.TextMuted, Modifier.padding(bottom = Space.L))
+                    } else {
+                        TopSongs(app, if (topAll) popular else popular.take(TOP_SHOWN))
+                    }
+                }
             }
             if (groups.isEmpty()) {
                 page.item("no-albums") {
@@ -290,7 +313,7 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
             if (artist.similar.isNotEmpty()) {
                 page.item("similar-title") {
                     GroupTitle(
-                        "Similar artists",
+                        similarTitle,
                         action = when {
                             artist.similar.size <= artistColumns -> null
                             similarAll -> "Show fewer"
@@ -299,6 +322,17 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                     ) { similarAll = !similarAll }
                 }
                 page.cards("similar", if (similarAll) artist.similar else artist.similar.take(artistColumns), artistColumns) { ArtistCard(app, it) }
+            }
+            if (aboutAtFoot && artist.about != null) {
+                page.item("about-title") { GroupTitle("About") }
+                page.item("about") {
+                    Column {
+                        Biography(artist.about)
+                        ArtistLinks(app, artistLinks(name, artist.lastFm, artist.musicBrainz))
+                    }
+                }
+            } else if (aboutAtFoot) {
+                page.item("about-links") { ArtistLinks(app, artistLinks(name, artist.lastFm, artist.musicBrainz)) }
             }
             if (playAlbums.isNotEmpty()) page.item("all-title") { GroupTitle("All songs", songs.size.takeIf { it > 0 } ?: songCount.takeIf { it > 0 }) }
         }

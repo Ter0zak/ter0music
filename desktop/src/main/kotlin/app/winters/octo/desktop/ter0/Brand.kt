@@ -79,6 +79,10 @@ object Brand {
     // field keeps the recent searches and the > commands).
     val SEARCH_IN_TITLE_BAR: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // The artist page: Popular mixing the listener's plays with Last.fm's,
+    // "Fans also like", About at the foot with links out.
+    val ARTIST_EXTRAS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

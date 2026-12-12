@@ -115,6 +115,8 @@ object Ter0Settings {
         // Sidebar entries hidden, and the listener's order for them (SidebarLayout.kt).
         val sidebarHidden: Set<String> = emptySet(),
         val sidebarOrder: List<String> = emptyList(),
+        // How an artist's Popular songs are picked (ArtistExtras.kt).
+        val popularMix: PopularMix = PopularMix.Mixed,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -172,6 +174,13 @@ object Ter0Settings {
     val playlistOwner: Boolean get() = saved.playlistOwner
 
     val sidebarHidden: Set<String> get() = saved.sidebarHidden
+
+    val popularMix: PopularMix get() = saved.popularMix
+
+    fun popularMix(mix: PopularMix) {
+        saved = saved.copy(popularMix = mix)
+        save()
+    }
     val sidebarOrder: List<String> get() = saved.sidebarOrder
 
     fun sidebar(hidden: Set<String> = saved.sidebarHidden, order: List<String> = saved.sidebarOrder) {
