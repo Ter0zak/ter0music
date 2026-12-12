@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.isNavidromeCopy
 import app.winters.octo.desktop.ter0.PlaylistDropHalves
 import app.winters.octo.desktop.ter0.sidebarRows
 import app.winters.octo.desktop.ter0.PlayableCover
@@ -247,7 +248,8 @@ fun Sidebar(
             ) {
                 if (Brand.FAVOURITES_AS_PLAYLIST && SidebarLayout.shows(SidebarLayout.FAVOURITES)) item(key = "ter0:favourites") { SidebarEntry(app, SidebarLayout.FAVOURITES, listOf(SidebarLayout.FAVOURITES)) { FavouritesRow(app, lit == SidebarItem.Top(Page.Favourites), rail) } }
                 // Live lists first, each with its own mark (LiveListParts.kt).
-                items(liveLists, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
+                // ter0music: a live list saved as a Navidrome smart playlist shows as that playlist only (ter0/SmartPlaylists.kt).
+                items(liveLists.filterNot { isNavidromeCopy(app, it) }, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is SidebarPlaylistRow.Item -> PlaylistRow(app, row.playlist, lit == SidebarItem.PlaylistItem(row.playlist.id), rail, row.pinned, row.depth, picks, order, mine)

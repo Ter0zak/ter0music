@@ -201,3 +201,5 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - Mixes (ter0/Mixes.kt): `pages/HomePage.kt` adds `MixesShelf` after New releases.
 - Updater (ter0/Updater.kt, `Brand.UPDATER`): `Main.kt` sets `Updater.quit = ::close`; `ui/Shell.kt` `Updater.Follow()`; `ter0/TitleButtons.kt` `TitleUpdateButton`.
 
+### 1.2.1
+- `ui/Sidebar.kt`: live lists filtered by `isNavidromeCopy`; `ui/LiveListParts.kt` row height and picture from `sidebarRows`.

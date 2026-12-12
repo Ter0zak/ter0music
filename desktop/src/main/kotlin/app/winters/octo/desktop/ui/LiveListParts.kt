@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.sidebarRows
 import app.winters.octo.desktop.ter0.saveAsSmartPlaylist
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.Brand
@@ -94,7 +95,7 @@ fun LiveListRow(app: AppState, list: LiveList, selected: Boolean, rail: Boolean)
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(RowHeight.Nav + Space.Xs)
+                .height(sidebarRows.row)
                 .hoverLift(Corner.ControlShape, lifted = false)
                 .onRightClick { app.popups.showAt(pointer.point) { close -> LiveListMenu(app, list, close) } }
                 .onFocusChanged { here = it.isFocused }
@@ -108,7 +109,7 @@ fun LiveListRow(app: AppState, list: LiveList, selected: Boolean, rail: Boolean)
         ) {
             if (selected) GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
             Row(Modifier.padding(horizontal = if (rail) Space.None else Space.M), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs)) {
-                LiveListPicture(app, list, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape) { LiveMark(FrameSize.PlaylistCover) }
+                LiveListPicture(app, list, Modifier.size(sidebarRows.cover), Corner.ArtSShape) { LiveMark(sidebarRows.cover) }
                 CompositionLocalProvider(LocalKeyboardHere provides (here && keyboard)) { if (!rail) CutTxt(list.name, DesktopType.body, if (selected) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f)) }
             }
         }

@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.1
+
+- A smart playlist edited with "Edit smart rules" no longer shows a second,
+  smaller copy under Favorites (that was the live list used for editing);
+  the playlist itself stays where it was. Live lists follow the sidebar
+  size setting too.
+
 ## 1.2.0
 
 - **Every period is a review now** (Stats): Last 7 days, Month, Year and

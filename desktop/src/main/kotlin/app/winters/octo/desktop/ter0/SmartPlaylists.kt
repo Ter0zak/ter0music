@@ -232,3 +232,9 @@ fun AppState.editSmartRules(playlist: Playlist) {
     navigator.go(Page.LiveList(list.id, editing = true))
     notice = if (left.isEmpty()) "Editing \"${playlist.name}\". Right-click it › Update on Navidrome to save." else "Editing \"${playlist.name}\". Not brought over: ${left.joinToString(", ")}."
 }
+
+// Whether a live list is only the editing copy of a smart playlist on
+// Navidrome (made or updated there from it); the sidebar lists the playlist.
+fun isNavidromeCopy(app: AppState, list: LiveList): Boolean =
+    Brand.SMART_PLAYLISTS && Ter0Settings.smartPlaylists[list.id]?.let { id -> app.playlists.any { it.id == id } } == true
+
