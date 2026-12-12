@@ -2,19 +2,37 @@ package app.winters.octo.desktop.player.wash
 
 import app.winters.octo.desktop.FakeServer
 import app.winters.octo.desktop.library.CoverArrivals
+import app.winters.octo.desktop.ui.LateClose
 import app.winters.octo.player.immersive.WashTuning
+import app.winters.octo.subsonic.Credentials
+import app.winters.octo.subsonic.SubsonicClient
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 // Brandon: songs played without their covers, and a cover that came in
@@ -135,5 +153,178 @@ class WashFollowTest {
         val pixel = org.jetbrains.skia.Bitmap.makeFromImage(mixed).getColor(4, 4)
         assertEquals(191f, (pixel shr 16 and 0xFF).toFloat(), 2f)
         assertEquals(64f, (pixel and 0xFF).toFloat(), 2f)
+    }
+
+    @Test
+    fun activeFollowAndPrepareSurviveConcurrentClearWithoutReturningRetiredCover() = runBlocking {
+        val raceEntered = CountDownLatch(1)
+        val missEntered = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val raceCalls = AtomicInteger(0)
+        val missRaceCalls = AtomicInteger(0)
+        val keptCalls = AtomicInteger(0)
+        val pngType = "image/png".toMediaType()
+        val http = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val id = chain.request().url.queryParameter("id")
+                val body = when (id) {
+                    "cov-kept" -> {
+                        keptCalls.incrementAndGet()
+                        red
+                    }
+                    "cov-miss" -> ByteArray(0)
+                    "cov-race" -> {
+                        if (raceCalls.incrementAndGet() == 1) {
+                            raceEntered.countDown()
+                            releaseFirst.await(5, TimeUnit.SECONDS)
+                        }
+                        red
+                    }
+                    "cov-miss-race" -> {
+                        if (missRaceCalls.incrementAndGet() == 1) {
+                            missEntered.countDown()
+                            releaseFirst.await(5, TimeUnit.SECONDS)
+                        }
+                        ByteArray(0)
+                    }
+                    else -> red
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody(pngType))
+                    .build()
+            }
+            .build()
+        val client = SubsonicClient("http://wash-race.local/".toHttpUrl(), Credentials("u", "p"), http)
+        val covers = WashCovers(http, retryMs = emptyList(), holdMs = 0)
+        val tuning = WashTuning()
+        try {
+            val preKept = withTimeout(5_000) { covers.prepare(client, "cov-kept", tuning) }
+            val preStandIn = withTimeout(5_000) { covers.prepare(client, "cov-miss", tuning) }
+            assertEquals("both kept and standIns must be populated before clear", 2, covers.cachedCount())
+            assertNotEquals("kept cover and standIn blend must differ", preKept.main, preStandIn.main)
+
+            val followJob = async(Dispatchers.Default) {
+                covers.follow(client, "cov-race", tuning).first()
+            }
+            val prepareJob = async(Dispatchers.Default) {
+                covers.prepare(client, "cov-race", tuning)
+            }
+            val missJob = async(Dispatchers.Default) {
+                covers.prepare(client, "cov-miss-race", tuning)
+            }
+            assertTrue("first fetch must enter HTTP interceptor", raceEntered.await(5, TimeUnit.SECONDS))
+            assertTrue("miss fetch must enter HTTP interceptor", missEntered.await(5, TimeUnit.SECONDS))
+
+            covers.clear()
+
+            val postKeptJob = async(Dispatchers.Default) {
+                covers.prepare(client, "cov-kept", tuning)
+            }
+            val postStandInJob = async(Dispatchers.Default) {
+                covers.prepare(client, "cov-miss", tuning)
+            }
+            releaseFirst.countDown()
+
+            val fromFollow = withTimeout(5_000) { followJob.await() }
+            val fromPrepare = withTimeout(5_000) { prepareJob.await() }
+            val fromMiss = withTimeout(5_000) { missJob.await() }
+            val postKept = withTimeout(5_000) { postKeptJob.await() }
+            val postStandIn = withTimeout(5_000) { postStandInJob.await() }
+            LateClose.frameDrawn()
+            LateClose.frameDrawn()
+
+            assertTrue("pre-clear kept cover must be retired", preKept.retired)
+            assertTrue("pre-clear kept cover must be closed after frames", preKept.closed)
+            assertTrue("pre-clear standIn cover must be retired", preStandIn.retired)
+            assertTrue("pre-clear standIn cover must be closed after frames", preStandIn.closed)
+            assertTrue("retry under new generation must issue second race fetch", raceCalls.get() >= 2)
+            assertTrue("retry under new generation must issue second miss fetch", missRaceCalls.get() >= 2)
+            assertEquals("post-clear kept lookup must refetch instead of returning pre-clear entry", 2, keptCalls.get())
+
+            for (cover in listOf(fromFollow, fromPrepare, fromMiss, postKept, postStandIn)) {
+                assertFalse("caller must never receive pre-clear kept cover", cover === preKept)
+                assertFalse("caller must never receive pre-clear standIn cover", cover === preStandIn)
+                assertFalse("caller must never receive a retired cover", cover.retired)
+                assertFalse("caller must never receive a closed cover", cover.closed)
+                val held = cover.hold()
+                assertNotNull("returned cover must still be usable", held)
+                held?.close()
+            }
+
+            covers.close()
+            assertTrue(covers.follow(client, "cov-closed", tuning).toList().isEmpty())
+            assertTrue(covers.followPoster(client, File("nonexistent-poster.png"), "cov-closed", tuning).toList().isEmpty())
+        } finally {
+            releaseFirst.countDown()
+            covers.close()
+            LateClose.frameDrawn()
+            LateClose.frameDrawn()
+            http.dispatcher.executorService.shutdown()
+            http.connectionPool.evictAll()
+        }
+    }
+
+    @Test
+    fun cancellingOneCallerMidFlightStopsPromptlyWhileSiblingReceivesLiveCover(): Unit = runBlocking {
+        val fetchEntered = CountDownLatch(1)
+        val releaseFetch = CountDownLatch(1)
+        val calls = AtomicInteger(0)
+        val pngType = "image/png".toMediaType()
+        val http = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                calls.incrementAndGet()
+                fetchEntered.countDown()
+                releaseFetch.await(5, TimeUnit.SECONDS)
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(red.toResponseBody(pngType))
+                    .build()
+            }
+            .build()
+        val client = SubsonicClient("http://wash-cancel.local/".toHttpUrl(), Credentials("u", "p"), http)
+        val covers = WashCovers(http, retryMs = emptyList(), holdMs = 0)
+        val tuning = WashTuning()
+        try {
+            val followJob = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                covers.follow(client, "cov-shared", tuning).first()
+            }
+            assertTrue("shared fetch must enter HTTP interceptor", fetchEntered.await(5, TimeUnit.SECONDS))
+            val prepareJob = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                covers.prepare(client, "cov-shared", tuning)
+            }
+            assertFalse("follow caller must still be awaiting fetch", followJob.isCompleted)
+            assertFalse("sibling prepare caller must still be awaiting fetch", prepareJob.isCompleted)
+
+            followJob.cancel()
+            withTimeout(1_000) { followJob.join() }
+            assertTrue("cancelled caller must stop promptly", followJob.isCancelled)
+            assertFalse("sibling caller must remain awaiting shared Deferred", prepareJob.isCompleted)
+
+            releaseFetch.countDown()
+            val cover = withTimeout(5_000) { prepareJob.await() }
+            LateClose.frameDrawn()
+            LateClose.frameDrawn()
+
+            assertEquals("both callers must share one in-flight fetch", 1, calls.get())
+            assertFalse("sibling cover must not be retired", cover.retired)
+            assertFalse("sibling cover must not be closed", cover.closed)
+            val held = cover.hold()
+            assertNotNull("sibling cover must be usable", held)
+            held!!.close()
+        } finally {
+            releaseFetch.countDown()
+            covers.close()
+            LateClose.frameDrawn()
+            LateClose.frameDrawn()
+            http.dispatcher.executorService.shutdown()
+            http.connectionPool.evictAll()
+        }
     }
 }

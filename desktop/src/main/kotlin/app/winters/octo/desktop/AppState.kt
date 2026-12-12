@@ -29,6 +29,7 @@ import app.winters.octo.desktop.audio.SoundTarget
 import app.winters.octo.desktop.health.HealthModel
 import app.winters.octo.desktop.home.HomeStore
 import app.winters.octo.desktop.home.KeptShelves
+import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.LibraryState
 import app.winters.octo.home.HomeShelfStore
 import app.winters.octo.home.homeSectionOrder
@@ -73,7 +74,11 @@ import kotlinx.coroutines.flow.stateIn
 import app.winters.octo.desktop.search.Fetches
 import app.winters.octo.desktop.upgrade.UpgradeModel
 import app.winters.octo.desktop.versions.StreamVersionFeed
+import app.winters.octo.desktop.versions.streamVersionTakenForSong
 import app.winters.octo.desktop.versions.streamVersionsDropped
+import app.winters.octo.desktop.songfix.OCTO_MANAGE_EXTENSION
+import app.winters.octo.desktop.songfix.SongFixWatcher
+import app.winters.octo.desktop.songfix.handleSongFixDone
 import app.winters.octo.desktop.downloads.DownloadsModel
 import kotlinx.coroutines.delay
 import app.winters.octo.desktop.search.OmniboxState
@@ -83,6 +88,7 @@ import app.winters.octo.desktop.liveradio.FoundSong
 import app.winters.octo.desktop.liveradio.LiveHeart
 import app.winters.octo.desktop.search.FetchPhase
 import app.winters.octo.ui.family.outsideActions
+import app.winters.octo.ui.family.upgradeAllowed
 import app.winters.octo.playback.stoppedLine
 import app.winters.octo.playback.PlayFailure
 import app.winters.octo.playback.isRadio
@@ -133,14 +139,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import coil3.ImageLoader
 import okhttp3.OkHttpClient
 import app.winters.octo.desktop.queue.StationRefill
 import app.winters.octo.playback.STATION_BATCH
 import app.winters.octo.playback.isStationId
+import app.winters.octo.radio.ALL_NEW_EMPTY_NOTICE
+import app.winters.octo.radio.ActiveRadioSession
+import app.winters.octo.radio.effectiveDiscoveryPercent
 import app.winters.octo.subsonic.OCTO_STATIONS
 import app.winters.octo.desktop.liveradio.LiveRadioModel
 import app.winters.octo.liveradio.RadioBrowser
@@ -150,6 +161,11 @@ const val PASSING_NOTICE_MS = 6_000L
 
 // How many songs that could not play keep their mark in their rows.
 const val FAILED_SONGS_KEPT = 500
+
+// How many open playlist views are kept in memory at once.
+internal const val MAX_PLAYLIST_VIEWS = 24
+
+internal const val MAX_OVERRIDES = 2_048
 
 // The panel that can open on the right of the main area.
 enum class SidePanel(val key: String) {
@@ -317,6 +333,17 @@ class AppState(
     // its old file.
     val versions = StreamVersionFeed(scope, settings, { connection }) { plan -> streamVersionsDropped(plan) }
 
+    val songFix = SongFixWatcher(
+        scope = scope,
+        client = { connection?.client },
+        onDone = { target, done -> handleSongFixDone(target, done) },
+        onManualPick = { target, manual -> followFoundSearch(target.songId, target.title, manual.searchId) },
+        onDetachedTerminalNotice = { line -> passingNotice(line) },
+        onStreamVersionPicked = { target, answer ->
+            streamVersionTakenForSong(target.songId, target.entryId?.toLongOrNull(), answer)
+        },
+    )
+
     // The Import page, on an Octo server.
     val imports = ImportModel({ connection?.client }, scope, openUrl = browse)
 
@@ -448,6 +475,10 @@ class AppState(
         playerPanel = if (playerPanel == panel) null else panel
     }
 
+    fun openFullPlayerPanel(panel: SidePanel) {
+        playerPanel = panel
+    }
+
     // The app's image loader, for what needs a cover outside a picture on
     // screen (the background, the system's player). Main sets it; with none
     // they download covers themselves.
@@ -467,12 +498,146 @@ class AppState(
     // listener should know once (never a stack of toasts).
     var notice by mutableStateOf<String?>(null)
 
-    // Hearts set or cleared here, shown before the server's lists catch up.
     private val starOverrides = mutableStateMapOf<String, Boolean>()
+    private val starOrder = ArrayDeque<String>()
 
-    // Ratings set here, from 0 (none) to 5 stars, shown the same way. The
-    // menus read and set them through ratingOf and setRating (SongActions.kt).
     internal val ratingOverrides = mutableStateMapOf<String, Int>()
+    private val ratingOrder = ArrayDeque<String>()
+
+    internal fun starOverridesCount(): Int = starOverrides.size
+
+    private fun putStarOverride(key: String, value: Boolean) {
+        synchronized(starOrder) {
+            starOverrides[key] = value
+            starOrder.remove(key)
+            starOrder.addLast(key)
+            while (starOrder.size > MAX_OVERRIDES) starOverrides.remove(starOrder.removeFirst())
+        }
+    }
+
+    private fun removeStarOverride(key: String) {
+        synchronized(starOrder) {
+            starOverrides.remove(key)
+            starOrder.remove(key)
+        }
+    }
+
+    internal fun putRatingOverride(id: String, value: Int) {
+        synchronized(ratingOrder) {
+            ratingOverrides[id] = value
+            ratingOrder.remove(id)
+            ratingOrder.addLast(id)
+            while (ratingOrder.size > MAX_OVERRIDES) ratingOverrides.remove(ratingOrder.removeFirst())
+        }
+    }
+
+    internal fun removeRatingOverride(id: String) {
+        synchronized(ratingOrder) {
+            ratingOverrides.remove(id)
+            ratingOrder.remove(id)
+        }
+    }
+
+    private fun clearOverrides() {
+        synchronized(starOrder) {
+            starOverrides.clear()
+            starOrder.clear()
+        }
+        synchronized(ratingOrder) {
+            ratingOverrides.clear()
+            ratingOrder.clear()
+        }
+    }
+
+    private fun reconcileOverrides(index: LibraryIndex) {
+        val starSnapshot: Map<String, Boolean> = synchronized(starOrder) {
+            if (starOverrides.isEmpty()) emptyMap() else HashMap(starOverrides)
+        }
+        val ratingSnapshot: Map<String, Int> = synchronized(ratingOrder) {
+            if (ratingOverrides.isEmpty()) emptyMap() else HashMap(ratingOverrides)
+        }
+        if (starSnapshot.isEmpty() && ratingSnapshot.isEmpty()) return
+
+        val matchedStars = ArrayList<String>()
+        val matchedRatings = ArrayList<String>()
+        var remainingSongStars = 0
+        var remainingAlbumStars = 0
+        var remainingArtistStars = 0
+        for (key in starSnapshot.keys) {
+            when {
+                key.startsWith("album:") -> remainingAlbumStars++
+                key.startsWith("artist:") -> remainingArtistStars++
+                else -> remainingSongStars++
+            }
+        }
+        var remainingRatings = ratingSnapshot.size
+
+        if (remainingSongStars > 0 || remainingRatings > 0) {
+            for (song in index.songs) {
+                if (remainingSongStars > 0) {
+                    val expected = starSnapshot[song.id]
+                    if (expected != null) {
+                        if ((song.starred != null) == expected) matchedStars += song.id
+                        remainingSongStars--
+                    }
+                }
+                if (remainingRatings > 0) {
+                    val expected = ratingSnapshot[song.id]
+                    if (expected != null) {
+                        if (cleanRating(song.userRating) == expected) matchedRatings += song.id
+                        remainingRatings--
+                    }
+                }
+                if (remainingSongStars == 0 && remainingRatings == 0) break
+            }
+        }
+        if (remainingAlbumStars > 0) {
+            val albumOverrides = HashMap<String, Boolean>(remainingAlbumStars)
+            for ((key, value) in starSnapshot) {
+                if (key.startsWith("album:")) albumOverrides[key.removePrefix("album:")] = value
+            }
+            for (album in index.albums) {
+                val expected = albumOverrides[album.id]
+                if (expected != null) {
+                    if ((album.starred != null) == expected) matchedStars += "album:${album.id}"
+                    if (--remainingAlbumStars == 0) break
+                }
+            }
+        }
+        if (remainingArtistStars > 0) {
+            val artistOverrides = HashMap<String, Boolean>(remainingArtistStars)
+            for ((key, value) in starSnapshot) {
+                if (key.startsWith("artist:")) artistOverrides[key.removePrefix("artist:")] = value
+            }
+            for (artist in index.artists) {
+                val expected = artistOverrides[artist.id]
+                if (expected != null) {
+                    if ((artist.starred != null) == expected) matchedStars += "artist:${artist.id}"
+                    if (--remainingArtistStars == 0) break
+                }
+            }
+        }
+        if (matchedStars.isNotEmpty()) {
+            synchronized(starOrder) {
+                for (key in matchedStars) {
+                    if (starOverrides[key] == starSnapshot[key]) {
+                        starOverrides.remove(key)
+                        starOrder.remove(key)
+                    }
+                }
+            }
+        }
+        if (matchedRatings.isNotEmpty()) {
+            synchronized(ratingOrder) {
+                for (id in matchedRatings) {
+                    if (ratingOverrides[id] == ratingSnapshot[id]) {
+                        ratingOverrides.remove(id)
+                        ratingOrder.remove(id)
+                    }
+                }
+            }
+        }
+    }
 
     // The search box at the top of the sidebar: open or not, and its line.
     val omnibox = OmniboxState()
@@ -525,10 +690,27 @@ class AppState(
     // shows at once and goes back if the server refuses it. Each is kept
     // with the server it came from. See PlaylistActions.kt.
     internal val playlistViews = mutableStateMapOf<String, PlaylistView>()
+    private val playlistViewOrder = ArrayDeque<String>()
 
     // How many edits of each playlist are on their way to the server. A
     // fresh read is not shown until none are, so it cannot undo one.
     internal val playlistSaves = mutableStateMapOf<String, Int>()
+
+    internal fun putPlaylistView(id: String, view: PlaylistView) {
+        playlistViews[id] = view
+        playlistViewOrder.remove(id)
+        playlistViewOrder.addLast(id)
+        while (playlistViews.size > MAX_PLAYLIST_VIEWS) {
+            val victim = playlistViewOrder.firstOrNull { it != id && (playlistSaves[it] ?: 0) == 0 } ?: break
+            playlistViewOrder.remove(victim)
+            playlistViews.remove(victim)
+        }
+    }
+
+    internal fun removePlaylistView(id: String) {
+        playlistViews.remove(id)
+        playlistViewOrder.remove(id)
+    }
 
     // ---- The queue's edits and Autoplay (see QueueActions.kt) ----
 
@@ -548,26 +730,80 @@ class AppState(
         more = { id, after -> connection?.client?.stationSongs(id, STATION_BATCH, after).orEmpty() },
     ).also { it.start() }
 
+    var activeRadioSession by mutableStateOf<ActiveRadioSession<Song>?>(null)
+    internal var activeRadioSeeds: List<Song> = emptyList()
+    internal var activeRadioSource: QueueSource? = null
+    internal var activeRadioAnchorKey: Long? = null
+    internal var replacingRadioQueue: Boolean = false
+    internal var radioClearedUpcomingForKey: Long? = null
+    internal var radioJob: Job? = null
+    internal var radioSessionSeq: Long = 0L
+    @Volatile internal var radioStarting: Boolean = false
+    internal val radioStandsDownTick = MutableStateFlow(0)
+
+    internal fun clearActiveRadioSession(cancelJob: Boolean = false) {
+        if (cancelJob) {
+            radioJob?.cancel()
+            radioJob = null
+        }
+        radioStarting = false
+        radioSessionSeq++
+        activeRadioSession = null
+        activeRadioSeeds = emptyList()
+        activeRadioSource = null
+        activeRadioAnchorKey = null
+        radioClearedUpcomingForKey = null
+        radioStandsDownTick.value = radioStandsDownTick.value + 1
+    }
+
     // Keeps music playing when the queue runs out, when the listener wants it.
     val autoplay = Autoplay(
         player,
         settings.state.map { it.playback.autoplay }.stateIn(scope, SharingStarted.Eagerly, settings.current.playback.autoplay),
         scope,
         pick = { seed, exclude ->
-            val recent = player.state.value.queue.takeLast(30)
-            val before = recent.map { it.song }
+            val state = player.state.value
+            val playHistory = (state.played + listOfNotNull(state.current)).takeLast(30)
+            val before = playHistory.map { it.song }.let { list ->
+                if (list.lastOrNull()?.id == seed.id) list.dropLast(1) else list
+            }
             // The listener's own songs keep Autoplay near their taste.
-            val anchors = recent.filter { it.source != QueueSource.Autoplay && it.song.id != seed.id }.map { it.song }.takeLast(10).reversed()
+            val anchors = playHistory
+                .filter { it.source != QueueSource.Autoplay && it.song.id != seed.id }
+                .map { it.song }
+                .takeLast(10)
+                .reversed()
+            val libOnly = settings.current.libraryOnly
+            val baseTuning = settings.current.playback.radioTuning
+            val effPct = effectiveDiscoveryPercent(baseTuning.clampedDiscoveryPercent, activeRadioSession?.overridePercent, libOnly)
+            val tuning = baseTuning.copy(discoveryPercent = effPct)
             withContext(Dispatchers.Default) {
                 autoplaySongs(
                     seed, exclude, connection?.client, library?.index, before, anchors,
-                    rating = { ratingOf(it) }, tuning = settings.current.playback.radioTuning,
-                    libraryOnly = settings.current.libraryOnly,
+                    rating = { ratingOf(it) }, tuning = tuning,
+                    libraryOnly = libOnly,
                 )
             }
         },
-        standsDown = stationRefill::keepsGoing,
-        standsDownChanged = stationRefill.settled,
+        standsDown = { state ->
+            stationRefill.keepsGoing(state) ||
+                radioStarting ||
+                radioJob?.isActive == true ||
+                activeRadioSession?.isRetuning == true ||
+                (activeRadioSession?.appliedPercent == 100 &&
+                    activeRadioSession?.shortfallNotice == ALL_NEW_EMPTY_NOTICE)
+        },
+        standsDownChanged = merge(stationRefill.settled, radioStandsDownTick),
+        effectiveDiscoveryPercent = {
+            effectiveDiscoveryPercent(
+                settings.current.playback.radioDiscoveryPercent,
+                activeRadioSession?.overridePercent,
+                settings.current.libraryOnly,
+            )
+        },
+        onCommitted = { seed, songs, effPct ->
+            onAutoplayCommitted(seed, songs, effPct)
+        },
     ).also { it.start() }
 
     // ---- End of the queue's edits ----
@@ -604,6 +840,7 @@ class AppState(
         watchProblems()
         followLive()
         followAnimatedArt()
+        followRadioSession()
         // Songs queued at one of the server's addresses are asked for again
         // at the other once it moves between them.
         accounts.onRouteMoved = player::reconnect
@@ -679,50 +916,130 @@ class AppState(
         }
     }
 
-    // Puts plays and the queue away before Octo quits.
+    private fun followRadioSession() {
+        scope.launch {
+            settings.state.map { it.libraryOnly }.distinctUntilChanged().drop(1).collect { libraryOnly ->
+                val session = activeRadioSession
+                autoplay.clearDoneFor(recheck = session == null)
+                if (session == null) return@collect
+                val target = effectiveDiscoveryPercent(
+                    settings.current.playback.radioDiscoveryPercent,
+                    session.overridePercent,
+                    libraryOnly,
+                )
+                retuneActiveRadio(target, isSessionOverride = false)
+            }
+        }
+        scope.launch {
+            settings.state.map { it.playback.radioDiscoveryPercent }.distinctUntilChanged().drop(1).collect { newPct ->
+                val session = activeRadioSession
+                if (session != null && session.overridePercent != null) return@collect
+                autoplay.clearDoneFor(recheck = session == null)
+                if (session == null) return@collect
+                retuneActiveRadio(newPct, isSessionOverride = false)
+            }
+        }
+        scope.launch {
+            var prevCurrentKey: Long? = null
+            var prevHadUpcoming = false
+            player.state.collect { state ->
+                val currentKey = state.current?.key
+                val hadUpcoming = prevHadUpcoming
+                val sameCurrent = prevCurrentKey != null && prevCurrentKey == currentKey
+                prevCurrentKey = currentKey
+                prevHadUpcoming = state.upcoming.isNotEmpty()
+                if (state.upcoming.isNotEmpty()) radioClearedUpcomingForKey = null
+                val session = activeRadioSession ?: return@collect
+                if (replacingRadioQueue) return@collect
+                val liveNow = state.live != null || state.current?.song?.id?.let(::isRadio) == true
+                val clearedUpcoming = sameCurrent && hadUpcoming && state.upcoming.isEmpty() && !session.isRetuning
+                if (clearedUpcoming && radioClearedUpcomingForKey != null && radioClearedUpcomingForKey == currentKey) {
+                    radioClearedUpcomingForKey = null
+                    return@collect
+                }
+                val source = activeRadioSource
+                val anchor = activeRadioAnchorKey
+                val queueReplaced = state.current != null &&
+                    !session.isRetuning &&
+                    state.queue.none { (source != null && it.source == source) || (anchor != null && it.key == anchor) }
+                if (state.current == null || liveNow || clearedUpcoming || queueReplaced) {
+                    clearActiveRadioSession()
+                }
+            }
+        }
+    }
+
     fun beforeQuit() {
+        songFix.cancelAll()
+        versions.clearHandled()
+        clearActiveRadioSession(cancelJob = true)
         plays.flush()
         if (listeningRoot != null) queueKeeper.saveNow()
         liveLists.saveNow()
+        libraryWatch?.cancel()
+        libraryWatch = null
+        library?.close()
+        home?.close()
+        search?.close()
+        upgrades?.close()
+        downloads?.close()
+        fetches?.close()
+        offline.close()
+        washCovers.close()
     }
 
-    // Signed in to a server: its library, search, Home, queue and live lists.
-    // `page` is where the window starts over. The new server, its notice and
-    // the fresh start all show at once: nothing (a frame, another thread)
-    // can see the new server without its notice, or the old notice with it.
     fun signedIn(connection: Connection, note: String? = null, page: Page = Page.Home) {
         val views = viewsOf(connection)
         val old = upgrades
         val oldDownloads = downloads
+        val oldFetches = fetches
+        val oldLibrary = library
+        val oldHome = home
+        val oldSearch = search
+        songFix.cancelAll()
+        versions.clearHandled()
+        offline.clearServerState()
+        washCovers.clear()
+        clearOverrides()
+        clearActiveRadioSession(cancelJob = true)
         together {
             show(connection, views)
             notice = note
             noticeDetail = null
-            starOverrides.clear()
-            ratingOverrides.clear()
             failedSongs.clear()
             failedOrder.clear()
             playlistViews.clear()
+            playlistViewOrder.clear()
             playlistSaves.clear()
             infoSong = null
-            // Back and forward start afresh for this account.
             navigator.startOver(page)
         }
         old?.close()
         oldDownloads?.close()
+        oldFetches?.close()
+        oldLibrary?.close()
+        oldHome?.close()
+        oldSearch?.close()
         startReading(views)
         startListening(connection)
         crash?.signedIn()
     }
 
-    // The pages' view of the server, read afresh through this connection.
     private fun useConnection(connection: Connection) {
         val views = viewsOf(connection)
         val old = upgrades
         val oldDownloads = downloads
+        val oldFetches = fetches
+        val oldLibrary = library
+        val oldHome = home
+        val oldSearch = search
         together { show(connection, views) }
         old?.close()
         oldDownloads?.close()
+        oldFetches?.close()
+        oldLibrary?.close()
+        oldHome?.close()
+        oldSearch?.close()
         startReading(views)
     }
 
@@ -755,6 +1072,7 @@ class AppState(
                 UpgradeModel(
                     connection.client, scope, reload = { store.load() }, notify = { notice = it },
                     asked = ::upgradeAsked, done = ::upgradeDone, health = health,
+                    mayUpgrade = { !connection.family || upgradeAllowed(family.me) },
                 )
             } else {
                 null
@@ -769,7 +1087,7 @@ class AppState(
     // again, and its heart is as the server has it now.
     private fun downloadRemoved(id: String) {
         fetches?.forgetAsked(listOf(id))
-        starOverrides.remove(id)
+        removeStarOverride(id)
     }
 
     // Songs the server took on for a higher quality copy: said in passing,
@@ -819,6 +1137,16 @@ class AppState(
         showSidePanel(SidePanel.Downloads)
     }
 
+    fun followFoundSearch(songId: String, title: String, searchId: String) {
+        val drawer = downloads ?: return
+        drawer.follow(songId, title, searchId)
+        if (fullPlayer) {
+            playerPanel = SidePanel.Downloads
+        } else {
+            showSidePanel(SidePanel.Downloads)
+        }
+    }
+
     private fun show(connection: Connection, views: ServerViews) {
         this.connection = connection
         library = views.library
@@ -849,6 +1177,7 @@ class AppState(
         libraryWatch?.cancel()
         libraryWatch = scope.launch {
             views.library.state.filterIsInstance<LibraryState.Ready>().collect { ready ->
+                reconcileOverrides(ready.index)
                 offline.poke()
                 views.fetches?.forgetGone(ready.index::hasSong)
             }
@@ -857,6 +1186,9 @@ class AppState(
         views.downloads?.start()
         // Whether songs can be deleted from disk, for every song menu.
         if (connection?.isOcto == true) health.askServer()
+        if (connection?.supports(OCTO_MANAGE_EXTENSION) == true) {
+            scope.launch { serverFacts.refreshUser() }
+        }
         refreshPlaylists()
     }
 
@@ -896,6 +1228,9 @@ class AppState(
     // Leaves the server in use: what was playing counts, the queue and live
     // lists are kept in its own folder for next time, and the player stops.
     private fun leaveServer() {
+        songFix.cancelAll()
+        versions.clearHandled()
+        clearActiveRadioSession(cancelJob = true)
         plays.flush()
         if (listeningRoot != null) queueKeeper.saveNow()
         queueKeeper.folder = null
@@ -923,11 +1258,18 @@ class AppState(
     }
 
     private fun signedOut() {
+        songFix.cancelAll()
+        versions.clearHandled()
+        clearActiveRadioSession(cancelJob = true)
         val form = SignInForm(accounts.last)
         libraryWatch?.cancel()
         libraryWatch = null
         upgrades?.close()
         downloads?.close()
+        fetches?.close()
+        library?.close()
+        home?.close()
+        search?.close()
         together {
             signInForm = form
             connection = null
@@ -946,8 +1288,17 @@ class AppState(
             playlists = emptyList()
             folderTree = PlaylistFolderTree.Empty
             fullPlayer = false
+            failedSongs.clear()
+            failedOrder.clear()
+            playlistViews.clear()
+            playlistViewOrder.clear()
+            playlistSaves.clear()
+            infoSong = null
             navigator.startOver()
         }
+        clearOverrides()
+        washCovers.clear()
+        offline.clearServerState()
     }
 
     // Fills the sign-in page with a kept server, asking for its password;
@@ -1161,6 +1512,7 @@ class AppState(
         }
         val listName = { id: String -> playlists.firstOrNull { it.id == id }?.name ?: liveLists.byId(id)?.name }
         val name = source ?: queueNameFor(navigator.current.page, songs, listName)
+        clearActiveRadioSession()
         player.play(songs, if (shuffle) (songs.indices).random() else start, shuffle, QueueSource.Played(name))
         jumpList?.let { list -> jumpTargetFor(navigator.current.page, songs, listName)?.let(list::played) }
     }
@@ -1170,6 +1522,7 @@ class AppState(
     // order, so the songs added later still come after them.
     fun playStation(songs: List<Song>, start: Int, shuffle: Boolean, id: String, name: String) {
         if (songs.isEmpty()) return
+        clearActiveRadioSession()
         val order = if (shuffle) songs.shuffled() else songs
         player.play(order, if (shuffle) 0 else start, false, QueueSource.Station(id, name))
     }
@@ -1206,14 +1559,13 @@ class AppState(
     fun setStarred(songs: List<Song>, starred: Boolean) {
         val client = connection?.client ?: return
         val ids = songs.map { it.id }.distinct()
-        ids.forEach { starOverrides[it] = starred }
+        ids.forEach { putStarOverride(it, starred) }
         scope.launch {
             try {
                 if (starred) client.star(ids) else client.unstar(ids)
-                // Kept Liked songs follow.
                 offline.poke()
             } catch (e: SubsonicException) {
-                ids.forEach { starOverrides.remove(it) }
+                ids.forEach { removeStarOverride(it) }
                 notice = "Couldn't change favorites: ${e.userMessage()}"
             }
         }
@@ -1235,12 +1587,12 @@ class AppState(
 
     private fun starWhole(key: String, starred: Boolean, call: suspend (app.winters.octo.subsonic.SubsonicClient) -> Unit) {
         val client = connection?.client ?: return
-        starOverrides[key] = starred
+        putStarOverride(key, starred)
         scope.launch {
             try {
                 call(client)
             } catch (e: SubsonicException) {
-                starOverrides.remove(key)
+                removeStarOverride(key)
                 notice = "Couldn't change favorites: ${e.userMessage()}"
             }
         }

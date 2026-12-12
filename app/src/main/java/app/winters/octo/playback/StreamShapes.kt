@@ -10,13 +10,22 @@ import app.winters.octo.subsonic.VIDEO_HEADER
 import java.io.IOException
 import java.util.Locale
 
+import kotlin.math.roundToLong
+
 // What a server answered a song's stream with: its type and the whole
 // file's length, each when it said. A server can send a song as another
 // file than it listed (a whole FLAC for a listed preview), so what is held
 // or saved of one file is never continued with another's bytes.
 // `video` is the YouTube video an Octo server made an outside song's answer
 // from (X-Octo-Video), when it says.
-data class StreamShape(val type: String?, val total: Long?, val video: String? = null) {
+// `durationMs` is the authoritative track duration announced in stream
+// headers (X-Octo-Duration-Ms, X-Content-Duration, or X-Octo-Seconds).
+data class StreamShape(
+    val type: String?,
+    val total: Long?,
+    val video: String? = null,
+    val durationMs: Long? = null,
+) {
     // Whether two answers are of different files: both name a type and the
     // types differ, both give a whole length and the lengths differ, or both
     // name a video and the videos differ. What one leaves out is no
@@ -51,7 +60,38 @@ fun streamShapeOf(headers: Map<String, List<String>>): StreamShape {
         plainType(header("Content-Type")),
         total?.takeIf { it > 0 },
         header(VIDEO_HEADER)?.trim()?.takeIf(String::isNotEmpty),
+        headerDurationMs(::header),
     )
+}
+
+internal fun headerDurationMs(header: (String) -> String?): Long? {
+    header("X-Octo-Duration-Ms")?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { return it }
+    for (name in arrayOf("X-Content-Duration", "X-Octo-Seconds")) {
+        val secs = header(name)?.trim()?.toDoubleOrNull()
+        if (secs != null && secs.isFinite() && secs > 0.0) {
+            val ms = (secs * 1_000.0).roundToLong()
+            if (ms > 0) return ms
+        }
+    }
+    return null
+}
+
+// Thread-safe bounded in-memory cache of server-announced track durations
+// (X-Octo-Duration-Ms / X-Content-Duration / X-Octo-Seconds). Populated on
+// every stream open regardless of whether disk stream caching is enabled, so
+// UI/player lookups never touch SimpleCache or disk on the Main thread.
+internal class ServerDurationCache(private val maxEntries: Int = 256) {
+    private val entries = object : LinkedHashMap<String, Long>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > maxEntries
+    }
+
+    @Synchronized
+    fun put(key: String, durationMs: Long) {
+        if (durationMs > 0) entries[key] = durationMs
+    }
+
+    @Synchronized
+    fun get(key: String): Long? = entries[key]
 }
 
 // What the saved copies know of the file each was saved from.
@@ -79,6 +119,7 @@ class ShapeGuardDataSource(
     private val upstream: DataSource,
     private val isStream: (Uri) -> Boolean,
     private val shapes: StreamShapes?,
+    private val onDuration: ((Uri, Long) -> Unit)? = null,
 ) : DataSource by upstream {
     private var seen: StreamShape? = null
 
@@ -93,6 +134,7 @@ class ShapeGuardDataSource(
         }
         if (!isStream(dataSpec.uri)) return length
         val now = streamShapeOf(upstream.responseHeaders)
+        now.durationMs?.let { onDuration?.invoke(dataSpec.uri, it) }
         val key = dataSpec.key
         val before = seen ?: key?.let { shapes?.shape(it) }
         if (before != null && before.differsFrom(now)) {
@@ -101,14 +143,24 @@ class ShapeGuardDataSource(
             key?.let { shapes?.drop(it) }
             throw StreamChanged()
         }
-        seen = StreamShape(before?.type ?: now.type, before?.total ?: now.total, before?.video ?: now.video)
+        seen = StreamShape(
+            before?.type ?: now.type,
+            before?.total ?: now.total,
+            before?.video ?: now.video,
+            before?.durationMs ?: now.durationMs,
+        )
         if (key != null) shapes?.note(key, now)
         return length
     }
 
-    class Factory(private val upstream: DataSource.Factory, private val isStream: (Uri) -> Boolean, private val shapes: StreamShapes?) :
+    class Factory(
+        private val upstream: DataSource.Factory,
+        private val isStream: (Uri) -> Boolean,
+        private val shapes: StreamShapes?,
+        private val onDuration: ((Uri, Long) -> Unit)? = null,
+    ) :
         DataSource.Factory {
-        override fun createDataSource(): DataSource = ShapeGuardDataSource(upstream.createDataSource(), isStream, shapes)
+        override fun createDataSource(): DataSource = ShapeGuardDataSource(upstream.createDataSource(), isStream, shapes, onDuration)
     }
 }
 

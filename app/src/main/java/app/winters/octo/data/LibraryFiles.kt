@@ -63,10 +63,11 @@ suspend fun StateFlow<ActionsRead>.settledWithin(waitMs: Long): ActionsRead =
     withTimeoutOrNull(waitMs) { first { it !is ActionsRead.NotRead } } ?: value
 
 // Each library song's copy on the server `sourceId`, by library song: the
-// copy with the lowest id there when the server has two.
-fun serverSongIds(copies: List<SourceTrackEntity>, sourceId: String?): Map<String, String> {
+// copy with the lowest id there when the server has two. When `personalOnly`
+// is set, only copies in the member's own personal library are returned.
+fun serverSongIds(copies: List<SourceTrackEntity>, sourceId: String?, personalOnly: Boolean = false): Map<String, String> {
     if (sourceId == null) return emptyMap()
-    return copies.filter { it.sourceId == sourceId && it.mergedId.isNotEmpty() }
+    return copies.filter { it.sourceId == sourceId && it.mergedId.isNotEmpty() && (!personalOnly || it.personal) }
         .groupBy { it.mergedId }
         .mapValues { (_, mine) -> mine.minOf { it.nativeId } }
 }
@@ -101,7 +102,7 @@ fun LibraryActions.canRun(step: FixStep): Boolean = canRun(step.action)
 
 // Whether the server can take a library action now.
 fun LibraryActions.canRun(action: String): Boolean = when (action) {
-    LIBRARY_ACTION_REMOVE -> canRemove
+    LIBRARY_ACTION_REMOVE -> canRemoveDuplicates
     LIBRARY_ACTION_RESTORE -> canRestore
     LIBRARY_ACTION_RETAG, LIBRARY_ACTION_UNDO -> canEdit
     LIBRARY_ACTION_JOIN_ALBUM -> canJoinAlbums
@@ -211,9 +212,21 @@ class LibraryFiles @Inject constructor(
     }
 
     // The server's id for each of `trackIds` it has a copy of.
-    suspend fun serverIds(trackIds: List<String>): Map<String, String> {
+    suspend fun serverIds(trackIds: List<String>, personalOnly: Boolean = false): Map<String, String> {
         if (trackIds.isEmpty()) return emptyMap()
-        return withContext(Dispatchers.IO) { serverSongIds(sources.copiesInChunks(trackIds), _source.value) }
+        return withContext(Dispatchers.IO) { serverSongIds(sources.copiesInChunks(trackIds), _source.value, personalOnly) }
+    }
+
+    // The server's ids for joining a split album. Under `personalOnly`, every
+    // copy of these songs on the server must be in the member's personal library.
+    suspend fun serverIdsForJoin(trackIds: List<String>, personalOnly: Boolean): Map<String, String> {
+        if (trackIds.isEmpty()) return emptyMap()
+        val sourceId = _source.value ?: return emptyMap()
+        return withContext(Dispatchers.IO) {
+            val serverCopies = sources.copiesInChunks(trackIds).filter { it.sourceId == sourceId && it.mergedId.isNotEmpty() }
+            if (personalOnly && serverCopies.any { !it.personal }) return@withContext emptyMap()
+            serverSongIds(serverCopies, sourceId, personalOnly)
+        }
     }
 
     // The library songs among `trackIds` that can be deleted from disk now.
@@ -305,18 +318,26 @@ class LibraryFiles @Inject constructor(
     // window then offers its Undo until it closes (`letGo`); when it did
     // not (its page has gone), a line says it. Once another server is
     // signed in to, how it went is not told at all.
-    fun launch(source: StepSource, on: String? = server(), shown: (FixDone) -> Boolean = { false }) = tell(on, shown) { run(source, on = on) }
+    fun launch(
+        source: StepSource,
+        on: String? = server(),
+        onUndo: ((FixDone) -> Unit)? = null,
+        shown: (FixDone) -> Boolean = { false },
+    ) = tell(on, onUndo, shown) { run(source, on = on) }
 
-    fun launch(steps: List<FixStep>, on: String? = server(), shown: (FixDone) -> Boolean = { false }) = launch(stepsOf(steps), on, shown)
+    fun launch(
+        steps: List<FixStep>,
+        on: String? = server(),
+        onUndo: ((FixDone) -> Unit)? = null,
+        shown: (FixDone) -> Boolean = { false },
+    ) = launch(stepsOf(steps), on, onUndo, shown)
 
-    // The same for putting back an earlier run, from its outcome's `undo`,
-    // claimed now, so the window that offered it can close meanwhile.
     fun launchUndo(undo: FixUndo, on: String? = server(), shown: (FixDone) -> Boolean = { false }) {
         val held = runs.claim(undo)
-        tell(on, shown) { putBack(undo, on, held) }
+        tell(on, null, shown) { putBack(undo, on, held) }
     }
 
-    private fun tell(on: String?, shown: (FixDone) -> Boolean, block: suspend () -> FixDone) {
+    private fun tell(on: String?, onUndo: ((FixDone) -> Unit)?, shown: (FixDone) -> Boolean, block: suspend () -> FixDone) {
         scope.launch {
             val done = block()
             if (on != null && server() != on) {
@@ -324,26 +345,19 @@ class LibraryFiles @Inject constructor(
                 return@launch
             }
             val heard = withContext(Dispatchers.Main) { shown(done) }
-            if (!heard) say(done.summary(), done, on)
+            if (!heard) say(done.summary(), done, on, onUndo)
         }
     }
 
-    // A window that showed an outcome closed: its Undo is no longer
-    // offered there.
     fun letGo(owner: String) {
         scope.launch { runs.release(owner) }
     }
 
-    // Steps not sent after all let go of what they hold.
     fun putAside(source: StepSource) {
         scope.launch { source.close() }
     }
 
-    // Says how a run on the server `on` went, with an Undo when the server
-    // can put it back. The Undo goes to that same server, and only while it
-    // is still the one signed in to; the run's undo is kept while the line
-    // shows, and goes once another line replaces it or it is put away.
-    fun say(line: String, done: FixDone, on: String? = server()) {
+    fun say(line: String, done: FixDone, on: String? = server(), onUndo: ((FixDone) -> Unit)? = null) {
         val back = done.undo
         if (on != null && back != null && actions.value.canPutBack(back)) {
             val undo: () -> Unit = {
@@ -357,7 +371,10 @@ class LibraryFiles @Inject constructor(
                     }
                     val put = putBack(back, on, held)
                     put.undo?.let { runs.release(it.owner) }
-                    if (server() == on) feedback.show(put.summary())
+                    if (server() == on) {
+                        onUndo?.invoke(put)
+                        feedback.show(put.summary())
+                    }
                 }
             }
             feedback.offerUndo(line, undo, back.owner, runs, scope)

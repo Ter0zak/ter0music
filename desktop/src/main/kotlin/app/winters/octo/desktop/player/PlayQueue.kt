@@ -6,6 +6,7 @@ import app.winters.octo.playback.insertIntoShuffle
 import app.winters.octo.playback.movedSource
 import app.winters.octo.playback.removeFromShuffle
 import app.winters.octo.playback.shuffleRankFor
+import app.winters.octo.radio.partitionUpcomingForRetune
 import app.winters.octo.subsonic.Song
 import kotlin.random.Random
 
@@ -38,7 +39,18 @@ class PlayQueue(private val random: Random = Random.Default) {
     var shuffled: Boolean = false
         private set
 
-    val songs: List<QueueEntry> get() = entries.toList()
+    private var cachedSongs: List<QueueEntry>? = null
+    private var cachedUpcoming: List<QueueEntry>? = null
+    private var cachedPlayed: List<QueueEntry>? = null
+
+    private fun invalidateSnapshots() {
+        cachedSongs = null
+        cachedUpcoming = null
+        cachedPlayed = null
+    }
+
+    val songs: List<QueueEntry>
+        get() = cachedSongs ?: entries.toList().also { cachedSongs = it }
 
     // Every entry key held now or that an undo could bring back.
     val heldKeys: Set<Long>
@@ -59,10 +71,15 @@ class PlayQueue(private val random: Random = Random.Default) {
 
     // The entries still to play after the current one, in play order.
     val upcoming: List<QueueEntry>
-        get() = if (current < 0) order.map { entries[it] } else order.drop(rank + 1).map { entries[it] }
+        get() = cachedUpcoming
+            ?: (if (current < 0) order.map { entries[it] } else order.drop(rank + 1).map { entries[it] })
+                .also { cachedUpcoming = it }
 
     // The entries already played before the current one, in play order.
-    val played: List<QueueEntry> get() = if (current < 0) emptyList() else order.take(rank).map { entries[it] }
+    val played: List<QueueEntry>
+        get() = cachedPlayed
+            ?: (if (current < 0) emptyList() else order.take(rank).map { entries[it] })
+                .also { cachedPlayed = it }
 
     // Starts afresh with these songs, playing from `start`. Shuffled, the
     // chosen song plays first and the rest follow in a random order.
@@ -73,6 +90,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         current = if (entries.isEmpty()) -1 else start.coerceIn(0, entries.lastIndex)
         shuffled = shuffle
         order = if (shuffle) shuffledAround(current) else IntArray(entries.size) { it }
+        invalidateSnapshots()
     }
 
     // Puts back a queue saved earlier: the songs in queue order, the play
@@ -87,6 +105,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val fits = playOrder.size == entries.size && playOrder.sorted() == entries.indices.toList()
         shuffled = shuffle && fits
         order = if (shuffled) playOrder.toIntArray() else IntArray(entries.size) { it }
+        invalidateSnapshots()
     }
 
     fun setShuffle(on: Boolean) {
@@ -94,6 +113,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         changedElsewhere()
         shuffled = on
         order = if (on) shuffledAround(current) else IntArray(entries.size) { it }
+        invalidateSnapshots()
     }
 
     // The current song first, the rest in a random order.
@@ -142,6 +162,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         if (current >= at) current += songs.size
         // Nothing was playing: the first song put in is up.
         if (current < 0 && entries.isNotEmpty()) current = order.first()
+        invalidateSnapshots()
     }
 
     // Takes an entry out. When it is the one playing, the next in the play
@@ -164,6 +185,30 @@ class PlayQueue(private val random: Random = Random.Default) {
         val coming = upcoming.map { it.key }
         if (current < 0 || coming.isEmpty()) return false
         edit(undoable = true) { coming.forEach(::takeOut) }
+        return true
+    }
+
+    fun replaceUpcomingMatching(
+        isReplaceable: (QueueEntry) -> Boolean,
+        replacement: List<Song>,
+        source: QueueSource,
+        pinnedKeys: Set<Long> = emptySet(),
+    ): Boolean {
+        if (current < 0) return false
+        val coming = upcoming
+        val partition = partitionUpcomingForRetune(coming) { it.key !in pinnedKeys && isReplaceable(it) }
+        if (partition.replaceable.isEmpty() && replacement.isEmpty()) return false
+        edit(undoable = false) {
+            val anchorKey = partition.leadingPinned.lastOrNull()?.key ?: currentEntry?.key
+            partition.replaceable.forEach { takeOut(it.key) }
+            if (replacement.isNotEmpty()) {
+                val anchorPos = anchorKey?.let { k -> entries.indexOfFirst { it.key == k } } ?: current
+                val insertAt = if (anchorPos >= 0) anchorPos + 1 else entries.size
+                val anchorRank = if (anchorPos >= 0) order.indexOf(anchorPos) else rank
+                val placed = if (anchorRank >= 0) anchorRank + 1 else order.size
+                insert(insertAt, replacement, source, placed)
+            }
+        }
         return true
     }
 
@@ -192,6 +237,7 @@ class PlayQueue(private val random: Random = Random.Default) {
             position < current -> current - 1
             else -> current
         }
+        invalidateSnapshots()
     }
 
     // Moves one of the songs still to come, counted from the first one
@@ -240,6 +286,7 @@ class PlayQueue(private val random: Random = Random.Default) {
                 order = result.map { position.getValue(it.key) }.toIntArray()
             }
             current = playingKey?.let { k -> entries.indexOfFirst { it.key == k } } ?: -1
+            invalidateSnapshots()
         }
         return true
     }
@@ -249,6 +296,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val position = entries.indexOfFirst { it.key == key }
         if (position < 0) return false
         current = position
+        invalidateSnapshots()
         return true
     }
 
@@ -275,7 +323,10 @@ class PlayQueue(private val random: Random = Random.Default) {
     }
 
     fun moveTo(position: Int) {
-        if (position in entries.indices) current = position
+        if (position in entries.indices) {
+            current = position
+            invalidateSnapshots()
+        }
     }
 
     fun clear() {
@@ -283,6 +334,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         entries.clear()
         order = IntArray(0)
         current = -1
+        invalidateSnapshots()
     }
 
     // Gives every entry of one song a new copy of it (with its real length,
@@ -298,6 +350,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val kept = undos.map { Undo(Snapshot(it.before.entries.updated(), it.before.order, it.before.shuffled, it.before.playing), it.stampBefore, it.stampAfter) }
         undos.clear()
         undos += kept
+        invalidateSnapshots()
         return true
     }
 
@@ -360,6 +413,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val keep = playingKey?.let { k -> entries.indexOfFirst { it.key == k } }?.takeIf { it >= 0 }
         current = keep ?: before.playing?.let { k -> entries.indexOfFirst { it.key == k } } ?: -1
         stamp = last.stampBefore
+        invalidateSnapshots()
         return currentEntry?.key != playingKey
     }
 }

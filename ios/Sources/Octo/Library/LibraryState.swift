@@ -27,8 +27,7 @@ final class LibraryState {
     @ObservationIgnored let session: Session
     /// Fixes and deletes on the server's files.
     @ObservationIgnored let files: LibraryFiles
-    /// Library songs by the id their plain song has, for the selection bar.
-    @ObservationIgnored private var bySongId: [String: LibraryTrack] = [:]
+    @ObservationIgnored weak var family: FamilyHub?
     @ObservationIgnored private var server: String?
 
     init(data: DataServices, session: Session) {
@@ -74,6 +73,11 @@ final class LibraryState {
 
     /// What the server lets this user do to the library's files; nil when it offers nothing.
     var fileActions: FileActions? { files.actions }
+
+    /// Whether this account may ask the server to find higher quality copies.
+    var canUpgrade: Bool {
+        fileActions?.canUpgrade == true && upgradeAllowed(session.family ? family?.model.me : nil, mode: session.outsideMusic)
+    }
 
     // MARK: Orders
 
@@ -167,25 +171,14 @@ final class LibraryState {
     // MARK: Picking songs
 
     /// Songs of a list as the selection bar takes them, keyed by `key` (a playlist row, or the
-    /// song's id). The bar's songs are found again by `tracks(for:)`.
+    /// song's id).
     func pickables(_ tracks: [LibraryTrack], key: (LibraryTrack) -> String = \.id) -> [Pickable] {
-        tracks.map { track in
-            let song = track.queueSong
-            bySongId[song.id] = track
-            return Pickable(key: key(track), song: song)
-        }
+        tracks.map { Pickable(key: key($0), song: $0.queueSong) }
     }
 
     func pickables(_ rows: [PlaylistTrack]) -> [Pickable] {
-        rows.map { row in
-            let song = row.track.queueSong
-            bySongId[song.id] = row.track
-            return Pickable(key: String(row.itemId), song: song)
-        }
+        rows.map { Pickable(key: String($0.itemId), song: $0.track.queueSong) }
     }
-
-    /// The library songs the selection bar's songs are.
-    func tracks(for songs: [Song]) -> [LibraryTrack] { songs.map { bySongId[$0.id] ?? provisional($0) } }
 
     // MARK: Ratings
 

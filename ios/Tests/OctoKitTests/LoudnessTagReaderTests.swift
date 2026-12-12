@@ -158,4 +158,33 @@ import Testing
         #expect(read([UInt8](repeating: 0, count: 64)) == nil)
         #expect(read([]) == nil)
     }
+
+    @Test func mp4BoxSearchStopsImmediatelyAtMoovWithoutScanningToEOF() throws {
+        let list = box("ilst", freeForm("com.apple.iTunes", "replaygain_track_gain", "-3.50 dB"))
+        let meta = box("meta", [0, 0, 0, 0] + box("hdlr", [UInt8](repeating: 0, count: 25)) + list)
+        let moov = box("moov", box("mvhd", [UInt8](repeating: 0, count: 64)) + box("udta", meta))
+        let ftyp = box("ftyp", Array("M4A ".utf8) + be(0, 4))
+        let prefix = ftyp + moov
+        // Simulate a 4 MB fragmented M4A tail following `moov`.
+        let virtualLength = Int64(prefix.count + 4_000_000)
+        var maxReadEnd: Int64 = 0
+        let info = try #require(LoudnessTagReader.loudness(length: virtualLength) { offset, count in
+            maxReadEnd = max(maxReadEnd, offset + Int64(count))
+            let start = Int(offset)
+            guard start >= 0, start < prefix.count else { return nil }
+            return Array(prefix[start..<min(prefix.count, start + count)])
+        })
+        #expect(abs(info.trackGain! + 3.5) < 1e-4)
+        #expect(maxReadEnd <= Int64(prefix.count), "must stop as soon as moov is found instead of scanning mdat to EOF")
+    }
+
+    @Test func malformedExtendedMp4BoxSizeDoesNotOverflowOrCrash() {
+        let ftyp = box("ftyp", Array("M4A ".utf8) + be(0, 4))
+        // Extended 64-bit box header (size == 1) with UInt64.max (0xFFFF_FFFF_FFFF_FFFF)
+        // and Int64.max (0x7FFF_FFFF_FFFF_FFFF) payloads that previously trapped in `at + size`.
+        let hugeMax: [UInt8] = [0, 0, 0, 1] + Array("free".utf8) + [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+        let hugeSigned: [UInt8] = [0, 0, 0, 1] + Array("free".utf8) + [0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+        #expect(read(ftyp + hugeMax) == nil)
+        #expect(read(ftyp + hugeSigned) == nil)
+    }
 }

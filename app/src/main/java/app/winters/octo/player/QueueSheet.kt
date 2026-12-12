@@ -2,8 +2,11 @@ package app.winters.octo.player
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,10 +14,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import app.winters.octo.catalog.TrackEntity
+import app.winters.octo.design.LocalOctoSurfaces
 import app.winters.octo.design.Spinner
+import app.winters.octo.radio.ActiveRadioSession
+import app.winters.octo.radio.effectiveDiscoveryPercent
 import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +40,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
@@ -91,7 +107,14 @@ private const val PLAYED_ALPHA = 0.5f
 // one of its songs and the name form for saving the queue as a playlist,
 // each a glass card floating over it. `backdrop` is what the cards frost.
 @Composable
-fun QueueSheets(model: PlayerViewModel, shuffle: Boolean, visible: Boolean, onDismiss: () -> Unit, backdrop: HazeState) {
+fun QueueSheets(
+    model: PlayerViewModel,
+    shuffle: Boolean,
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    backdrop: HazeState,
+    onOpenRadioMix: () -> Unit = {},
+) {
     // The song whose menu is open, kept after closing so it can slide away.
     var menuOpen by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<QueueMenuFor?>(null) }
@@ -101,12 +124,18 @@ fun QueueSheets(model: PlayerViewModel, shuffle: Boolean, visible: Boolean, onDi
     LaunchedEffect(saving) { if (!saving) focus.clearFocus() }
 
     GlassSheet(visible = visible, onDismiss = onDismiss) {
+        DisposableEffect(model) {
+            onDispose { model.clearQueuePast() }
+        }
         val played by model.played.collectAsStateWithLifecycle()
         val upNext by model.upNext.collectAsStateWithLifecycle()
         val building by model.building.collectAsStateWithLifecycle()
         val tail by model.tail.collectAsStateWithLifecycle()
         val head by model.head.collectAsStateWithLifecycle()
         val tailCount by model.tailCount.collectAsStateWithLifecycle()
+        val activeRadio by model.activeRadio.collectAsStateWithLifecycle()
+        val globalDiscoveryPercent by model.globalDiscoveryPercent.collectAsStateWithLifecycle()
+        val libraryOnly by model.libraryOnly.collectAsStateWithLifecycle()
         QueueSheet(
             played = played,
             queue = upNext,
@@ -126,6 +155,10 @@ fun QueueSheets(model: PlayerViewModel, shuffle: Boolean, visible: Boolean, onDi
                 removePlayed = model::removePlayed,
                 save = { saving = true },
             ),
+            suggestedBy = model::suggestedBy,
+            activeRadio = activeRadio,
+            radioEffectivePercent = effectiveDiscoveryPercent(globalDiscoveryPercent, activeRadio?.overridePercent, libraryOnly),
+            onOpenRadioMix = onOpenRadioMix,
         )
     }
     GlassPopup(
@@ -202,6 +235,10 @@ fun ColumnScope.QueueSheet(
     building: List<app.winters.octo.playback.BuildingRow> = emptyList(),
     // The queue past the songs the player holds, read as the list reaches it.
     past: QueuePast = QueuePast(),
+    suggestedBy: (String) -> String? = { null },
+    activeRadio: ActiveRadioSession<TrackEntity>? = null,
+    radioEffectivePercent: Int = 0,
+    onOpenRadioMix: () -> Unit = {},
 ) {
     val current = queue.firstOrNull()
     val upcoming = queue.drop(1)
@@ -209,7 +246,7 @@ fun ColumnScope.QueueSheet(
     var rows by remember(upcoming) { mutableStateOf(upcoming) }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = played.size)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentSongListIndex(past.head.size, played.size))
     // The next page each way once the list shows its top or its end.
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val atEnd by remember {
@@ -249,8 +286,16 @@ fun ColumnScope.QueueSheet(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        QuietIconAction(OctoIcons.Playback, "Show the song playing", enabled = current != null, onClick = { scope.launch { listState.animateScrollToItem(played.size) } })
+        QuietIconAction(OctoIcons.Playback, "Show the song playing", enabled = current != null, onClick = { scope.launch { listState.animateScrollToItem(currentSongListIndex(past.head.size, played.size)) } })
         HeaderMore(queueMore(upcoming.isNotEmpty(), played.isNotEmpty(), current != null, actions), quiet = true, backdrop = backdrop)
+    }
+    if (activeRadio != null) {
+        RadioMixBar(
+            effectivePercent = radioEffectivePercent,
+            isRetuning = activeRadio.isRetuning,
+            hasNotice = activeRadio.shortfallNotice != null,
+            onClick = onOpenRadioMix,
+        )
     }
     LazyColumn(
         Modifier.weight(1f, fill = false),
@@ -265,6 +310,7 @@ fun ColumnScope.QueueSheet(
                     .alpha(PLAYED_ALPHA)
                     .combinedClickable(onClickLabel = "Play", onClick = { past.play(entry) })
                     .padding(horizontal = 20.dp),
+                suggestedBy = suggestedBy(entry.trackId),
             )
         }
         items(played, key = { it.key }) { entry ->
@@ -279,6 +325,7 @@ fun ColumnScope.QueueSheet(
                         onClick = { actions.play(entry.index) },
                     )
                     .padding(horizontal = 20.dp),
+                suggestedBy = suggestedBy(entry.trackId),
             )
         }
         if (current != null) {
@@ -298,6 +345,7 @@ fun ColumnScope.QueueSheet(
                                 onClick = {},
                             )
                             .padding(horizontal = 8.dp),
+                        suggestedBy = suggestedBy(current.trackId),
                     )
                 }
             }
@@ -354,6 +402,7 @@ fun ColumnScope.QueueSheet(
                             } else {
                                 Modifier.draggableHandle(onDragStopped = drop)
                             },
+                            suggestedBy = suggestedBy(entry.trackId),
                         )
                     }
                 }
@@ -377,6 +426,7 @@ fun ColumnScope.QueueSheet(
                             .background(RowFill, RowShape)
                             .combinedClickable(onClickLabel = "Play", onClick = { past.play(entry) })
                             .padding(horizontal = 20.dp),
+                        suggestedBy = suggestedBy(entry.trackId),
                     )
                 }
             }
@@ -506,7 +556,9 @@ private fun QueueRowMenu(shown: QueueMenuFor, model: PlayerViewModel, onDone: ()
 // A song: artwork, title and artist, an "Autoplay" label on a song Autoplay
 // added, and a drag handle when it can move.
 @Composable
-private fun SongLine(entry: QueueEntry, modifier: Modifier = Modifier, handle: Modifier? = null) {
+private fun SongLine(entry: QueueEntry, modifier: Modifier = Modifier, handle: Modifier? = null, suggestedBy: String? = null) {
+    val by = suggestedBy?.trim()?.takeIf(String::isNotEmpty)
+    val subtitle = if (by != null) listOfNotNull(entry.artist.takeIf(String::isNotBlank), "Suggested by $by").joinToString(" · ") else entry.artist
     Row(
         modifier.fillMaxWidth().height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -515,9 +567,67 @@ private fun SongLine(entry: QueueEntry, modifier: Modifier = Modifier, handle: M
         Artwork(entry.artwork, 44.dp, shape = RoundedCornerShape(6.dp), outside = isOutsideLibrary(entry.trackId))
         Column(Modifier.weight(1f)) {
             SongTitle(entry.title, explicit = entry.explicit, style = OctoType.bodySmall, color = OctoColors.TextPrimary)
-            Text(entry.artist, style = OctoType.caption, color = OctoColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = OctoType.caption, color = OctoColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (entry.autoplay) Text("Autoplay", style = OctoType.caption, color = OctoColors.TextMuted)
         if (handle != null) DragHandle(handle)
+    }
+}
+
+// LazyColumn index of the currently playing song row, accounting for played
+// songs paged before the player window (`past.head`) as well as in-window
+// played entries (`played`).
+internal fun currentSongListIndex(pastHeadSize: Int, playedSize: Int): Int =
+    (pastHeadSize + playedSize).coerceAtLeast(0)
+
+@Composable
+private fun RadioMixBar(
+    effectivePercent: Int,
+    isRetuning: Boolean,
+    hasNotice: Boolean,
+    onClick: () -> Unit,
+) {
+    val light = LocalOctoSurfaces.current.light
+    val fill = if (light) OctoColors.BackgroundTertiary else OctoColors.TextPrimary.copy(alpha = 0.07f)
+    val edge = if (light) OctoColors.Edge.copy(alpha = 0.7f) else Color.Transparent
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp)
+            .heightIn(min = 38.dp)
+            .clip(RowShape)
+            .background(fill, RowShape)
+            .border(1.dp, edge, RowShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painterResource(OctoIcons.Radio),
+            contentDescription = null,
+            tint = OctoColors.AccentWords,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = radioMixBarLabel(effectivePercent),
+            style = OctoType.caption.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            color = OctoColors.TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (hasNotice) {
+            Box(Modifier.size(6.dp).background(OctoColors.Accent, CircleShape))
+        }
+        if (isRetuning) {
+            Spinner(size = 12.dp, color = OctoColors.TextMuted)
+        }
+        Icon(
+            painterResource(OctoIcons.Chevron),
+            contentDescription = null,
+            tint = OctoColors.TextMuted,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }

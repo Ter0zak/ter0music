@@ -5,7 +5,8 @@ import SwiftUI
 /// the song into the library (the download arrow is kept for saving to the phone). A ring around
 /// the plus shows the song on its way and turns into a check once it is in the library. A failed
 /// one shows an alert: a tap tries again, a long press says why. A family member whose songs are
-/// saved rather than added gets a heart that saves the song instead.
+/// saved rather than added gets a heart that saves the song instead. On a server that does not save
+/// songs found online, an account with no add gets a quiet globe whose tap says so.
 struct AddToLibraryButton: View {
     let song: Song
     var size: CGFloat = 44
@@ -33,10 +34,10 @@ private struct AddButton: View {
     @State private var release: (@Sendable () -> Void)?
 
     var body: some View {
-        if accounts.family.outside.addLabel != nil {
-            saveHeart
-        } else {
-            addButton
+        switch accounts.family.outside.add {
+        case .save: saveHeart
+        case .download: addButton
+        case .none: foundOnline
         }
     }
 
@@ -44,10 +45,13 @@ private struct AddButton: View {
     /// 60%.
     private var quiet: Double { titleIcons?.alpha ?? 0.6 }
 
+    /// The bare server id, stripping any `"find:"` prefix carried from a queue item.
+    private var serverId: String { findServerId(song.id) }
+
     /// For a family member whose songs are saved rather than added: a heart that saves the song or
     /// takes it off Saved.
     private var saveHeart: some View {
-        let id = song.id.hasPrefix("find:") ? song.id : findId(song.id)
+        let id = findId(serverId)
         let saved = accounts.family.isSaved(id)
         let words = ink ?? palette.color(.textPrimary)
         return Button { accounts.family.toggleSaved(id, title: song.title) } label: {
@@ -61,16 +65,31 @@ private struct AddButton: View {
         .accessibilityValue(saved ? "Saved" : "Not saved")
     }
 
+    /// For an account that cannot add songs found online on this server: the song's found-online
+    /// mark where the plus would be; a tap says why there is no add.
+    private var foundOnline: some View {
+        let words = ink ?? palette.color(.textPrimary)
+        let note = refusalNote(downloads.outsideMusic, .none)
+        return Button { router.show(note) } label: {
+            IconView(.globe, size: iconSize * 0.84, color: words.opacity(quiet))
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(NoPress())
+        .accessibilityLabel("Found online")
+        .accessibilityHint(note)
+    }
+
     @ViewBuilder
     private var addButton: some View {
-        let phase = downloads.phase(song.id)
+        let phase = downloads.phase(serverId)
         let onItsWay = phase.state == .requested
         let follows = onItsWay && downloads.keepsLog
         let failed = isFailed(phase)
         let enabled = phase == .none || failed || follows
         Button {
             if follows {
-                router.showServerDownloads(songId: song.id)
+                router.showServerDownloads(songId: serverId)
             } else {
                 ask()
             }
@@ -92,7 +111,7 @@ private struct AddButton: View {
         }
         .buttonStyle(NoPress())
         .disabled(!enabled)
-        .id(song.id)
+        .id(serverId)
         // Only a failed one has a long press: it says why, in place of the tap.
         .highPriorityGesture(LongPressGesture().onEnded { _ in explain() }, including: failed ? .all : .subviews)
         .accessibilityLabel("Add to your library")
@@ -102,28 +121,30 @@ private struct AddButton: View {
                 Button("Try again") { ask() }
                 Button("Why") { explain() }
             } else if follows {
-                Button("Follow it") { router.showServerDownloads(songId: song.id) }
+                Button("Follow it") { router.showServerDownloads(songId: serverId) }
             }
         }
-        .onAppear { release = downloads.showing(song.id) }
+        .onAppear { release = downloads.showing(serverId) }
         .onDisappear {
             release?()
             release = nil
         }
-        .onChange(of: song.id) { _, id in
+        .onChange(of: serverId) { _, id in
             release?()
             release = downloads.showing(id)
         }
     }
 
     private func ask() {
-        let phase = downloads.phase(song.id)
+        let phase = downloads.phase(serverId)
         guard phase == .none || isFailed(phase) else { return }
-        Task { _ = await downloads.request(song) }
+        var normalized = song
+        normalized.id = serverId
+        Task { _ = await downloads.addOutside(normalized) }
     }
 
     private func explain() {
-        if case .failed(let reason) = downloads.phase(song.id) { router.show("Could not download: \(reason)") }
+        if case .failed(let reason) = downloads.phase(serverId) { router.show("Could not download: \(reason)") }
     }
 
     private func isFailed(_ phase: DownloadPhase) -> Bool {

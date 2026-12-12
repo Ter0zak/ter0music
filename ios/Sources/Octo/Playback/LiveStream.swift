@@ -58,6 +58,7 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
     private var titleQueue = IcyTitleQueue()
     private var failure: PlayError?
     private var cancelled = false
+    private var sessionInvalidated = false
     private var held = false
     private var type: String?
     private var task: URLSessionDataTask?
@@ -129,12 +130,13 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
                 let taken = Data(buffer.prefix(count))
                 buffer.removeFirst(taken.count)
                 soundRead += Int64(taken.count)
-                if let onTitle, !titleQueue.isEmpty {
-                    for meta in titleQueue.due(read: soundRead) { onTitle(meta) }
-                }
+                let due = titleQueue.isEmpty ? [] : titleQueue.due(read: soundRead)
                 if held && buffer.count < Self.carryOnBelow {
                     held = false
                     task?.resume()
+                }
+                if let onTitle {
+                    for meta in due { onTitle(meta) }
                 }
                 return taken
             }
@@ -144,30 +146,42 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
     }
 
     func cancel() {
+        let shouldInvalidate: Bool
         condition.lock()
         cancelled = true
         task?.cancel()
         task = nil
+        shouldInvalidate = !sessionInvalidated
+        sessionInvalidated = true
         condition.broadcast()
         condition.unlock()
-        session.invalidateAndCancel()
+        if shouldInvalidate { session.invalidateAndCancel() }
     }
 
-    /// Fails for good. Called with the lock held.
-    private func failNow(_ why: PlayError) {
+    private func failNow(_ why: PlayError) -> Bool {
+        task?.cancel()
         task = nil
         if failure == nil { failure = why }
+        let shouldInvalidate = !sessionInvalidated
+        sessionInvalidated = true
         condition.broadcast()
+        return shouldInvalidate
     }
 
-    /// The connection in use stopped: asks again after the next wait, or fails once the waits
-    /// are used up or the answer refused the stream. Called with the lock held.
-    private func lost(_ why: PlayError) {
+    private func invalidateSessionAsync(_ shouldInvalidate: Bool) {
+        guard shouldInvalidate else { return }
+        let activeSession = session
+        DispatchQueue.global(qos: .utility).async {
+            activeSession.invalidateAndCancel()
+        }
+    }
+
+    private func lost(_ why: PlayError) -> Bool {
         task = nil
-        guard !cancelled, failure == nil else { return }
+        guard !cancelled, failure == nil else { return false }
         switch reconnect.lost(status: why.code == .badHttpStatus ? why.httpStatus : nil) {
         case .fail:
-            failNow(why)
+            return failNow(why)
         case .again(let wait):
             playbackLog.info("live stream lost (\(why.detail, privacy: .public)), again in \(wait, privacy: .public) s")
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + wait) { [weak self] in
@@ -176,13 +190,13 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
                     if !self.cancelled && self.failure == nil && self.task == nil { self.connect() }
                 }
             }
+            return false
         }
     }
 
-    /// The station answered with a playlist: stops, naming it. Called with the lock held.
-    private func answeredWithPlaylist() {
+    private func answeredWithPlaylist() -> Bool {
         playlist = answeredFrom ?? request.url
-        failNow(PlayError(.parsingManifestUnsupported, detail: "a playlist"))
+        return failNow(PlayError(.parsingManifestUnsupported, detail: "a playlist"))
     }
 
     // MARK: Session delegate
@@ -199,30 +213,27 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        condition.lock()
-        defer { condition.unlock() }
-        guard dataTask === task else {
-            completionHandler(.cancel)
-            return
+        let outcome: (disposition: URLSession.ResponseDisposition, shouldInvalidate: Bool) = condition.withLock {
+            guard dataTask === task else {
+                return (.cancel, false)
+            }
+            answeredFrom = response.url
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                return (.cancel, lost(PlayError(.badHttpStatus, httpStatus: http.statusCode, detail: "HTTP \(http.statusCode)")))
+            }
+            if !heardAny, isHlsPlaylistType(response.mimeType) {
+                return (.cancel, answeredWithPlaylist())
+            }
+            if let http = response as? HTTPURLResponse,
+               let every = http.value(forHTTPHeaderField: "icy-metaint").flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
+               every > 0 {
+                icy = IcyReader(interval: every)
+            }
+            if type == nil { type = response.mimeType }
+            return (.allow, false)
         }
-        answeredFrom = response.url
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            completionHandler(.cancel)
-            lost(PlayError(.badHttpStatus, httpStatus: http.statusCode, detail: "HTTP \(http.statusCode)"))
-            return
-        }
-        if !heardAny, isHlsPlaylistType(response.mimeType) {
-            completionHandler(.cancel)
-            answeredWithPlaylist()
-            return
-        }
-        if let http = response as? HTTPURLResponse,
-           let every = http.value(forHTTPHeaderField: "icy-metaint").flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
-           every > 0 {
-            icy = IcyReader(interval: every)
-        }
-        if type == nil { type = response.mimeType }
-        completionHandler(.allow)
+        completionHandler(outcome.disposition)
+        invalidateSessionAsync(outcome.shouldInvalidate)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -234,8 +245,9 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
         }
         if !heardAny && startsLikePlaylist(data) {
             dataTask.cancel()
-            answeredWithPlaylist()
+            let shouldInvalidate = answeredWithPlaylist()
             condition.unlock()
+            invalidateSessionAsync(shouldInvalidate)
             return
         }
         if var reader = icy {
@@ -264,17 +276,18 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        condition.lock()
-        defer { condition.unlock() }
-        guard task === self.task else { return }
-        if let error {
-            let urlError = error as? URLError
-            if urlError?.code == .cancelled { return }
-            let code: PlayErrorCode = urlError?.code == .timedOut ? .networkConnectionTimeout : .networkConnectionFailed
-            lost(PlayError(code, detail: urlError.map { "\($0.code.rawValue)" } ?? "network"))
-        } else {
-            lost(PlayError(.networkConnectionFailed, detail: "the stream ended"))
+        let shouldInvalidate = condition.withLock { () -> Bool in
+            guard task === self.task else { return false }
+            if let error {
+                let urlError = error as? URLError
+                if urlError?.code == .cancelled { return false }
+                let code: PlayErrorCode = urlError?.code == .timedOut ? .networkConnectionTimeout : .networkConnectionFailed
+                return lost(PlayError(code, detail: urlError.map { "\($0.code.rawValue)" } ?? "network"))
+            } else {
+                return lost(PlayError(.networkConnectionFailed, detail: "the stream ended"))
+            }
         }
+        invalidateSessionAsync(shouldInvalidate)
     }
 }
 
@@ -283,19 +296,20 @@ final class LiveBytes: NSObject, LiveByteSource, URLSessionDataDelegate, @unchec
 final class LiveStreamDecoder: SongDecoding {
     let fileSampleRate: Double
     let channels: Int
-    let durationMs: Int? = nil
+    let durationMs: Int?
     let codecMime: String?
     let bitDepth: Int? = nil
     let bitrate: Int?
+    let supportsSeek = false
 
     private let bytes: any LiveByteSource
     private let parser: PacketParser
     private var converter: AudioConverterRef?
     private let list: UnsafeMutableAudioBufferListPointer
     /// The packet handed to the converter, kept until it asks for the next one.
-    private var packet = UnsafeMutableRawPointer.allocate(byteCount: 8_192, alignment: 16)
+    private var packet: UnsafeMutableRawPointer
     private var packetRoom = 8_192
-    private let packetDescription = UnsafeMutablePointer<AudioStreamPacketDescription>.allocate(capacity: 1)
+    private let packetDescription: UnsafeMutablePointer<AudioStreamPacketDescription>
     private var failure: PlayError?
     private var ended = false
 
@@ -303,22 +317,19 @@ final class LiveStreamDecoder: SongDecoding {
     private static let readSize = 16_384
 
     init(bytes: any LiveByteSource, mimeType: String?, outputRate: Double) throws {
-        self.bytes = bytes
-        list = AudioBufferList.allocate(maximumBuffers: 2)
         // The type the station says it sends, read once its answer is in.
         var first = try bytes.next(Self.readSize)
         let parser = try PacketParser(hint: Self.typeHint(mimeType ?? bytes.contentType))
-        self.parser = parser
         while parser.format == nil {
             guard !first.isEmpty else { throw PlayError(.parsingContainerMalformed, detail: "the stream ended at once") }
             try parser.parse(first)
             if parser.format == nil { first = try bytes.next(Self.readSize) }
         }
         guard var format = parser.format else { throw PlayError(.parsingContainerUnsupported, detail: "no format") }
-        fileSampleRate = format.mSampleRate > 0 ? format.mSampleRate : 44_100
-        channels = min(max(1, Int(format.mChannelsPerFrame)), 2)
-        codecMime = Self.mime(of: format.mFormatID)
-        bitrate = parser.bitrate > 0 ? Int(parser.bitrate) : nil
+        let fileSampleRate = format.mSampleRate > 0 ? format.mSampleRate : 44_100
+        let channels = min(max(1, Int(format.mChannelsPerFrame)), 2)
+        let codecMime = Self.mime(of: format.mFormatID)
+        let bitrate = parser.bitrate > 0 ? Int(parser.bitrate) : nil
         let rate = outputRate > 0 ? outputRate : fileSampleRate
         var client = AudioStreamBasicDescription(
             mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
@@ -327,8 +338,21 @@ final class LiveStreamDecoder: SongDecoding {
             mReserved: 0)
         var made: AudioConverterRef?
         let status = AudioConverterNew(&format, &client, &made)
-        guard status == noErr, let made else { throw PlayError(.decodingFormatUnsupported, detail: "converter \(status)") }
-        converter = made
+        guard status == noErr, let made else {
+            if let made { AudioConverterDispose(made) }
+            throw PlayError(.decodingFormatUnsupported, detail: "converter \(status)")
+        }
+        self.bytes = bytes
+        self.parser = parser
+        self.fileSampleRate = fileSampleRate
+        self.channels = channels
+        self.durationMs = bytes.serverDurationMs
+        self.codecMime = codecMime
+        self.bitrate = bitrate
+        self.converter = made
+        self.list = AudioBufferList.allocate(maximumBuffers: 2)
+        self.packet = UnsafeMutableRawPointer.allocate(byteCount: 8_192, alignment: 16)
+        self.packetDescription = UnsafeMutablePointer<AudioStreamPacketDescription>.allocate(capacity: 1)
         if let cookie = parser.cookie {
             cookie.withUnsafeBytes { raw in
                 _ = AudioConverterSetProperty(made, kAudioConverterDecompressionMagicCookie, UInt32(cookie.count), raw.baseAddress!)
@@ -455,6 +479,10 @@ private final class PacketParser {
         let status = AudioFileStreamOpen(Unmanaged.passUnretained(self).toOpaque(), property, packets, hint, &made)
         guard status == noErr, let made else { throw PlayError(.parsingContainerUnsupported, detail: "stream \(status)") }
         stream = made
+    }
+
+    deinit {
+        close()
     }
 
     var isEmpty: Bool { head >= queue.count }

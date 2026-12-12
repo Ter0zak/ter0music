@@ -72,6 +72,7 @@ struct ServerDownloadsSheet: View {
 
 private struct DownloadListPage: View {
     @Environment(ServerDownloads.self) private var model
+    @Environment(Session.self) private var session
     /// The row whose Remove button is being asked about.
     @State private var removing: DownloadRow?
     /// The row whose swipe Remove is being asked about.
@@ -84,9 +85,9 @@ private struct DownloadListPage: View {
                 Text(serverDownloadsTitle)
                     .font(.octoSection)
                     .foregroundStyle(OctoColor.textPrimary)
-                    // One line at every text size: it shrinks to fit rather than wrap.
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.1)
+                    // Allow up to two lines at accessible text sizes instead of shrinking unreadable.
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
                     .accessibilityAddTraits(.isHeader)
                 let summary = drawerSummary(rows)
                 if !summary.isEmpty {
@@ -101,7 +102,7 @@ private struct DownloadListPage: View {
         .padding(.leading, 20)
         .padding(.trailing, 10)
         if rows.isEmpty {
-            Text(model.watch.loaded ? downloadsEmpty : "Asking the server")
+            Text(model.watch.loaded ? downloadsEmptyLine(session.outsideMusic) : "Asking the server")
                 .font(.octoBodySmall)
                 .foregroundStyle(OctoColor.textMuted)
                 .padding(20)
@@ -120,7 +121,7 @@ private struct DownloadListPage: View {
                             // finished one without its log can still be looked for again.
                             if let key = row.logKey {
                                 model.showLog(key)
-                            } else if row.finished, let id = row.findId {
+                            } else if row.finished, model.savesOutside, let id = row.findId {
                                 model.find(id, title: row.title)
                             }
                         }
@@ -403,7 +404,7 @@ private struct DownloadLogPage: View {
         // Waiting for the person, its newest line is still.
         let busy = running && !(row.map(waitsForYou) ?? false)
         SheetBar(back: "Back to \(serverDownloadsTitle)", onBack: model.showList, title: "Download") {
-            if let row, let id = logFindId(row) {
+            if model.savesOutside, let row, let id = logFindId(row) {
                 QuietButton(findSongsTitle) { model.find(id, title: row.title, from: key) }
             }
             if let keep {

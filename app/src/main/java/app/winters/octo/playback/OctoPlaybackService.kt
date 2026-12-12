@@ -2,6 +2,7 @@ package app.winters.octo.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
@@ -40,6 +41,7 @@ import app.winters.octo.discovery.Downloads
 import app.winters.octo.discovery.FindLengths
 import app.winters.octo.discovery.OwnedFinds
 import app.winters.octo.discovery.asTrack
+import app.winters.octo.listening.TotalsFailed
 import app.winters.octo.liveradio.LiveLookup
 import app.winters.octo.offline.OfflineDownloads
 import app.winters.octo.offline.Prefetcher
@@ -49,6 +51,11 @@ import app.winters.octo.output.OutputSwitch
 import app.winters.octo.output.Outputs
 import app.winters.octo.player.PlayerPrefs
 import app.winters.octo.player.PlayerSettings
+import app.winters.octo.radio.DEFAULT_RADIO_DISCOVERY_PERCENT
+import app.winters.octo.radio.RadioSessionKind
+import app.winters.octo.radio.clampDiscoveryPercent
+import app.winters.octo.radio.effectiveDiscoveryPercent
+import app.winters.octo.radio.partitionUpcomingForRetune
 import app.winters.octo.server.PHONE_LIBRARY
 import app.winters.octo.server.QueueSync
 import app.winters.octo.server.ServerSync
@@ -80,6 +87,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -98,11 +106,14 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 // The like toggle offered in the notification and on the lock screen, the
-// download that stands in for it on a song found online, and Close.
+// download that stands in for it on a song found online, Close, Stop, and
+// Shuffle/Repeat for Android Auto.
 private val LIKE = SessionCommand("app.winters.octo.LIKE", Bundle.EMPTY)
 private val DOWNLOAD = SessionCommand("app.winters.octo.DOWNLOAD", Bundle.EMPTY)
 private val CLOSE = SessionCommand("app.winters.octo.CLOSE", Bundle.EMPTY)
 private val STOP = SessionCommand("app.winters.octo.STOP", Bundle.EMPTY)
+private val SHUFFLE = SessionCommand("app.winters.octo.SHUFFLE", Bundle.EMPTY)
+private val REPEAT = SessionCommand("app.winters.octo.REPEAT", Bundle.EMPTY)
 
 // A song's actions in a car: Start radio and Play next, by the song's id.
 private val START_RADIO = SessionCommand(START_RADIO_ACTION, Bundle.EMPTY)
@@ -172,6 +183,7 @@ class OctoPlaybackService : MediaLibraryService() {
     @Inject lateinit var deviceMedia: DeviceMedia
     @Inject lateinit var feedback: Feedback
     @Inject lateinit var offlineDownloads: OfflineDownloads
+    @Inject lateinit var offlineMarks: app.winters.octo.offline.OfflineMarksSource
     @Inject lateinit var switcher: ServerSwitch
     @Inject lateinit var sessions: SessionRepository
     @Inject lateinit var security: app.winters.octo.connection.ConnectionSecurity
@@ -186,9 +198,14 @@ class OctoPlaybackService : MediaLibraryService() {
     @Inject lateinit var starts: QueueStarts
     @Inject lateinit var startingPlays: StartingPlays
     @Inject lateinit var merge: app.winters.octo.catalog.CatalogMerge
+    @Inject lateinit var catalog: app.winters.octo.catalog.CatalogDao
+    @Inject lateinit var sources: app.winters.octo.catalog.SourceDao
     @Inject lateinit var finds: FindMap
+    private var pendingColdResumeIds: List<String>? = null
     @Inject lateinit var drops: VersionDrops
     @Inject lateinit var listChanges: CarListChanges
+    @Inject lateinit var radioSessions: RadioSessionController
+    @Inject lateinit var libraryRadio: LibraryRadio
 
     companion object {
         // Whether music plays now, as the service's own player says. The
@@ -205,6 +222,8 @@ class OctoPlaybackService : MediaLibraryService() {
     // The read grants on covers given to apps that browse, all taken back
     // as the service ends.
     private val grants = CarArtGrants.of(this)
+    // Serialized off-main worker for queue artwork URI grant binder IPC.
+    private val grantDispatcher = Dispatchers.IO.limitedParallelism(1)
     // What each car said it can show as tabs, kept from its root call.
     private val rootLimits = ConcurrentHashMap<MediaSession.ControllerInfo, Int>()
 
@@ -236,6 +255,7 @@ class OctoPlaybackService : MediaLibraryService() {
     private lateinit var window: QueueWindow
     private lateinit var casting: Casting
     private lateinit var tracker: PlayTracker
+    private lateinit var playbackReporter: AndroidPlaybackReporter<app.winters.octo.subsonic.SubsonicClient>
     // The server's transition profiles of songs, kept for the Crossfader.
     private lateinit var profiles: ServerProfiles
     // The queue entry last opened again for another file from the server.
@@ -247,6 +267,8 @@ class OctoPlaybackService : MediaLibraryService() {
     // Whether a station is on air, so the phone's media controls show Stop
     // where a song shows Pause.
     private val stationOnAir = MutableStateFlow(false)
+    private val shuffleOn = MutableStateFlow(false)
+    private val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
     private val queueChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var positionSaver: Job? = null
     // Done once last session's queue is back, or there was none.
@@ -255,6 +277,8 @@ class OctoPlaybackService : MediaLibraryService() {
     private var closed = false
     // A song paused on a changed server certificate, until it is answered.
     private var waitingOnCertificate = false
+    // A streamed song paused while offline, until connectivity returns.
+    private var waitingForConnection = false
     // The home screen widgets: what they show, and what their buttons do.
     private val widgets by lazy { WidgetUpdates(this, scope) }
     private val widgetRemote by lazy { WidgetRemote(this, player, quickPicks) { spec, shuffle -> window.play(PlayRequest(spec, null, shuffle)) } }
@@ -292,8 +316,12 @@ class OctoPlaybackService : MediaLibraryService() {
         relay.to = local.mixListener
         // A blend's start and end change what plays, for the version drops.
         local.onPlayingChanged = ::tellPlaying
-        // A song whose version changed asks the server for its profile again.
-        scope.launch { drops.dropped.collect { ids -> profiles.forget(ids) } }
+        scope.launch {
+            drops.events.collect { event ->
+                profiles.forget(event.ids)
+                if (!event.now) handleFeedDrop(event)
+            }
+        }
         player = OutputSwitch(local) { if (::window.isInitialized) window else null }
         window = QueueWindow(
             player = player,
@@ -308,13 +336,56 @@ class OctoPlaybackService : MediaLibraryService() {
             say = { feedback.show(it) },
             startingPlays = startingPlays,
             finds = finds,
+            radioSessions = radioSessions,
         )
         editor.attachWindow(window)
         // Each group of a save may have renamed songs the queue holds: those
         // rows follow at once, and the whole queue heals once the save ends.
         scope.launch { merge.published.collect { window.swapped(it) } }
         tracker = PlayTracker(plays::started, plays::record, isPlaying = { player.isPlaying })
+        playbackReporter = AndroidPlaybackReporter(
+            scope = scope,
+            currentItem = { player.currentMediaItem },
+            positionMs = { player.currentPosition },
+            isPlaying = { player.isPlaying },
+            speed = { player.playbackParameters.speed.toDouble() },
+            session = {
+                (sessions.state.value as? SessionState.SignedIn)?.session?.let { s ->
+                    ReportSession(s.client, s.sourceId, s.extensions)
+                }
+            },
+            fromAnotherServer = streams::fromAnotherServer,
+            restartCount = streams::restartCount,
+            send = { client, report ->
+                client.reportPlayback(
+                    mediaId = report.mediaId,
+                    octoPlay = report.octoPlay,
+                    state = report.state,
+                    positionMs = report.positionMs,
+                    playbackRate = report.rate,
+                )
+            },
+            reportPlays = { serverQueue.reportPlays.value },
+        )
         player.addListener(tracker)
+        player.addListener(playbackReporter)
+        // Stop active playback reports whenever "Tell the server what you play" is turned off.
+        scope.launch {
+            serverQueue.reportPlays.drop(1).collect { on ->
+                if (!on) playbackReporter.stop()
+            }
+        }
+        // Stop active playback reports whenever the user signs out or switches servers.
+        scope.launch {
+            var previousAccount: String? = sessions.state.value.accountId
+            sessions.state.collect { state ->
+                val account = state.accountId
+                if (account != previousAccount) {
+                    previousAccount = account
+                    playbackReporter.stop()
+                }
+            }
+        }
         player.addListener(Watcher())
         player.addListener(RadioWatch(player, scope, liveLookup::known) { liveLookup.look(it) })
         sleep.attach(player)
@@ -330,8 +401,12 @@ class OctoPlaybackService : MediaLibraryService() {
         casting = Casting(this, player, local, deviceMedia, feedback, scope)
         outputs.attach(casting)
 
-        session = MediaLibrarySession.Builder(this, player, Callback())
+        session = MediaLibrarySession.Builder(this, SessionQueuePlayer(player), Callback())
             .setBitmapLoader(CacheBitmapLoader(OctoArtLoader(this, DataSourceBitmapLoader.Builder(this).build())))
+            // Periodic 10s position broadcasts push PlaybackStateCompat repeatedly,
+            // which causes Android Auto's queue screen to snap scroll back to the top.
+            // Clients already interpolate position from (position, speed, updateTime).
+            .setPeriodicPositionUpdateEnabled(false)
             .setCommandButtonsForMediaItems(carSongButtons())
             .setSessionActivity(
                 PendingIntent.getActivity(
@@ -353,18 +428,21 @@ class OctoPlaybackService : MediaLibraryService() {
                 restored.complete(Unit)
             }
         }
-        // The heart follows the song, the likes list, and for a song found
-        // online, whether its download was asked for.
+        // The heart, shuffle and repeat buttons follow the song, likes, downloads,
+        // live station state and player modes.
         scope.launch {
-            currentId
+            val heartFlow = currentId
                 .flatMapLatest { id -> (if (id == null) flowOf(false) else likes.likedFlow(id)).map { id to it } }
                 .combine(downloads.states) { pair, states -> pair to states }
                 .combine(owned.ids) { (pair, states), mine -> notificationHeart(pair.first, pair.second, states, mine) }
-                .combine(stationOnAir) { heart, onAir -> heart to onAir }
+            val modeFlow = combine(shuffleOn, repeatMode) { s, r -> s to r }
+            combine(heartFlow, stationOnAir, modeFlow) { heart, onAir, (s, r) ->
+                ButtonState(heart, onAir, s, r)
+            }
                 .distinctUntilChanged()
-                .collect { (heart, onAir) ->
-                    mediaControlsFollow(onAir)
-                    showButtons(heart, onAir)
+                .collect { state ->
+                    mediaControlsFollow(state.onAir)
+                    showButtons(state.heart, state.onAir, state.shuffle, state.repeatMode)
                 }
         }
         // Crossfade, speed and pitch, and skipping silence follow their
@@ -384,6 +462,31 @@ class OctoPlaybackService : MediaLibraryService() {
         scope.launch {
             playerSettings.streamPrefs.map { it.startAfter.ms }.distinctUntilChanged().collect { ms -> loads.forEach { it.startAfterMs = ms } }
         }
+        scope.launch {
+            playerSettings.prefs.map { it.libraryOnly }.distinctUntilChanged().drop(1).collect { libraryOnly ->
+                val current = radioSessions.session.value
+                autoplay.clearDoneFor(recheck = current == null)
+                if (current == null) return@collect
+                val currentPrefs = playerSettings.prefs.first()
+                val target = effectiveDiscoveryPercent(currentPrefs.radioDiscoveryPercent, current.overridePercent, libraryOnly)
+                if (current.needsRetune(target)) {
+                    retuneActiveRadio(target, overridePercent = current.overridePercent)
+                }
+            }
+        }
+        scope.launch {
+            playerSettings.prefs.map { it.radioDiscoveryPercent }.distinctUntilChanged().drop(1).collect { globalPercent ->
+                val current = radioSessions.session.value
+                if (current != null && current.overridePercent != null) return@collect
+                autoplay.clearDoneFor(recheck = current == null)
+                if (current == null) return@collect
+                val currentPrefs = playerSettings.prefs.first()
+                val target = effectiveDiscoveryPercent(globalPercent, null, currentPrefs.libraryOnly)
+                if (current.needsRetune(target)) {
+                    retuneActiveRadio(target, overridePercent = null)
+                }
+            }
+        }
         // Headphones connecting can start the music again. The listener lives
         // as long as the service, which keeps its foreground place for
         // Media3's foreground timeout after a pause (RESUME_WINDOW_MS);
@@ -402,9 +505,30 @@ class OctoPlaybackService : MediaLibraryService() {
                 player.play()
             }
         }
+        // A streamed song paused while offline resumes from the same spot
+        // automatically once connectivity returns.
+        scope.launch {
+            offlineMarks.online.collect { up ->
+                if (!up || !waitingForConnection) return@collect
+                waitingForConnection = false
+                player.prepare()
+                player.play()
+            }
+        }
         // A list that joined is in the server's copy of the queue too, even
         // when the window around the song playing did not change.
-        scope.launch { window.rejoined.collect { queueChangedForServer() } }
+        scope.launch {
+            window.rejoined.collect {
+                queueChangedForServer()
+                autoplay.check()
+            }
+        }
+        scope.launch {
+            combine(window.building.map { it.isEmpty() }, window.atLogicalEndFlow) { idle, atEnd -> idle && atEnd }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { autoplay.check() }
+        }
         // A car hears of changes to the lists it has open, each list of what
         // it reads; a change to the library alone waits for a copy to end.
         scope.launch { car.inputs.collect { notifier.changed(it) } }
@@ -446,12 +570,17 @@ class OctoPlaybackService : MediaLibraryService() {
         saveQueue()
         widgets.clear()
         tracker.flush()
+        if (::playbackReporter.isInitialized) {
+            playbackReporter.stop()
+            playbackReporter.release()
+        }
         headsets.stop()
         sleep.detach()
         prefetch.detach()
         coversAhead.detach()
         editor.detach()
         window.release()
+        radioSessions.clear()
         startingPlays.clear()
         autoplay.detach()
         stationRefill.detach()
@@ -478,8 +607,8 @@ class OctoPlaybackService : MediaLibraryService() {
     // show the first two of those alongside previous, play and next. Apps
     // that know Media3's slots put Stop in the middle, the heart beside next
     // and Close beside previous.
-    private fun showButtons(heart: NotificationHeart, onAir: Boolean) {
-        val buttons = notificationButtons(heart, onAir).map { button ->
+    private fun showButtons(heart: NotificationHeart, onAir: Boolean, shuffle: Boolean, repeatMode: Int) {
+        val buttons = notificationButtons(heart, onAir, shuffle, repeatMode).map { button ->
             when (button) {
                 NotificationButton.Stop -> CommandButton.Builder(CommandButton.ICON_STOP)
                     .setDisplayName("Stop")
@@ -506,9 +635,82 @@ class OctoPlaybackService : MediaLibraryService() {
                     .setSessionCommand(CLOSE)
                     .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
                     .build()
+                NotificationButton.ShuffleOn, NotificationButton.ShuffleOff -> {
+                    val on = button == NotificationButton.ShuffleOn
+                    CommandButton.Builder(if (on) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+                        .setDisplayName(if (on) "Shuffle on" else "Shuffle off")
+                        .setSessionCommand(SHUFFLE)
+                        .setSlots(CommandButton.SLOT_OVERFLOW)
+                        .build()
+                }
+                NotificationButton.RepeatOff -> CommandButton.Builder(CommandButton.ICON_REPEAT_OFF)
+                    .setDisplayName("Repeat off")
+                    .setSessionCommand(REPEAT)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
+                    .build()
+                NotificationButton.RepeatAll -> CommandButton.Builder(CommandButton.ICON_REPEAT_ALL)
+                    .setDisplayName("Repeat all")
+                    .setSessionCommand(REPEAT)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
+                    .build()
+                NotificationButton.RepeatOne -> CommandButton.Builder(CommandButton.ICON_REPEAT_ONE)
+                    .setDisplayName("Repeat one")
+                    .setSessionCommand(REPEAT)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
+                    .build()
             }
         }
         session?.setMediaButtonPreferences(buttons)
+    }
+
+    // Snapshots the playing queue's ArtworkProvider URIs on the main thread,
+    // prioritized around the current item (current, upcoming, then preceding),
+    // deduplicated and capped to QUEUE_WINDOW so browse pages do not evict
+    // active queue covers under CarArtGrants.MAX_PER_PACKAGE.
+    private fun playingArtUris(): List<Uri> {
+        if (!::player.isInitialized) return emptyList()
+        val count = player.mediaItemCount
+        if (count == 0) return emptyList()
+        val cur = player.currentMediaItemIndex.coerceIn(0, count - 1)
+        val seen = LinkedHashSet<Uri>()
+        fun addAt(index: Int) {
+            if (seen.size >= QUEUE_WINDOW) return
+            val uri = player.getMediaItemAt(index).mediaMetadata.artworkUri
+            if (uri != null && uri.scheme == "content" && uri.authority == ArtworkProvider.AUTHORITY) {
+                seen.add(uri)
+            }
+        }
+        addAt(cur)
+        for (i in cur + 1 until count) {
+            if (seen.size >= QUEUE_WINDOW) break
+            addAt(i)
+        }
+        for (i in cur - 1 downTo 0) {
+            if (seen.size >= QUEUE_WINDOW) break
+            addAt(i)
+        }
+        return seen.toList()
+    }
+
+    private fun grantArtNow(uris: List<Uri>, extraPackage: String?) {
+        if (uris.isEmpty()) return
+        for (pkg in carApps) grants.grant(pkg, uris)
+        if (extraPackage != null && extraPackage !in carApps) grants.grant(extraPackage, uris)
+    }
+
+    // Grants car apps read access to the playing queue's ArtworkProvider URIs
+    // off the main thread so Android Auto's split view, dock and queue rows
+    // can load covers even when playback started on the phone first.
+    private fun grantPlayingArt(extraPackage: String? = null) {
+        val uris = playingArtUris()
+        if (uris.isEmpty()) return
+        scope.launch(grantDispatcher) { grantArtNow(uris, extraPackage) }
+    }
+
+    private suspend fun grantPlayingArtAndAwait(extraPackage: String? = null) {
+        val uris = playingArtUris()
+        if (uris.isEmpty()) return
+        withContext(grantDispatcher) { grantArtNow(uris, extraPackage) }
     }
 
     // The phone's media controls (the notification, the lock screen, a car
@@ -557,8 +759,10 @@ class OctoPlaybackService : MediaLibraryService() {
     private fun actionWords(words: String) = SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putString(ACTION_MESSAGE, words) })
 
     private fun sessionCommands() = ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-        .add(LIKE).add(DOWNLOAD).add(CLOSE).add(STOP).add(PLAY_FROM_SEARCH).add(START_RADIO).add(PLAY_NEXT_ITEM)
+        .add(LIKE).add(DOWNLOAD).add(CLOSE).add(STOP).add(SHUFFLE).add(REPEAT).add(PLAY_FROM_SEARCH).add(START_RADIO).add(PLAY_NEXT_ITEM)
         .add(PLAY_LIST).add(ADD_NEXT).add(ADD_LAST).add(PLAY_ENTRY).add(MOVE_ENTRY).add(REMOVE_ENTRIES).add(RESTART_FRESH)
+        .add(RELOAD_FIXED_SONG)
+        .add(RETUNE_RADIO).add(SAVE_RADIO_DEFAULT).add(APPLY_GLOBAL_RADIO)
         .build()
 
     private fun updateStationOnAir() {
@@ -568,6 +772,7 @@ class OctoPlaybackService : MediaLibraryService() {
     // Close: the music stops, the queue is kept for next time, the
     // notification goes, and the service stops once the app lets go of it.
     private fun close() {
+        waitingForConnection = false
         // A play still on its way from the server no longer starts.
         player.markReplaced()
         saveQueue()
@@ -575,6 +780,7 @@ class OctoPlaybackService : MediaLibraryService() {
         // Casting ends too, with the music stopped.
         if (player.isRemote) outputs.stopCasting()
         closed = true
+        if (::playbackReporter.isInitialized) playbackReporter.stop()
         // A stopped player normally keeps its notification; this one goes.
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
         player.pause()
@@ -588,11 +794,18 @@ class OctoPlaybackService : MediaLibraryService() {
     // plays are counted by, and a listing more than a second off is
     // corrected for the queue, the rows and, for a find, in storage. A TV
     // or speaker's idea of the length is not trusted for this.
-    private fun learnLength() {
+    private fun learnLength(ended: Boolean = false) {
         if (player.isRemote || player.isCurrentMediaItemLive) return
         val item = player.currentMediaItem ?: return
         val listed = item.mediaMetadata.durationMs ?: 0
-        val measured = player.duration.takeIf { it != C.TIME_UNSET }
+        val serverMs = item.localConfiguration?.uri?.toString()?.let(::parseStreamUri)?.let(streams::serverDurationMs)
+        val playerMs = if (ended) {
+            maxOf(player.duration.takeIf { it != C.TIME_UNSET } ?: 0L, player.currentPosition.coerceAtLeast(0))
+                .takeIf { it > 0 }
+        } else {
+            player.duration.takeIf { it != C.TIME_UNSET }
+        }
+        val measured = chooseMeasuredLengthMs(listedMs = listed, playerMs = playerMs, serverMs = serverMs, ended = ended)
         tracker.lengthFound(item.mediaId, playingLengthMs(realLengths.lengthMs(item.mediaId, listed), measured))
         if (measured == null) return
         scope.launch {
@@ -604,28 +817,168 @@ class OctoPlaybackService : MediaLibraryService() {
         }
     }
 
-    // Plays the entry on again from its start as a new play, once a version
-    // was picked for its song; only while that entry is the one on. Its next
-    // requests carry the next play token, the reopen mark and its kept
-    // transition profile go, and on the phone its saved copies go once more
-    // while nothing reads it (see OctoPlayer.restartFresh). On a TV or
-    // speaker it stops, moves to its start while stopped, and loads again,
-    // which signs its address anew.
+    private fun reloadFresh(
+        entryId: String,
+        preservePosition: Boolean,
+        startMsOverride: Long? = null,
+        wasPlayingOverride: Boolean? = null,
+        replacementItem: MediaItem? = null,
+    ): Boolean {
+        val remote = player.remote
+        val currentWasPlaying = wasPlayingOverride ?: if (remote != null) remote.playWhenReady else local.playWhenReady
+        val currentPositionMs = startMsOverride ?: if (remote != null) remote.currentPosition else local.currentPosition
+        return reloadFreshOnPlayer(
+            entryId = entryId,
+            preservePosition = preservePosition,
+            currentItem = player.currentMediaItem,
+            isRemote = remote != null,
+            localEntryId = local.currentMediaItem?.entryId,
+            wasPlaying = currentWasPlaying,
+            currentPositionMs = currentPositionMs,
+            replacementItem = replacementItem,
+            bumpRestart = streams::restarted,
+            onReporterRestart = playbackReporter::onRestart,
+            clearReopened = { reopened = null },
+            forgetProfile = { profiles.forget(listOf(it)) },
+            whileRestarting = { block -> playbackReporter.whileRestarting(block) },
+            reloadRemote = { startMs, wasPlaying, item ->
+                if (remote != null) {
+                    val idx = remote.currentMediaItemIndex
+                    remote.stop()
+                    if (item != null && idx in 0 until remote.mediaItemCount && remote.getMediaItemAt(idx).entryId == entryId) {
+                        remote.replaceMediaItem(idx, item)
+                    }
+                    remote.seekTo(startMs)
+                    if (!wasPlaying) remote.pause()
+                    remote.prepare()
+                    if (wasPlaying) remote.play()
+                }
+            },
+            reloadLocal = { key, startMs, wasPlaying, item, fence ->
+                local.reloadFresh(
+                    entryId = key,
+                    preservePosition = preservePosition,
+                    startMsOverride = startMs,
+                    wasPlayingOverride = wasPlaying,
+                    replacementItem = item,
+                    fence = fence,
+                )
+            },
+            dropSaved = streams::dropSaved,
+        )
+    }
+
+    private suspend fun loadRewriteContext(
+        sourceId: String,
+        songIds: Set<String>,
+    ): Pair<Map<String, app.winters.octo.catalog.TrackEntity>, Map<String, String>> = withContext(Dispatchers.IO) {
+        if (songIds.isEmpty()) return@withContext emptyMap<String, app.winters.octo.catalog.TrackEntity>() to emptyMap()
+        val links = sources.libraryLinks(sourceId, songIds.toList())
+        val trackIds = links.map { it.trackId }.distinct()
+        val tracks = if (trackIds.isEmpty()) emptyMap() else catalog.tracksByIdsUnordered(trackIds).associateBy { it.id }
+        val ownedPaths = offlineDownloads.ownedDownloadPaths(sourceId, songIds)
+        tracks to ownedPaths
+    }
+
+    private fun capturePlaybackState(): Pair<Boolean, Long> {
+        val remote = player.remote
+        val wasPlaying = if (remote != null) remote.playWhenReady else local.playWhenReady
+        val positionMs = (if (remote != null) remote.currentPosition else local.currentPosition).coerceAtLeast(0L)
+        return wasPlaying to positionMs
+    }
+
+    private fun applyQueueRewrites(rewrites: List<QueueRewritePlan>) {
+        if (rewrites.isEmpty()) return
+        val currentIndex = player.currentMediaItemIndex
+        val currentEntry = player.currentMediaItem?.entryId
+        val nonCurrentEntries = ArrayList<String>()
+        val bumped = HashSet<String>()
+        for (rewrite in rewrites) {
+            if (rewrite.index == currentIndex || (currentEntry != null && rewrite.entryId == currentEntry)) continue
+            if (rewrite.index in 0 until player.mediaItemCount && player.getMediaItemAt(rewrite.index).entryId == rewrite.entryId) {
+                rewrite.entryId?.let { entryId ->
+                    if (bumped.add(entryId)) streams.restarted(entryId)
+                    nonCurrentEntries += entryId
+                }
+                player.replaceMediaItem(rewrite.index, rewrite.item)
+            }
+        }
+        if (nonCurrentEntries.isNotEmpty() && !player.isRemote) {
+            local.invalidateEntries(nonCurrentEntries)
+        }
+    }
+
+    private suspend fun handleFeedDrop(event: DroppedVersions) {
+        executeFeedDrop(
+            event = event,
+            refreshSong = { songId -> withContext(Dispatchers.IO) { serverSync.refreshSong(songId) } },
+            invalidateDownload = { sourceId, songId -> withContext(Dispatchers.IO) { offlineDownloads.invalidateAndRefetch(sourceId, songId) } },
+            loadContext = { ids -> loadRewriteContext(event.sourceId, ids) },
+            snapshotItems = { List(player.mediaItemCount, player::getMediaItemAt) },
+            currentIndex = { player.currentMediaItemIndex },
+            currentItem = { player.currentMediaItem },
+            capturePlayback = ::capturePlaybackState,
+            applyNonCurrent = ::applyQueueRewrites,
+            dropNow = { sourceId, ids -> drops.drop(sourceId, ids, now = true) },
+            reloadCurrent = { entryId, startMs, wasPlaying, replacementItem ->
+                reloadFresh(
+                    entryId = entryId,
+                    preservePosition = true,
+                    startMsOverride = startMs,
+                    wasPlayingOverride = wasPlaying,
+                    replacementItem = replacementItem,
+                )
+            },
+        )
+    }
+
+    private suspend fun handleSongReplaced(
+        sourceId: String,
+        songId: String,
+        preservePosition: Boolean,
+        reloadIfPlaying: Boolean,
+    ): Boolean = executeSongReplaced(
+        sourceId = sourceId,
+        songId = songId,
+        preservePosition = preservePosition,
+        reloadIfPlaying = reloadIfPlaying,
+        loadContext = { loadRewriteContext(sourceId, setOf(songId)) },
+        snapshotItems = { List(player.mediaItemCount, player::getMediaItemAt) },
+        currentIndex = { player.currentMediaItemIndex },
+        currentItem = { player.currentMediaItem },
+        capturePlayback = ::capturePlaybackState,
+        applyNonCurrent = ::applyQueueRewrites,
+        reloadCurrent = { entryId, keepPos, startMs, wasPlaying, replacementItem ->
+            reloadFresh(
+                entryId = entryId,
+                preservePosition = keepPos,
+                startMsOverride = startMs,
+                wasPlayingOverride = wasPlaying,
+                replacementItem = replacementItem,
+            )
+        },
+    )
+
     private fun restartFresh(entryId: String): Boolean {
         val item = player.currentMediaItem?.takeIf { it.entryId == entryId } ?: return false
         val ref = item.localConfiguration?.uri?.toString()?.let(::parseStreamUri) ?: return false
+        val remote = player.remote
+        if (remote == null && local.currentMediaItem?.entryId != entryId) return false
         streams.restarted(entryId)
+        playbackReporter.onRestart(item)
         reopened = null
         profiles.forget(listOf(ref.serverId))
-        val remote = player.remote
-        if (remote != null) {
-            remote.stop()
-            remote.seekTo(0)
-            remote.prepare()
-            remote.play()
-            return true
+        return playbackReporter.whileRestarting {
+            if (remote != null) {
+                remote.stop()
+                remote.seekTo(0)
+                remote.prepare()
+                remote.play()
+                true
+            } else {
+                local.restartFresh(entryId) { streams.dropSaved(ref) }
+            }
         }
-        return local.restartFresh(entryId) { streams.dropSaved(ref) }
     }
 
     // Tells the version drops what the phone's player plays now: the song
@@ -656,6 +1009,9 @@ class OctoPlaybackService : MediaLibraryService() {
         legacy.bringParked(name)
         val saved = window.readSaved(name) ?: return
         if (!window.restore(saved, name)) return
+        shuffleOn.value = player.shuffleModeEnabled
+        repeatMode.value = player.repeatMode
+        grantPlayingArtAndAwait()
         // A station waits unopened: Play joins it live.
         if (player.currentMediaItem?.mediaId?.let(::isRadio) != true) player.prepare()
         serverQueue.restored(window.serverView())
@@ -708,6 +1064,7 @@ class OctoPlaybackService : MediaLibraryService() {
 
         // What plays stops and counts, casting ends, and the player is empty.
         private fun empty() {
+            if (::playbackReporter.isInitialized) playbackReporter.stop()
             if (player.mediaItemCount == 0) return
             tracker.flush()
             positionSaver?.cancel()
@@ -729,6 +1086,7 @@ class OctoPlaybackService : MediaLibraryService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             reopened = null
+            waitingForConnection = false
             tellPlaying()
             val endedStation = lastId?.takeIf(::isRadio)
             val endedAt = lastIndex
@@ -748,6 +1106,7 @@ class OctoPlaybackService : MediaLibraryService() {
             }
             currentId.value = mediaItem?.mediaId
             updateStationOnAir()
+            grantPlayingArt()
             saveQueue()
             widgets.show(player)
             queueChangedForServer()
@@ -757,11 +1116,13 @@ class OctoPlaybackService : MediaLibraryService() {
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
+            this@OctoPlaybackService.repeatMode.value = repeatMode
             stationRefill.check()
             autoplay.check()
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            shuffleOn.value = shuffleModeEnabled
             stationRefill.check()
             autoplay.check()
         }
@@ -801,6 +1162,14 @@ class OctoPlaybackService : MediaLibraryService() {
                 player.pause()
                 return
             }
+            // Offline on a streamed song: pause in place and wait for the
+            // connection to come back instead of skipping through the queue.
+            if (playbackErrorAction(error, streams.online()) == PlaybackErrorAction.WaitOffline) {
+                waitingForConnection = true
+                player.pause()
+                feedback.show(WAITING_FOR_CONNECTION)
+                return
+            }
             failedInARow++
             val title = player.currentMediaItem?.mediaMetadata?.title?.toString()?.takeIf(String::isNotBlank) ?: "a song"
             val why = playFailureWords(error, player.currentMediaItem?.mediaId.orEmpty().let { isFind(it) && it !in owned })
@@ -823,7 +1192,10 @@ class OctoPlaybackService : MediaLibraryService() {
             updateStationOnAir()
             if (playbackState == Player.STATE_READY) {
                 failedInARow = 0
+                waitingForConnection = false
                 learnLength()
+            } else if (playbackState == Player.STATE_ENDED) {
+                learnLength(ended = true)
             }
             // Equalizer apps let go once the music has stopped, not at a pause.
             if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED || player.isRemote) audioSession.close()
@@ -837,6 +1209,7 @@ class OctoPlaybackService : MediaLibraryService() {
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            grantPlayingArt()
             queueChanged.tryEmit(Unit)
             queueChangedForServer()
             stationRefill.check()
@@ -847,6 +1220,7 @@ class OctoPlaybackService : MediaLibraryService() {
 
         // A pause keeps the server's copy of the queue exact.
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) waitingForConnection = false
             if (!playWhenReady) queueChangedForServer(paused = true)
             updateStationOnAir()
         }
@@ -872,6 +1246,166 @@ class OctoPlaybackService : MediaLibraryService() {
                 saveQueue()
             }
         }
+    }
+
+    private fun retuneActiveRadio(targetPercent: Int, overridePercent: Int?) {
+        val session = radioSessions.session.value ?: return
+        val activeQueueId = window.queueId
+        if (activeQueueId == 0L || (session.queueId != 0L && session.queueId != activeQueueId)) {
+            radioSessions.clearIfQueueChanged(activeQueueId)
+            return
+        }
+        val clampedTarget = clampDiscoveryPercent(targetPercent)
+        val clampedOverride = overridePercent?.let(::clampDiscoveryPercent)
+        if (!session.needsRetune(clampedTarget)) {
+            if (session.overridePercent != clampedOverride) {
+                radioSessions.setOverride(session.sessionId, clampedOverride)
+            }
+            return
+        }
+        val retuneGen = radioSessions.markRetuning(session.sessionId, clampedOverride) ?: return
+        autoplay.check()
+        val around = radioSessions.activeAround
+        val job = scope.launch {
+            try {
+                val currentPrefs = playerSettings.prefs.first()
+                val effectiveTarget = effectiveDiscoveryPercent(currentPrefs.radioDiscoveryPercent, clampedOverride, currentPrefs.libraryOnly)
+                val isAutoplay = session.kind == RadioSessionKind.AutoplayRadio
+                val expectedSource = QueueSource.Played(session.sourceName.ifEmpty { null })
+                val sourceWord = if (isAutoplay) QueueSource.Autoplay.encoded() else expectedSource.encoded()
+                val isReplaceable: (MediaItem) -> Boolean = if (isAutoplay) {
+                    { it.isAutoplay }
+                } else {
+                    { it.queueSource == expectedSource || it.isAutoplay }
+                }
+                val currentIdx = player.currentMediaItemIndex
+                val timeline = player.currentTimeline
+                val shuffled = player.shuffleModeEnabled
+                val playedIds = ArrayList<String>()
+                if (!timeline.isEmpty && currentIdx in 0 until player.mediaItemCount) {
+                    var p = timeline.getPreviousWindowIndex(currentIdx, Player.REPEAT_MODE_OFF, shuffled)
+                    while (p != C.INDEX_UNSET) {
+                        playedIds += player.getMediaItemAt(p).mediaId
+                        p = timeline.getPreviousWindowIndex(p, Player.REPEAT_MODE_OFF, shuffled)
+                    }
+                    playedIds.reverse()
+                    playedIds += player.getMediaItemAt(currentIdx).mediaId
+                }
+                val upcomingItems = ArrayList<MediaItem>()
+                if (!timeline.isEmpty && currentIdx in 0 until player.mediaItemCount) {
+                    var u = timeline.getNextWindowIndex(currentIdx, Player.REPEAT_MODE_OFF, shuffled)
+                    while (u != C.INDEX_UNSET) {
+                        upcomingItems += player.getMediaItemAt(u)
+                        u = timeline.getNextWindowIndex(u, Player.REPEAT_MODE_OFF, shuffled)
+                    }
+                }
+                val partition = partitionUpcomingForRetune(upcomingItems, isReplaceable)
+                val beforeIds = (playedIds + partition.leadingPinned.map { it.mediaId }).takeLast(30)
+                val pinnedIds = (playedIds + partition.leadingPinned.map { it.mediaId } + partition.trailingPinned.map { it.mediaId }).toHashSet()
+                val desiredCount = if (isAutoplay) AUTOPLAY_BATCH else RADIO_LENGTH
+
+                val seeds = withContext(Dispatchers.IO) {
+                    val base = builds.radioSeeds(session.seedId, around)
+                    if (isAutoplay && base.isNotEmpty()) {
+                        val anchorIds = playedIds.filter { it != session.seedId }.takeLast(10).reversed()
+                        val own = queue.db.dao().tracksByIdsUnordered(anchorIds).associateBy { it.id }
+                        (base + anchorIds.mapNotNull(own::get)).distinctBy { it.id }
+                    } else {
+                        base
+                    }
+                }
+                if (seeds.isEmpty()) {
+                    radioSessions.clearRetuningIfCurrent(session.sessionId, retuneGen)
+                    return@launch
+                }
+
+                var cache = session.cache
+                val seed = seeds.first()
+                if (cache.needsOutsideFetch(effectiveTarget)) {
+                    libraryRadio.fetchSuggestions(seed, effectiveTarget)?.let { (outside, library) ->
+                        cache = cache.recordServerFetch(effectiveTarget, outside, library) { it.id }
+                    }
+                }
+                if (cache.needsLibraryFetch(effectiveTarget)) {
+                    libraryRadio.fetchSuggestions(seed, 0)?.let { (outside, library) ->
+                        cache = cache.recordServerFetch(0, outside, library) { it.id }
+                    }
+                }
+
+                val latest = radioSessions.session.value
+                if (latest == null || latest.sessionId != session.sessionId || latest.retuneGen != retuneGen) return@launch
+
+                val excludedSet = (session.excludeIds + pinnedIds).toHashSet()
+                val excluded: suspend (List<String>) -> Set<String> = { ids ->
+                    val base = ids.filterTo(HashSet()) { it in excludedSet }
+                    if (around is RadioAround.Album) base + builds.albumMembers(around.albumId, ids) else base
+                }
+                val mix = libraryRadio.songsLikeDetailed(
+                    seeds = seeds,
+                    count = desiredCount,
+                    excluded = excluded,
+                    before = beforeIds,
+                    overridePercent = effectiveTarget,
+                    preloadedSuggested = cache.suggestionsFor(effectiveTarget) { it.id },
+                )
+
+                val stillCurrent = radioSessions.session.value
+                if (stillCurrent == null || stillCurrent.sessionId != session.sessionId || stillCurrent.retuneGen != retuneGen) return@launch
+
+                val wasEnded = player.playbackState == Player.STATE_ENDED
+                val replaced = window.replaceRadioUpcoming(
+                    expectedQueueId = activeQueueId,
+                    isReplaceable = isReplaceable,
+                    newTrackIds = mix.ids,
+                    source = sourceWord,
+                    autoplay = isAutoplay,
+                    isStillValid = {
+                        radioSessions.session.value?.let {
+                            it.sessionId == session.sessionId && it.retuneGen == retuneGen
+                        } == true
+                    },
+                )
+                if (!replaced) {
+                    radioSessions.clearRetuningIfCurrent(session.sessionId, retuneGen)
+                    return@launch
+                }
+
+                val notice = radioShortfallNotice(effectiveTarget, mix.ids.size, desiredCount)
+                radioSessions.updateAfterRetune(
+                    sessionId = session.sessionId,
+                    retuneGen = retuneGen,
+                    targetPercent = effectiveTarget,
+                    cache = cache,
+                    shortfallNotice = notice,
+                )
+                if (mix.ids.isEmpty() && notice != null) {
+                    feedback.show(notice)
+                }
+                if (wasEnded && mix.ids.isNotEmpty()) {
+                    val nextIndex = player.currentTimeline.getNextWindowIndex(
+                        player.currentMediaItemIndex,
+                        Player.REPEAT_MODE_OFF,
+                        player.shuffleModeEnabled,
+                    )
+                    if (nextIndex != C.INDEX_UNSET) {
+                        player.seekTo(nextIndex, 0L)
+                        player.play()
+                    }
+                }
+                Log.i("Octo", "radio: retuned session=${session.sessionId} gen=$retuneGen target=$effectiveTarget picks=${mix.ids.size}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: TotalsFailed) {
+                radioSessions.clearRetuningIfCurrent(session.sessionId, retuneGen)
+                feedback.show(e.words)
+            } catch (e: Exception) {
+                Log.w("Octo", "radio: retune failed: ${e.javaClass.simpleName}")
+                radioSessions.clearRetuningIfCurrent(session.sessionId, retuneGen)
+            } finally {
+                autoplay.check()
+            }
+        }
+        radioSessions.trackRetuneJob(job)
     }
 
     // What a car or the app is told when a choice does not play, in the
@@ -941,18 +1475,20 @@ class OctoPlaybackService : MediaLibraryService() {
             // Controllers on the old interfaces are accepted at once: a car or
             // assistant on the old browser waits for this answer on the main thread.
             if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                if (controller.packageName in carPackages) grantPlayingArt(controller.packageName)
                 return Futures.immediateFuture(accepted(session, controller))
             }
             // The app connects only once the saved queue is back, so it never
             // mistakes a player still restoring for an empty one.
             return scope.future {
                 restored.await()
+                if (controller.packageName in carPackages) grantPlayingArtAndAwait(controller.packageName)
                 accepted(session, controller)
             }
         }
 
-        private fun accepted(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult =
-            ConnectionResult.AcceptedResultBuilder(session, controller)
+        private fun accepted(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {
+            return ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(sessionCommands())
                 .apply {
                     if (session.isMediaNotificationController(controller) && stationOnAir.value) {
@@ -962,6 +1498,7 @@ class OctoPlaybackService : MediaLibraryService() {
                     }
                 }
                 .build()
+        }
 
         override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
             val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
@@ -983,7 +1520,12 @@ class OctoPlaybackService : MediaLibraryService() {
                 DOWNLOAD -> downloadCurrent()
                 CLOSE -> close()
                 // A station stops, and lets its stream go.
-                STOP -> player.pause()
+                STOP -> {
+                    waitingForConnection = false
+                    player.pause()
+                }
+                SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+                REPEAT -> player.repeatMode = nextRepeatMode(player.repeatMode)
                 // A list played or added by what it is; answered once it plays
                 // or was refused, or once the add is in.
                 PLAY_LIST -> return scope.future {
@@ -1004,7 +1546,6 @@ class OctoPlaybackService : MediaLibraryService() {
                     val list = args.getLong(ARG_LIST, 0)
                     if (list != 0L) window.removeList(list) else args.getLongArray(ARG_ENTRIES)?.let { window.removeEntries(it.toList()) }
                 }
-                // A version picked in the app: only the app itself may ask.
                 RESTART_FRESH -> {
                     if (controller.packageName != packageName) {
                         return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
@@ -1012,6 +1553,56 @@ class OctoPlaybackService : MediaLibraryService() {
                     val entry = args.getString(ARG_ENTRY_KEY)
                     val done = entry != null && restartFresh(entry)
                     return Futures.immediateFuture(SessionResult(if (done) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE))
+                }
+                RELOAD_FIXED_SONG -> {
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    val sourceId = args.getString(ARG_SOURCE_ID)
+                    val songId = args.getString(ARG_SONG_ID)
+                    if (sourceId.isNullOrBlank() || songId.isNullOrBlank()) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                    }
+                    val preservePosition = args.getBoolean(ARG_PRESERVE_POSITION, false)
+                    val reloadIfPlaying = args.getBoolean(ARG_RELOAD_IF_PLAYING, true)
+                    return scope.future {
+                        restored.await()
+                        val ok = handleSongReplaced(sourceId, songId, preservePosition, reloadIfPlaying)
+                        SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE)
+                    }
+                }
+                RETUNE_RADIO -> {
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    val requested = clampDiscoveryPercent(args.getInt(ARG_DISCOVERY_PERCENT, DEFAULT_RADIO_DISCOVERY_PERCENT))
+                    scope.launch {
+                        val currentPrefs = playerSettings.prefs.first()
+                        val target = effectiveDiscoveryPercent(currentPrefs.radioDiscoveryPercent, requested, currentPrefs.libraryOnly)
+                        retuneActiveRadio(target, overridePercent = requested)
+                    }
+                }
+                SAVE_RADIO_DEFAULT -> {
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    val overridePct = radioSessions.session.value?.overridePercent
+                    if (overridePct != null) {
+                        scope.launch {
+                            playerSettings.setRadioDiscoveryPercent(overridePct)
+                            radioSessions.onSavedAsDefault(overridePct)
+                        }
+                    }
+                }
+                APPLY_GLOBAL_RADIO -> {
+                    if (controller.packageName != packageName) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    scope.launch {
+                        val currentPrefs = playerSettings.prefs.first()
+                        val target = effectiveDiscoveryPercent(currentPrefs.radioDiscoveryPercent, null, currentPrefs.libraryOnly)
+                        retuneActiveRadio(target, overridePercent = null)
+                    }
                 }
                 START_RADIO -> return scope.future { startRadio(args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID)) }
                 PLAY_NEXT_ITEM -> return scope.future { playNextFromCar(args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID)) }
@@ -1106,6 +1697,7 @@ class OctoPlaybackService : MediaLibraryService() {
             restored.await()
             // The queue is back already: it plays as it is.
             if (player.mediaItemCount > 0) {
+                pendingColdResumeIds = null
                 val items = List(player.mediaItemCount, player::getMediaItemAt)
                 val index = player.currentMediaItemIndex.coerceAtLeast(0)
                 return@future if (isForPlayback) {
@@ -1116,17 +1708,46 @@ class OctoPlaybackService : MediaLibraryService() {
             }
             legacy.importSources()
             legacy.bringParked(accountInUse())
-            val saved = window.readSaved(accountInUse()) ?: throw UnsupportedOperationException("Nothing to resume")
-            // The saved window, the saved song where it was left, or the
-            // queue's first song from its start.
-            val byQk = saved.rows.sortedWith(compareBy({ it.qk }, { it.entry }))
-            val items = byQk.mapNotNull { saved.items[it.entry] }
-            val index = byQk.indexOfFirst { it.entry == saved.start }.coerceAtLeast(0)
-            if (isForPlayback) {
-                MediaItemsWithStartPosition(items, index, saved.positionMs)
+            val saved = window.readSaved(accountInUse())
+            val rows = saved?.rows
+                ?.sortedWith(compareBy({ it.qk }, { it.entry }))
+                ?.mapNotNull { row -> saved.items[row.entry]?.let { row to it } }
+                .orEmpty()
+            if (saved != null && rows.isNotEmpty()) {
+                pendingColdResumeIds = null
+                val items = rows.map { it.second }
+                val index = rows.indexOfFirst { it.first.entry == saved.start }.coerceAtLeast(0)
+                return@future if (isForPlayback) {
+                    MediaItemsWithStartPosition(items, index, saved.positionMs)
+                } else {
+                    // The media controls only need the song to show.
+                    MediaItemsWithStartPosition(listOf(items[index]), 0, saved.positionMs)
+                }
+            }
+            // No saved queue to resume: fall back cleanly to shuffling downloaded
+            // music when offline, or the library when online (matching iOS). Reuse
+            // the ids picked during preview (`isForPlayback = false`) so pressing
+            // Play starts the exact track shown on the resumption card.
+            val fallbackIds = if (isForPlayback) {
+                pendingColdResumeIds?.takeIf { it.isNotEmpty() }?.also { pendingColdResumeIds = null }
+                    ?: selectColdResumeIds(
+                        online = streams.online(),
+                        offlineIds = { catalog.randomOfflineTrackIds(COLD_RESUME_LIMIT) },
+                        libraryIds = { catalog.randomTrackIds(COLD_RESUME_LIMIT) },
+                    )
             } else {
-                // The media controls only need the song to show.
-                MediaItemsWithStartPosition(listOf(items[index]), 0, saved.positionMs)
+                selectColdResumeIds(
+                    online = streams.online(),
+                    offlineIds = { catalog.randomOfflineTrackIds(COLD_RESUME_LIMIT) },
+                    libraryIds = { catalog.randomTrackIds(COLD_RESUME_LIMIT) },
+                ).also { pendingColdResumeIds = it.takeIf { ids -> ids.isNotEmpty() } }
+            }
+            val fallback = if (fallbackIds.isEmpty()) emptyList() else playable.items(fallbackIds)
+            if (fallback.isEmpty()) throw UnsupportedOperationException("Nothing to resume")
+            if (isForPlayback) {
+                MediaItemsWithStartPosition(fallback, 0, 0L)
+            } else {
+                MediaItemsWithStartPosition(listOf(fallback.first()), 0, 0L)
             }
         }
 
@@ -1190,10 +1811,16 @@ class OctoPlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             mediaId: String,
         ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
-            val item = withContext(Dispatchers.Default) {
-                car.lookup(mediaId, rootLimits[browser]?.takeIf { it > 0 })?.also { grants.grant(browser.packageName, car.artworkUris(listOf(it))) }
-            } ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-            LibraryResult.ofItem(item, null)
+            try {
+                val item = withContext(Dispatchers.Default) {
+                    car.lookup(mediaId, rootLimits[browser]?.takeIf { it > 0 })?.also { grants.grant(browser.packageName, car.artworkUris(listOf(it))) }
+                } ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                LibraryResult.ofItem(item, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LibraryResult.ofError(SessionError(SessionError.ERROR_IO, car.browseWords(mediaId, e)))
+            }
         }
 
         // Any list a car can open is taken at once, without asking anything
@@ -1268,6 +1895,14 @@ class OctoPlaybackService : MediaLibraryService() {
         }
     }
 }
+
+// What drives the notification and Android Auto extra transport buttons.
+private data class ButtonState(
+    val heart: NotificationHeart,
+    val onAir: Boolean,
+    val shuffle: Boolean,
+    val repeatMode: Int,
+)
 
 // A choice that does not play: its future fails, so nothing changes.
 private class CarPlayRefused(words: String) : Exception(words)

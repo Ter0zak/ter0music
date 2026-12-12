@@ -57,6 +57,7 @@ final class Launch {
     @ObservationIgnored private var activeSeen = false
     @ObservationIgnored private var libraryOnScreen = false
     @ObservationIgnored private var activeNoted = false
+    @ObservationIgnored private var safeStartPending = false
     private let started = ContinuousClock.now
 
     private static let log = Logger(subsystem: "app.winters.octo", category: "drive")
@@ -65,6 +66,8 @@ final class Launch {
         Diagnostics.shared.start()
         MemoryRelief.shared.startSampling()
         Diagnostics.shared.phase(.`init`)
+        safeStartPending = LaunchRecord.needsSafeStart(LaunchRecord.read(DiagnosticsFiles.launch) ?? [],
+                                                       excludingPid: ProcessInfo.processInfo.processIdentifier)
         let shell = Self.driveShell()
         gate = Gate(shell: shell, effects: Gate.Effects(
             probe: { [unowned self] startedLocked in self.probe(startedLocked: startedLocked) },
@@ -249,6 +252,14 @@ final class Launch {
         } else {
             noticesTapped.append(to)
         }
+    }
+
+    /// Consumes the safe-start flag once after two or more consecutive instant exits, so the shell
+    /// opens cleanly on Home instead of restoring scene state that may be triggering a launch loop.
+    func consumeSafeStart() -> Bool {
+        guard safeStartPending else { return false }
+        safeStartPending = false
+        return true
     }
 
     /// The library's first frame: the links and tapped notices that came before it, in order.

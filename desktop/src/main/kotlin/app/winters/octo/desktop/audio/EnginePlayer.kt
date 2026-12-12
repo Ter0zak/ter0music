@@ -26,7 +26,7 @@ import app.winters.octo.desktop.player.libraryFormat
 import app.winters.octo.desktop.player.lineupStep
 import app.winters.octo.desktop.player.liveNow
 import app.winters.octo.desktop.player.shownLive
-import app.winters.octo.discovery.knownLengthMs
+import app.winters.octo.discovery.listedLengthMs
 import app.winters.octo.connection.GatewayWords
 import app.winters.octo.playback.PlayFailure
 import app.winters.octo.playback.QueueSource
@@ -111,6 +111,8 @@ class EnginePlayer(
     // changes only override it when the engine stops by itself.
     private var playing = false
     private var buffering = false
+    private var soundPlaying = false
+    private var queueEnded = false
     private var problem: PlayProblem? = null
     private var stopAfter = false
 
@@ -128,6 +130,11 @@ class EnginePlayer(
     // each restart is a new play, and its address says so (see queueItem).
     private val restarts = HashMap<Long, Int>()
 
+    // The server song id and octoPlay token captured when each entry was opened
+    // in `load()`, so mid-play library landing or replaceQueue never shifts the
+    // identity of an already-playing stream.
+    private val playIdentities = HashMap<Long, Pair<String, String>>()
+
     // Entries opened again because the server began sending another file
     // for them mid-song, once a play each: a file that keeps changing fails
     // like any other song that cannot play.
@@ -143,13 +150,21 @@ class EnginePlayer(
     private var moves = 0
 
     // After a jump, news of other songs starting is stale until this one
-    // does (or a moment has passed).
+    // does (or a moment has passed). Stale ticks from the track we explicitly
+    // skipped away from (`skippedFrom`) never revert the skip, and active
+    // buffering does not expire the wait.
     private var expecting: Long? = null
     private var expectingSince = 0L
+    private val skippedFrom = LinkedHashSet<Long>()
 
     // The last position shown for the current entry, for the moment the
     // engine is already heard on the next one before its news arrives.
     private var lastShown = 0L
+
+    // Final known position of the outgoing entry when switching entries or ending,
+    // published once on the transition so PlayReporter reports the exact end pos.
+    private var outgoingPositionMs: Long? = null
+    private var publishedKey: Long? = null
 
     // The output chosen (DEFAULT_OUTPUT follows the system), the devices
     // there are, and the one playing now.
@@ -222,7 +237,7 @@ class EnginePlayer(
         val current = queue.currentEntry ?: return 0
         val here = heard.takeIf { keyOfItem(it.itemId) == current.key }
         val engineMs = measured?.takeIf { it.first == current.key }?.second ?: here?.durationMs
-        return playingLengthMs(knownLengthMs(current.song), engineMs, here?.positionMs?.toLong() ?: 0)
+        return playingLengthMs(listedLengthMs(current.song), engineMs, here?.positionMs?.toLong() ?: 0)
     }
 
     // Takes the engine's length of an entry's song. A listing more than a
@@ -232,10 +247,12 @@ class EnginePlayer(
     // the queue changed.
     private fun learnLength(key: Long?, engineMs: Long?): Boolean {
         val entry = queue.songs.firstOrNull { it.key == key } ?: return false
-        val ms = lengths.learn(entry.song.id, knownLengthMs(entry.song), engineMs) ?: return false
+        val ms = lengths.learn(entry.song.id, listedLengthMs(entry.song), engineMs) ?: return false
         if (!queue.updateSong(entry.song.id) { it.withLengthMs(ms) }) return false
         val current = queue.currentEntry
-        if (current != null && current.key in mirror) engine.replaceQueue(engineOrder().map(::itemOf), mirror.indexOf(current.key))
+        if (current != null && current.key in mirror) {
+            engine.replaceQueue(engineOrder().map { itemOf(it, replaceIdentity = false) }, mirror.indexOf(current.key))
+        }
         return true
     }
 
@@ -243,12 +260,14 @@ class EnginePlayer(
 
     override fun play(songs: List<Song>, start: Int, shuffle: Boolean, source: QueueSource) {
         synchronized(lock) {
+            if (queue.currentEntry != null) outgoingPositionMs = positionLocked(engine.heard())
             // A lineup of stations plays in its own order; the listener's
             // shuffle stays as it was for the songs played after it.
             val lineup = isLineup(songs)
             if (!lineup) this.shuffle = shuffle
             queue.replace(songs.map(lengths::applyTo), start, shuffle && !lineup, source)
             playing = queue.currentEntry != null
+            queueEnded = false
             problem = null
             load(startMs = 0, play = playing)
             publish()
@@ -260,6 +279,7 @@ class EnginePlayer(
             val current = queue.currentEntry ?: return
             if (playing) return
             playing = true
+            queueEnded = false
             if (isRadio(current.song.id)) {
                 // A station joins what is on air now, from a fresh
                 // connection, never from sound held since it stopped.
@@ -286,6 +306,7 @@ class EnginePlayer(
             if (!playing) return
             playing = false
             buffering = false
+            soundPlaying = false
             if (isRadio(queue.currentEntry?.song?.id.orEmpty())) {
                 // A station stops: its stream is let go, and what it named
                 // is no longer on air.
@@ -307,6 +328,7 @@ class EnginePlayer(
         synchronized(lock) {
             if (queue.isLineup()) return step(forward = true)
             val next = queue.nextPosition(if (repeat == RepeatMode.One) RepeatMode.All else repeat) ?: return
+            outgoingPositionMs = positionLocked(engine.heard())
             queue.moveTo(next)
             jump(play = playing)
             publish()
@@ -328,6 +350,7 @@ class EnginePlayer(
                 engine.seek(0)
                 setPending(current.key, 0)
             } else {
+                outgoingPositionMs = at
                 queue.moveTo(back)
                 jump(play = playing)
             }
@@ -350,6 +373,7 @@ class EnginePlayer(
             // A live stream plays on from wherever its station is.
             if (isRadio(current.song.id)) return
             val target = clamp(positionMs, durationMs())
+            queueEnded = false
             engine.seek(target)
             setPending(current.key, target)
             publish()
@@ -358,7 +382,9 @@ class EnginePlayer(
 
     override fun skipTo(key: Long) {
         synchronized(lock) {
+            val prevPos = if (queue.currentEntry != null && queue.currentEntry?.key != key) positionLocked(engine.heard()) else null
             if (!queue.jumpTo(key)) return
+            if (prevPos != null) outgoingPositionMs = prevPos
             playing = true
             jump(play = true)
             publish()
@@ -395,6 +421,23 @@ class EnginePlayer(
 
     override fun clearUpcoming() = edited { queue.clearUpcoming(); false }
 
+    override fun replaceUpcomingMatching(
+        isReplaceable: (QueueEntry) -> Boolean,
+        replacement: List<Song>,
+        source: QueueSource,
+    ) = edited {
+        val heardKey = keyOfItem(engine.heard().itemId)
+        val currentKey = queue.currentEntry?.key
+        val pinned = if (heardKey != null && heardKey != currentKey) setOf(heardKey) else emptySet()
+        queue.replaceUpcomingMatching(
+            isReplaceable = isReplaceable,
+            replacement = replacement.map(lengths::applyTo),
+            source = source,
+            pinnedKeys = pinned,
+        )
+        false
+    }
+
     override fun removePlayed() = edited { queue.removePlayed(); false }
 
     override fun undo(): Boolean {
@@ -411,6 +454,7 @@ class EnginePlayer(
             if (change()) {
                 if (queue.currentEntry == null) {
                     playing = false
+                    soundPlaying = false
                     load(startMs = 0, play = false)
                 } else {
                     jump(play = playing)
@@ -424,9 +468,12 @@ class EnginePlayer(
 
     override fun clear() {
         synchronized(lock) {
+            if (queue.currentEntry != null) outgoingPositionMs = positionLocked(engine.heard())
             queue.clear()
             playing = false
             buffering = false
+            soundPlaying = false
+            queueEnded = false
             stopAfter = false
             load(startMs = 0, play = false)
             publish()
@@ -518,6 +565,8 @@ class EnginePlayer(
             queue.restore(saved.songs.map(lengths::applyTo), saved.order, saved.index, saved.shuffle, saved.sources)
             playing = false
             buffering = false
+            soundPlaying = false
+            queueEnded = false
             stopAfter = false
             problem = null
             engine.setStopAfterCurrent(false)
@@ -556,18 +605,58 @@ class EnginePlayer(
             reopened.remove(current.key)
             profiles?.forgetEntry(current.key)
             playing = true
+            soundPlaying = false
+            queueEnded = false
             problem = null
             load(startMs = 0, play = true)
             publish()
         }
     }
 
-    // The songs' kept profiles go; the playing entry and the next are asked
-    // about again.
+    override fun reloadCurrent(preservePosition: Boolean) {
+        val heard = engine.heard()
+        synchronized(lock) {
+            val current = queue.currentEntry ?: return
+            if (isRadio(current.song.id)) return
+            val wasPlaying = playing
+            val savedPosMs = positionLocked(heard)
+            restarts[current.key] = (restarts[current.key] ?: 0) + 1
+            reopened.remove(current.key)
+            profiles?.forgetEntry(current.key)
+            decoded = decoded?.takeUnless { it.first == current.key }
+            measured = measured?.takeUnless { it.first == current.key }
+            soundPlaying = false
+            queueEnded = false
+            problem = null
+            load(startMs = if (preservePosition) savedPosMs else 0L, play = wasPlaying)
+            publish()
+        }
+    }
+
     override fun filesChanged(ids: Set<String>?) {
-        val profiles = profiles ?: return
-        profiles.forget(ids)
-        synchronized(lock) { askProfiles() }
+        profiles?.forget(ids)
+        synchronized(lock) {
+            val current = queue.currentEntry
+            if (current != null && current.key in mirror && (ids == null || ids.isNotEmpty())) {
+                val bumpedKeys = HashSet<Long>()
+                for (entry in queue.songs) {
+                    if (entry.key == current.key) continue
+                    val matches = ids == null ||
+                        entry.song.id in ids ||
+                        playIdentities[entry.key]?.first?.let { it in ids } == true ||
+                        sources.serverIdOf(entry.song)?.let { it in ids } == true
+                    if (matches) {
+                        restarts[entry.key] = (restarts[entry.key] ?: 0) + 1
+                        reopened.remove(entry.key)
+                        bumpedKeys += entry.key
+                    }
+                }
+                if (bumpedKeys.isNotEmpty()) {
+                    engine.replaceQueue(engineOrder().map { itemOf(it, replaceIdentity = it.key in bumpedKeys) }, mirror.indexOf(current.key))
+                }
+            }
+            askProfiles()
+        }
     }
 
     // The repeat the engine plays by: the listener's, and off while a
@@ -602,12 +691,14 @@ class EnginePlayer(
     // at the current one.
     private fun load(startMs: Long, play: Boolean) {
         lastStarted = null
+        soundPlaying = false
+        queueEnded = false
         val current = queue.currentEntry
         if (current == null) {
             mirror = emptyList()
             forgetGone()
             pending = null
-            expecting = null
+            clearExpecting()
             engine.load(emptyList(), 0, 0, false)
             return
         }
@@ -621,7 +712,7 @@ class EnginePlayer(
             mirror = emptyList()
             forgetGone()
             pending = null
-            expecting = null
+            clearExpecting()
             lastShown = 0
             engine.load(emptyList(), 0, 0, false)
             return
@@ -631,8 +722,8 @@ class EnginePlayer(
         forgetGone()
         // A live stream starts where its station is.
         val start = if (live) 0 else startMs
-        engine.load(ordered.map(::itemOf), mirror.indexOf(current.key), start, play)
-        expect(current.key)
+        engine.load(ordered.map { itemOf(it, replaceIdentity = true) }, mirror.indexOf(current.key), start, play)
+        expect(current.key, from = publishedKey)
         setPending(current.key, start)
         askProfiles()
     }
@@ -645,10 +736,12 @@ class EnginePlayer(
         val index = mirror.indexOf(current.key)
         if (index < 0) return load(startMs = 0, play = play)
         lastStarted = null
+        soundPlaying = false
+        queueEnded = false
         syncRepeat()
         engine.skipTo(index)
         if (play) engine.play()
-        expect(current.key)
+        expect(current.key, from = publishedKey)
         setPending(current.key, 0)
         syncQueue()
         askProfiles()
@@ -667,7 +760,7 @@ class EnginePlayer(
         val ordered = engineOrder()
         val keys = ordered.map { it.key }
         if (keys == mirror) return
-        engine.replaceQueue(ordered.map(::itemOf), keys.indexOf(current.key))
+        engine.replaceQueue(ordered.map { itemOf(it, replaceIdentity = false) }, keys.indexOf(current.key))
         mirror = keys
         askProfiles()
     }
@@ -679,6 +772,7 @@ class EnginePlayer(
         val held = queue.heldKeys
         restarts.keys.retainAll(held)
         reopened.retainAll(held)
+        playIdentities.keys.retainAll(held)
     }
 
     // The playing entry and the one after it get their profiles, so a
@@ -709,15 +803,44 @@ class EnginePlayer(
     private fun positionMsLocked(): Long = pending?.ms ?: lastShown
 
     // An entry as the engine takes it, its address naming this play of it.
-    private fun itemOf(entry: QueueEntry) = queueItem(entry, sources, restarts[entry.key] ?: 0)
+    private fun itemOf(entry: QueueEntry, replaceIdentity: Boolean): app.winters.octo.audio.QueueItem {
+        val address = sources.addressOf(entry, restarts[entry.key] ?: 0)
+        val id = address?.playId
+        val token = address?.playToken
+        if (replaceIdentity) {
+            if (id != null && token != null) {
+                playIdentities[entry.key] = id to token
+            } else {
+                playIdentities.remove(entry.key)
+            }
+        } else if (id != null && token != null) {
+            playIdentities.putIfAbsent(entry.key, id to token)
+        }
+        return queueItem(entry, address)
+    }
 
-    private fun expect(key: Long) {
+    private fun expect(key: Long, from: Long? = null) {
+        expecting?.takeIf { it != key }?.let { skippedFrom.add(it) }
+        from?.takeIf { it != key }?.let { skippedFrom.add(it) }
+        skippedFrom.remove(key)
         expecting = key
         expectingSince = clock()
     }
 
+    private fun clearExpecting() {
+        expecting = null
+        skippedFrom.clear()
+    }
+
     // A jump's song is awaited, and not for so long that it never came.
-    private fun stillExpecting(): Boolean = expecting != null && clock() - expectingSince < EXPECT_MS
+    // Late events from any outgoing track we skipped away from never snap the
+    // UI back, and active buffering keeps waiting for position ticks while the
+    // stream opens.
+    private fun stillExpecting(candidateKey: Long? = null, extendWhileBuffering: Boolean = true): Boolean {
+        if (expecting == null) return false
+        if (candidateKey != null && candidateKey in skippedFrom) return true
+        return (extendWhileBuffering && buffering) || clock() - expectingSince < EXPECT_MS
+    }
 
     private fun setPending(key: Long, ms: Long) {
         moves++
@@ -739,21 +862,42 @@ class EnginePlayer(
                     if (entry != null) info?.durationMs?.toLong()?.let { measured = entry.key to it }
                     learnLength(key, info?.durationMs?.toLong())
                     started(key)
+                    if (queue.currentEntry?.key == key && playing && !buffering) {
+                        soundPlaying = true
+                    }
                 }
                 is EngineEvent.TrackEnded -> if (event.reason == EndReason.FINISHED) {
                     val key = keyOfItem(event.itemId)
+                    if (key == queue.currentEntry?.key) {
+                        val finalPos = maxOf(lastShown, durationMs().takeIf { it > 0 } ?: 0L)
+                        outgoingPositionMs = finalPos
+                    }
                     if (queue.songs.any { it.key == key }) ended++
                     finished(key)
                 }
-                is EngineEvent.Buffering -> buffering = playing
+                is EngineEvent.Buffering -> {
+                    buffering = playing
+                    soundPlaying = false
+                }
                 is EngineEvent.Ready -> buffering = false
                 is EngineEvent.StateChanged -> when (event.state) {
-                    PlaybackState.BUFFERING -> buffering = playing
-                    else -> buffering = false
+                    PlaybackState.BUFFERING -> {
+                        buffering = playing
+                        soundPlaying = false
+                    }
+                    PlaybackState.PLAYING -> buffering = false
+                    else -> {
+                        buffering = false
+                        soundPlaying = false
+                    }
                 }
                 EngineEvent.QueueEnded -> {
+                    val endPos = maxOf(lastShown, positionLocked(engine.heard()))
+                    outgoingPositionMs = maxOf(outgoingPositionMs ?: 0L, endPos)
                     playing = false
                     buffering = false
+                    soundPlaying = false
+                    queueEnded = true
                     stopAfter = false
                 }
                 is EngineEvent.Error -> {
@@ -765,8 +909,9 @@ class EnginePlayer(
                     if (event.kind == ErrorKind.FILE_CHANGED && failed != null && failed.key == current && reopened.add(failed.key)) {
                         load(startMs = positionLocked(engine.heard()), play = playing)
                     } else {
+                        if (failed == null || failed.key == current) soundPlaying = false
                         problem = PlayProblem(plainWords(event.kind, failed?.song?.isExternal == true), failed?.song, event.message.takeIf(String::isNotBlank))
-                        if (keyOfItem(event.itemId) == expecting) expecting = null
+                        if (event.itemId == null || keyOfItem(event.itemId) == expecting) clearExpecting()
                     }
                 }
                 is EngineEvent.StreamTitle -> {
@@ -781,15 +926,27 @@ class EnginePlayer(
                     // word at the start, when it gave one, stands.
                     val heard = engine.heard().takeIf { keyOfItem(it.itemId) == key }
                     val corrected = learnLength(key, measured?.takeIf { it.first == key }?.second ?: heard?.durationMs)
-                    when {
-                        key == expecting -> expecting = null
+                    if (key == queue.currentEntry?.key && pending == null) {
+                        lastShown = clamp(event.positionMs.toLong(), if (heard != null) durationMs(heard) else durationMs())
+                    }
+                    val stateMoved = when {
+                        key == expecting -> {
+                            clearExpecting()
+                            true
+                        }
                         // Heard on another song with no word of it
                         // starting, and nothing awaited (or the song a
                         // jump went for never came): follow it.
-                        key != queue.currentEntry?.key && !stillExpecting() -> started(key)
-                        corrected || (heard != null && durationMs(heard) != _state.value.durationMs) -> Unit
-                        else -> return
+                        key != queue.currentEntry?.key && !stillExpecting(key) -> {
+                            started(key)
+                            true
+                        }
+                        corrected || (heard != null && durationMs(heard) != _state.value.durationMs) -> true
+                        else -> false
                     }
+                    val becameAudible = key == queue.currentEntry?.key && playing && !buffering && !soundPlaying
+                    if (becameAudible) soundPlaying = true
+                    if (!stateMoved && !becameAudible) return
                 }
                 // How the next song will follow, for checking blends in the field.
                 is EngineEvent.TransitionPlanned -> {
@@ -815,12 +972,15 @@ class EnginePlayer(
         if (key == null || queue.songs.none { it.key == key }) return
         val waiting = expecting
         if (waiting != null && key != waiting) {
-            if (stillExpecting()) return
+            if (stillExpecting(key, extendWhileBuffering = false)) return
             // The song a jump went for never came: what is heard wins.
-            expecting = null
+            clearExpecting()
         }
-        if (key == waiting) expecting = null
+        if (key == waiting) clearExpecting()
         if (queue.currentEntry?.key != key) {
+            if (queue.currentEntry != null && outgoingPositionMs == null) {
+                outgoingPositionMs = lastShown
+            }
             queue.jumpTo(key)
             lastShown = 0
         } else if (key == lastStarted && !isRadio(queue.currentEntry?.song?.id.orEmpty())) {
@@ -840,6 +1000,7 @@ class EnginePlayer(
         if (!stopAfter || key != queue.currentEntry?.key) return
         stopAfter = false
         playing = false
+        soundPlaying = false
         val next = if (repeat == RepeatMode.One) queue.current else queue.nextPosition(repeat)
         if (next != null) {
             queue.moveTo(next)
@@ -880,6 +1041,10 @@ class EnginePlayer(
         val outputs = listOf(defaultOutput()) + devices
         val said = streamTitle?.takeIf { it.first == key }
         val live = queue.liveNow(said?.second, said?.third)
+        val identity = key?.let { playIdentities[it] }
+        val transitionOutgoing = if (key != publishedKey || queueEnded) outgoingPositionMs else null
+        publishedKey = key
+        if (key != null && !queueEnded) outgoingPositionMs = null
         _state.value = PlayerState(
             queue = queue.songs,
             // A station shows what it has on air; only the current entry
@@ -906,6 +1071,11 @@ class EnginePlayer(
             canUndo = queue.canUndo,
             moves = moves,
             live = live,
+            soundPlaying = soundPlaying,
+            playId = identity?.first,
+            playToken = identity?.second,
+            queueEnded = queueEnded,
+            outgoingPositionMs = transitionOutgoing,
         )
     }
 

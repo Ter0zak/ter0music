@@ -5,7 +5,6 @@ import app.winters.octo.desktop.secrets.SessionOnlySecrets
 import app.winters.octo.desktop.server.Accounts
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
-import app.winters.octo.radio.RadioDiscovery
 import app.winters.octo.lyrics.OnlineLyrics
 import app.winters.octo.subsonic.Song
 import kotlinx.coroutines.CoroutineScope
@@ -116,7 +115,8 @@ class SongActionsTest {
         waitFor { queueIds().size == 3 }
         assertEquals(listOf("s1", "s7", "s8"), queueIds())
         assertEquals("s1", callsTo("getSimilarSongs2").single().url.queryParameter("id"))
-        assertEquals("50", callsTo("getSimilarSongs2").single().url.queryParameter("count"))
+        assertEquals("100", callsTo("getSimilarSongs2").single().url.queryParameter("count"))
+        assertEquals("50", callsTo("getSimilarSongs2").single().url.queryParameter("octoDiscovery"))
         // Octo answers in its own order of fit, since the app mixes the radio.
         assertEquals("client", callsTo("getSimilarSongs2").single().url.queryParameter("octoMix"))
     }
@@ -125,7 +125,7 @@ class SongActionsTest {
     fun mostlyNewAsksForMoreSongs() {
         server.answer("getSimilarSongs2", """"similarSongs2":{"song":[${songJson("s7", "Seven")}]}""")
         val app = app()
-        app.settings.update { it.copy(playback = it.playback.copy(radioDiscovery = RadioDiscovery.MostlyNew)) }
+        app.settings.update { it.copy(playback = it.playback.copy(radioDiscoveryPercent = 85)) }
         app.startRadio(one)
         waitFor { callsTo("getSimilarSongs2").isNotEmpty() }
         assertEquals("100", callsTo("getSimilarSongs2").single().url.queryParameter("count"))
@@ -138,7 +138,7 @@ class SongActionsTest {
         server.answer("getSimilarSongs2", """"similarSongs2":{"song":[${songJson("y1", "Found")}]}""")
         server.fail("getTopSongs", 70, "Not found")
         val app = app()
-        app.settings.update { it.copy(playback = it.playback.copy(radioDiscovery = RadioDiscovery.LibraryOnly)) }
+        app.settings.update { it.copy(playback = it.playback.copy(radioDiscoveryPercent = 0)) }
         app.startArtistRadio("ar1", "Radiohead")
         waitFor { app.notice != null }
         assertEquals("Couldn't find songs like Radiohead", app.notice)
@@ -191,6 +191,21 @@ class SongActionsTest {
         assertEquals("c", radioSeed(songs)?.id)
         assertEquals("a", radioSeed(listOf(Song("a"), Song("b")))?.id)
         assertNull(radioSeed(emptyList()))
+    }
+
+    @Test
+    fun anAlbumRadioShowsANoticeWhenTheAlbumCannotBeReadOrIsEmpty() {
+        server.fail("getAlbum", 70, "Album not found")
+        val app = app()
+        app.startAlbumRadio("al-missing")
+        waitFor { app.notice != null }
+        assertTrue("expected failure notice, got: ${app.notice}", app.notice!!.startsWith("Couldn't start album radio:"))
+
+        app.notice = null
+        server.answer("getAlbum", """"album":{"id":"al-empty","name":"Empty","song":[]}""")
+        app.startAlbumRadio("al-empty")
+        waitFor { app.notice != null }
+        assertEquals("Couldn't find songs for this album", app.notice)
     }
 
     @Test

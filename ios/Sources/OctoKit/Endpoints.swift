@@ -35,13 +35,18 @@ extension SubsonicClient {
     /// Who the server is and what it can do. `ping` first: a wrong password fails here.
     public func profile() async throws -> ServerProfile {
         let info: ServerInfo = try await get("ping", key: nil)
-        let extensions: [Extension] = info.openSubsonic
-            ? ((try? await get("getOpenSubsonicExtensions", key: "openSubsonicExtensions")) ?? [])
-            : []
+        let extensions: [Extension] = info.openSubsonic ? await openSubsonicExtensions() : []
         return ServerProfile(
             info: info,
             extensions: extensions.flatMap { e in e.versions.map { "\(e.name):\($0)" } }
         )
+    }
+
+    /// The server's extensions, read once more when the first read fails or lists none.
+    private func openSubsonicExtensions() async -> [Extension] {
+        let first: [Extension] = (try? await get("getOpenSubsonicExtensions", key: "openSubsonicExtensions")) ?? []
+        guard first.isEmpty else { return first }
+        return (try? await get("getOpenSubsonicExtensions", key: "openSubsonicExtensions")) ?? []
     }
 
     /// Who an API key belongs to.
@@ -99,11 +104,27 @@ extension SubsonicClient {
         try await get("getStarred2", key: "starred2")
     }
 
+    /// Query parameters for `getSimilarSongs2`: always requests client-mixed pools, plus
+    /// `octoDiscovery=0..100` when supplied and `octoOutsideOnly=true` at 100%.
+    public static func radioQueryParams(songId: String, count: Int = 50, discoveryPercent: Int? = nil) -> [(String, String)] {
+        var params: [(String, String)] = [("id", songId), ("count", "\(count)"), ("octoMix", "client")]
+        if let discoveryPercent {
+            let clamped = clampDiscoveryPercent(discoveryPercent)
+            params.append(("octoDiscovery", "\(clamped)"))
+            if clamped == 100 {
+                params.append(("octoOutsideOnly", "true"))
+            }
+        }
+        return params
+    }
+
     /// Radio from a song: Octo mixes the library with its own suggestions for a client that
     /// mixes them itself (`octoMix=client`); other servers answer with similar songs.
-    public func radio(from songId: String, count: Int = 50) async throws -> [Song] {
+    public func radio(from songId: String, count: Int = 50, discoveryPercent: Int? = nil) async throws -> [Song] {
         let body: SongsBody = try await get(
-            "getSimilarSongs2", [("id", songId), ("count", "\(count)"), ("octoMix", "client")], key: "similarSongs2",
+            "getSimilarSongs2",
+            Self.radioQueryParams(songId: songId, count: count, discoveryPercent: discoveryPercent),
+            key: "similarSongs2",
             timeout: 120)
         return body.song
     }

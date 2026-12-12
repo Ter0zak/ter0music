@@ -43,6 +43,8 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
     var onStateChange: ((DeckState) -> Void)?
     /// The deck measured the song's length.
     var onLengthFound: ((QueueItem, Int) -> Void)?
+    /// The listener sought within the current song (scrubber, lock screen, or previous-to-0).
+    var onSeek: ((Int) -> Void)?
 
     init(sound: SoundProcessor?, scout: Scout?, profiles: ServerProfiles?, lengths: RealLengths,
          keepActive: @escaping @Sendable () -> Bool, streamContext: @escaping @MainActor () -> StreamContext) {
@@ -58,6 +60,9 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
         crossfader = Crossfader(player: self, spare: second, mix: output.mix, sound: sound, scout: scout, profiles: profiles,
                                 lengths: lengths)
         output.onInterruption = { [weak self] began, shouldResume in self?.interruption(began: began, shouldResume: shouldResume) }
+        for each in decks {
+            each.onRetire = { [weak self] in self?.ensureTicking() }
+        }
     }
 
     func streamContext() -> StreamContext { streamContextNow() }
@@ -126,7 +131,21 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
     /// Runs the app's own queue upkeep now, or once a blend under way is over.
     func deferUpkeep(_ write: @escaping () -> Void) { crossfader.deferUpkeep(write) }
 
+    /// Runs a user-initiated queue edit now unless an audible blend is handed over, in which case
+    /// it runs as soon as the outgoing deck finishes fading.
+    func whenNotBlending(_ write: @escaping @MainActor () -> Void) { crossfader.whenNotBlending(write) }
+
     func hasEntry(_ key: String) -> Bool { queue.position(ofEntry: key) != nil }
+
+    /// Every URI currently in the queue or loaded on either deck.
+    var activeUris: Set<String> {
+        var uris = Set(queue.items.map(\.uri))
+        for each in decks {
+            if let uri = each.current?.item.uri { uris.insert(uri) }
+            if let uri = each.following?.item.uri { uris.insert(uri) }
+        }
+        return uris
+    }
 
     // MARK: Where it is
 
@@ -298,6 +317,7 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
         }
         crossfader.songChanged()
         crossfader.followUp()
+        onSeek?(max(0, ms))
     }
 
     /// Plays the song on now again from its start as a new play, a version having been picked for
@@ -318,6 +338,77 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
         let wasPlaying = playWhenReady
         playWhenReady = startOutput()
         loadCurrent(atMs: 0)
+        crossfader.songChanged()
+        crossfader.followUp()
+        onQueueChange?()
+        onSongChange?(.seek)
+        if playWhenReady != wasPlaying { onPlayWhenReadyChange?(playWhenReady, false) }
+        ensureTicking()
+        return true
+    }
+
+    @discardableResult
+    func rewriteQueueItems(
+        matching fixedSongIds: Set<String>,
+        sourceId: String? = nil,
+        reloadMode: FixReloadMode = .none,
+        offlineServerIdsByEntryId: [String: String] = [:]
+    ) -> SongFixReloadPlan {
+        let currentEntryId = queue.currentItem?.entryId
+        let nextEntryId = queue.nextOnEnd.flatMap { queue.items[$0].entryId }
+        let preloadedEntryId = crossfader.loadedEntry
+        let entries = SongFixQueueEntry.resolve(
+            queueItems: queue.items,
+            sourceId: sourceId,
+            offlineServerIdsByEntryId: offlineServerIdsByEntryId
+        )
+        let plan = SongFixReloadPlan.plan(
+            queue: entries,
+            currentEntryId: currentEntryId,
+            nextEntryId: nextEntryId,
+            preloadedEntryId: preloadedEntryId,
+            wasPlaying: playWhenReady && !ended,
+            fixedSongIds: fixedSongIds,
+            reloadMode: reloadMode,
+            sourceId: sourceId
+        )
+        guard !plan.rewrittenEntries.isEmpty else { return plan }
+        let byEntry = Dictionary(uniqueKeysWithValues: plan.rewrittenEntries.map { ($0.entryId, $0) })
+        for idx in queue.items.indices {
+            let key = queue.items[idx].entryId ?? queue.items[idx].id
+            guard let rewrite = byEntry[key] else { continue }
+            queue.update(at: idx) { item in
+                item.uri = rewrite.updatedUri
+            }
+        }
+        for entryId in plan.forgetReadsEntryIds {
+            crossfader.forgetReads(of: entryId)
+        }
+        let followingHit = deck.followingItem.map { byEntry[$0.entryId ?? $0.id] != nil } ?? false
+        if plan.invalidateSpareDeck || followingHit {
+            crossfader.edited(currentBefore: currentEntryId)
+            refreshFollowing()
+            crossfader.followUp()
+        }
+        onQueueChange?()
+        return plan
+    }
+
+    @discardableResult
+    func reloadCurrent(entryId: String, preservePosition: Bool) -> Bool {
+        guard let item = queue.currentItem, item.entryId == entryId, !item.isRadioStation else { return false }
+        let targetMs = preservePosition ? max(0, positionMs) : 0
+        let wasPlaying = playWhenReady && !ended
+        crossfader.interrupt()
+        crossfader.forgetReads(of: entryId)
+        ended = false
+        stoppedAtEnd = false
+        if wasPlaying {
+            playWhenReady = startOutput()
+        } else {
+            playWhenReady = false
+        }
+        loadCurrent(atMs: targetMs)
         crossfader.songChanged()
         crossfader.followUp()
         onQueueChange?()
@@ -485,6 +576,16 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
         changedUnder()
     }
 
+    /// Replaces upcoming radio entries in place without interrupting the currently playing track,
+    /// preserving pinned user tracks and rebuilding Shuffle order. Calls `crossfader.edited` so
+    /// any preloaded (not yet handed over) spare deck disarms cleanly.
+    func replaceUpcomingMatching(_ matching: (QueueItem) -> Bool, replacement: [QueueItem]) {
+        let before = queue.currentItem?.entryId
+        queue.replaceUpcomingMatching(matching, replacement: replacement)
+        crossfader.edited(currentBefore: before)
+        changedUnder()
+    }
+
     /// Runs an edit of the queue. `change` answers whether it took out the song on now with
     /// nothing left to play after it: then the queue has played out.
     func edit(_ change: (inout PlayQueue) -> Bool) {
@@ -622,6 +723,9 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
     }
 
     private func tick() {
+        if !output.isRunning {
+            for d in decks { _ = d.render.releaseStaleHeldWhileStopped() }
+        }
         for event in deck.poll() { handle(event) }
         crossfader.tick()
         let playing = deck.isPlaying
@@ -647,7 +751,7 @@ final class PlaybackEngine: @preconcurrency SleepTarget {
         loadFollowingWhenNear()
         // The ticker runs on while a blend's generation is live, paused too, so its events are
         // always heard.
-        if (!playWhenReady || ended) && !playing && !crossfader.live {
+        if (!playWhenReady || ended) && !playing && !crossfader.live && !decks.contains(where: \.hasRetired) {
             ticker?.invalidate()
             ticker = nil
             crossfader.tickerStopped()

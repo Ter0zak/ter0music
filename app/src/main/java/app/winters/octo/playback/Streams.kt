@@ -48,8 +48,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import app.winters.octo.subsonic.OCTO_BEATS_PARAM
+import app.winters.octo.subsonic.OCTO_PLAYBACK_REPORT
 import app.winters.octo.subsonic.OctoPurpose
 import app.winters.octo.subsonic.PLAY_TOKEN_PARAM
+import app.winters.octo.subsonic.SONG_FIX_EXTENSION
+import app.winters.octo.subsonic.STREAM_VERSIONS_EXTENSION
 import app.winters.octo.subsonic.markedFor
 import app.winters.octo.subsonic.playToken
 import app.winters.octo.subsonic.purpose
@@ -73,8 +77,8 @@ class StreamUnavailable(message: String) : IOException(message)
 // played are saved on the phone as they stream, by song, never by address.
 @OptIn(UnstableApi::class)
 @Singleton
-class Streams @Inject constructor(
-    @ApplicationContext private val context: Context,
+class Streams internal constructor(
+    private val context: Context,
     private val sessions: SessionRepository,
     private val settings: PlayerSettings,
     private val http: OkHttpClient,
@@ -89,9 +93,24 @@ class Streams @Inject constructor(
     // reads a saved copy of one, and the drops that follow.
     private val feed: StreamVersionFeed,
     private val drops: VersionDrops,
+    private val reportPlays: () -> Boolean = { true },
 ) {
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        sessions: SessionRepository,
+        settings: PlayerSettings,
+        http: OkHttpClient,
+        security: ConnectionSecurity,
+        saved: StreamCache,
+        family: FamilyHub,
+        restarts: PlayRestarts,
+        feed: StreamVersionFeed,
+        drops: VersionDrops,
+        queueSync: app.winters.octo.server.QueueSync,
+    ) : this(context, sessions, settings, http, security, saved, family, restarts, feed, drops, { queueSync.reportPlays.value })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    private val serverDurations = ServerDurationCache()
 
     // The settings as they are now, for choices made while a song loads.
     private val current: StateFlow<StreamPrefs> =
@@ -164,8 +183,11 @@ class Streams @Inject constructor(
     fun scoutSourceFactory(): DataSource.Factory =
         StableUriDataSource.Factory(dataSourceFactory(RangeGuardDataSource.Factory(scoutNetworkFactory()), scout = true))
 
-    // A made-on-the-way MP3 has no seek table, so seek by its steady bitrate.
-    fun extractors(): DefaultExtractorsFactory = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+    // Constant-bitrate seeking keeps ADTS AAC and headerless MP3 forward
+    // seeking responsive while chooseMeasuredLengthMs + X-Octo-Duration-Ms
+    // guard against CBR bitrate estimates poisoning VBR durations.
+    fun extractors(): DefaultExtractorsFactory =
+        DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
 
     // `scout`: the scout's chain, whose reads never stand for a play's first
     // read (see freshen).
@@ -173,10 +195,11 @@ class Streams @Inject constructor(
         network = network,
         isStream = ::isStream,
         pin = { pin(it, scout) },
-        sign = { sign(it, played = true) },
+        sign = { sign(it, played = true, scout = scout) },
         cached = ::cachedFactory,
         keeping = { saved.enabled.value },
         shapes = saved.shapes,
+        onDuration = ::rememberServerDuration,
     )
 
     // Fills the saved copy of a song ahead of time, for the next songs in
@@ -195,6 +218,9 @@ class Streams @Inject constructor(
         downloadChain(signedFactory(offlineNetworkFactory()), ::isStream, saved.shapes) {
             if (saved.enabled.value) cachedFactory(it).setCacheWriteDataSinkFactory(null) else null
         }.createDataSource()
+
+    fun directDownloadSource(): DataSource =
+        downloadChain(signedFactory(offlineNetworkFactory()), ::isStream, null) { null }.createDataSource()
 
     // The song with the request it loads with fixed in its address: see
     // chooseRequest. Unchanged when no server is known for it.
@@ -218,9 +244,17 @@ class Streams @Inject constructor(
     suspend fun deviceAddress(ref: StreamRef, request: StreamRequest, played: Boolean = true): String? {
         val client = client() ?: return null
         if (fromAnotherServer(ref, currentSourceId())) return null
-        val octo = (sessions.state.value as? SessionState.SignedIn)?.session?.isOcto == true
-        val token = if (played && octo) playTokenOf(ref, restarts::of) else null
-        return client.url("stream", streamParams(ref.serverId, request, token)).toString()
+        val session = (sessions.state.value as? SessionState.SignedIn)?.session
+        val (token, beats) = playStreamTokenAndBeats(
+            played = played,
+            scout = false,
+            isOcto = session?.isOcto == true,
+            extensions = session?.extensions.orEmpty(),
+            ref = ref,
+            restarts = restarts::of,
+            reportPlays = reportPlays(),
+        )
+        return client.url("stream", streamParams(ref.serverId, request, token, beats)).toString()
     }
 
     // The type the server sends a song as for `request`, asked with its
@@ -246,6 +280,20 @@ class Streams @Inject constructor(
     // The type a song's saved copy was noted as, if it has one: what a relay
     // of the saved copy really sends, whatever was asked.
     fun savedType(ref: StreamRef): String? = cacheKey(ref)?.let { saved.shapes.shape(it)?.type }
+
+    private fun rememberServerDuration(uri: Uri, durationMs: Long) {
+        val ref = parseStreamUri(uri.toString()) ?: return
+        serverDurations.put("${ref.sourceId.orEmpty()}|${ref.serverId}", durationMs)
+    }
+
+    // The server-announced duration (X-Octo-Duration-Ms / X-Content-Duration)
+    // captured in memory when the stream opened. Never touches SimpleCache or
+    // disk on the Main thread and works even when stream caching is disabled.
+    fun serverDurationMs(ref: StreamRef): Long? {
+        val source = ref.sourceId ?: currentSourceId()
+        return serverDurations.get("${source.orEmpty()}|${ref.serverId}")
+            ?: serverDurations.get("|${ref.serverId}")
+    }
 
     // Lets a server song's saved copy go when it is an HTML page, a sign-in
     // page's answer saved before such answers were refused, so the song is
@@ -300,7 +348,7 @@ class Streams @Inject constructor(
 
     // Whether a song is another source's than the server in use: neither
     // that server's own nor one of the addresses it had before an edit.
-    private fun fromAnotherServer(ref: StreamRef, inUse: String?): Boolean = refusedSource(ref.sourceId, inUse, sessions.servers.value)
+    internal fun fromAnotherServer(ref: StreamRef, inUse: String?): Boolean = refusedSource(ref.sourceId, inUse, sessions.servers.value)
 
     // Runs on the loading thread, before the saved copy is looked for.
     private fun pin(uri: Uri, scout: Boolean): Uri {
@@ -309,29 +357,28 @@ class Streams @Inject constructor(
         return streamUri(pinned(ref)).toUri()
     }
 
-    // A play of a song found online with a saved copy waits, once, before
-    // it reads, for the server's list of songs whose chosen version changed
-    // (or for that call to fail), so a saved copy of a video the server no
-    // longer plays goes first; a drop that waited for this song to stop
-    // playing goes then too, since this play has read nothing yet. A scout
-    // read checks once on its own (keyed apart), so it never uses up the
-    // play's check, and lets no waiting drop go, since the play may be
-    // reading. With no connection it goes on at once and the saved copy
-    // plays.
+    // A play of a song found online with a saved copy applies any already
+    // queued version drop right away and refreshes the change feed in the
+    // background rather than blocking stream open on a shared HTTP RPC (which
+    // would stall skips across cached external songs when the network is slow).
     private fun freshen(ref: StreamRef, scout: Boolean) {
-        if (!ref.find) return
-        val play = playTokenOf(ref, restarts::of) ?: return
-        if (!feed.firstOpen(if (scout) "$play scout" else play)) return
-        val song = songOf(ref) ?: return
-        if (!online() || !saved.hasSong(song)) return
-        runBlocking { feed.refresh() }
-        if (!scout) drops.opening(song)
+        freshenStreamRef(
+            ref = ref,
+            scout = scout,
+            restarts = restarts::of,
+            firstOpen = feed::firstOpen,
+            songOf = ::songOf,
+            online = ::online,
+            hasSaved = saved::hasSong,
+            opening = drops::opening,
+            refresh = feed::refreshInBackground,
+        )
     }
 
     // Runs on the loading thread, each time a stream opens. A play's own
     // reads (a deck's, the scout's) name their play to an Octo server with
     // its token; reads for saving ahead or downloading do not, being no play.
-    private fun sign(uri: Uri, played: Boolean): Uri {
+    private fun sign(uri: Uri, played: Boolean, scout: Boolean = false): Uri {
         if (!online()) throw StreamUnavailable("No connection")
         val session = (sessions.state.value as? SessionState.SignedIn)?.session
             ?: throw StreamUnavailable("No server signed in")
@@ -343,13 +390,24 @@ class Streams @Inject constructor(
         // edited, still plays.
         if (fromAnotherServer(ref, session.sourceId)) throw StreamUnavailable("Another server's song")
         val request = ref.request(quality(current.value))
-        val token = if (played && session.isOcto) playTokenOf(ref, restarts::of) else null
-        return client.url("stream", streamParams(ref.serverId, request, token)).toString().toUri()
+        val (token, beats) = playStreamTokenAndBeats(
+            played = played,
+            scout = scout,
+            isOcto = session.isOcto,
+            extensions = session.extensions,
+            ref = ref,
+            restarts = restarts::of,
+            reportPlays = reportPlays(),
+        )
+        return client.url("stream", streamParams(ref.serverId, request, token, beats)).toString().toUri()
     }
 
     // The entry plays again from its start as a new play: its next requests
     // carry the next token.
     fun restarted(entryId: String): Int = restarts.restarted(entryId)
+
+    // Current restart count for `entryId` without incrementing it.
+    internal fun restartCount(entryId: String): Int = restarts.of(entryId)
 
     // One server song, as the saved copies and the version drops name it.
     fun songOf(ref: StreamRef): String? = (ref.sourceId ?: currentSourceId())?.let { songKey(it, ref.serverId) }
@@ -368,10 +426,65 @@ class Streams @Inject constructor(
 // in, a download).
 internal fun playTokenOf(ref: StreamRef, restarts: (String) -> Int): String? = ref.entry?.let { playToken(it, restarts(it)) }
 
-// What a stream request asks: the song, the request and, for a play, its
-// token.
-internal fun streamParams(serverId: String, request: StreamRequest, token: String?): Map<String, String> =
-    mapOf("id" to serverId) + request.params + listOfNotNull(token?.let { PLAY_TOKEN_PARAM to it })
+// Computes `(octoPlay, octoBeats)` for a stream request. Advertising
+// `octoPlaybackReport:1` proves the server is Octo even over a remote tunnel
+// where `session.isOcto` (the LAN admin-page probe) is false.
+internal fun freshenStreamRef(
+    ref: StreamRef,
+    scout: Boolean,
+    restarts: (String) -> Int,
+    firstOpen: (String) -> Boolean,
+    songOf: (StreamRef) -> String?,
+    online: () -> Boolean,
+    hasSaved: (String) -> Boolean,
+    opening: (String) -> Unit,
+    refresh: () -> Unit,
+): Boolean {
+    val play = playTokenOf(ref, restarts) ?: return false
+    if (!firstOpen(if (scout) "$play scout" else play)) return false
+    val song = songOf(ref) ?: return false
+    if (!online() || !hasSaved(song)) return false
+    if (!scout) opening(song)
+    refresh()
+    return true
+}
+
+internal fun playStreamTokenAndBeats(
+    played: Boolean,
+    scout: Boolean,
+    isOcto: Boolean,
+    extensions: Set<String>,
+    ref: StreamRef,
+    restarts: (String) -> Int,
+    reportPlays: Boolean = true,
+): Pair<String?, Boolean> {
+    val supportsPlaybackReport = reportPlays && "$OCTO_PLAYBACK_REPORT:1" in extensions
+    val hasOctoStreamFeature = "$SONG_FIX_EXTENSION:1" in extensions || "$STREAM_VERSIONS_EXTENSION:1" in extensions
+    val restartCount = ref.entry?.let(restarts) ?: 0
+    val token = if (played && (isOcto || supportsPlaybackReport || hasOctoStreamFeature || restartCount > 0)) {
+        playTokenOf(ref, restarts)
+    } else {
+        null
+    }
+    val beats = played && !scout && token != null && supportsPlaybackReport
+    return token to beats
+}
+
+// What a stream request asks: the song, the request, and for a play its token
+// (plus octoBeats=1 when the server lists octoPlaybackReport and this is an
+// audible play stream, never scout/prefetch/offline/tokenless).
+internal fun streamParams(
+    serverId: String,
+    request: StreamRequest,
+    token: String?,
+    beats: Boolean = false,
+): Map<String, String> =
+    mapOf("id" to serverId) +
+        request.params +
+        listOfNotNull(
+            token?.let { PLAY_TOKEN_PARAM to it },
+            if (beats && token != null) OCTO_BEATS_PARAM to "1" else null,
+        )
 
 // A failed load is tried again as usual, except when that cannot help (see
 // finalLoadError): then the song fails at once and is skipped, not waited
@@ -384,10 +497,22 @@ internal class Retries(private val online: () -> Boolean) : DefaultLoadErrorHand
 }
 
 // Whether a failed load of a song is not worth trying again: no connection
-// or no server, another file for the song, or a sign-in page answering in
-// place of the server, which only the listener can get past.
+// or no server, another file for the song, a sign-in page answering in place
+// of the server, or a permanent missing-song HTTP status (404/410). Auth
+// refusals (401/403) that are not sign-in pages still retry so token refresh
+// can recover them.
 internal fun finalLoadError(error: IOException, online: Boolean): Boolean =
-    error is StreamUnavailable || error is StreamChanged || !online || signInPageIn(error)
+    error is StreamUnavailable ||
+        error is StreamChanged ||
+        !online ||
+        signInPageIn(error) ||
+        permanentHttpErrorIn(error)
+
+internal fun permanentHttpErrorIn(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.take(16).any {
+        it is HttpDataSource.InvalidResponseCodeException &&
+            (it.responseCode == 404 || it.responseCode == 410)
+    }
 
 // A station's stream is opened again after it drops, a few times, waiting
 // longer each time, even with no connection for a moment. A stream that
@@ -464,8 +589,9 @@ internal fun streamSources(
     cached: (DataSource.Factory) -> DataSource.Factory,
     keeping: () -> Boolean,
     shapes: StreamShapes? = null,
+    onDuration: ((Uri, Long) -> Unit)? = null,
 ): DataSource.Factory {
-    val signed = ShapeGuardDataSource.Factory(signedSources(network, isStream, sign), isStream, shapes)
+    val signed = ShapeGuardDataSource.Factory(signedSources(network, isStream, sign), isStream, shapes, onDuration)
     val saved = cached(signed)
     val split = DataSource.Factory {
         val phone by lazy { network.createDataSource() }

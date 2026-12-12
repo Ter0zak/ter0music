@@ -227,4 +227,86 @@ import Testing
         #expect(words.primary == "\(HealthCheck.duplicates.meaning) \(HealthCheck.duplicates.fixMeaning(count: 2))")
         #expect(words.hand == nil)
     }
+
+    @Test func personalEditsUnlocksHealthWithoutGlobalDeleteAndFiltersNonPersonalUnits() throws {
+        let member = FileActions(enabled: true, allowed: true, dryRun: false, actions: all, admin: false, adminKnown: false, upgrade: .on, personalEdits: true)
+        #expect(!member.canRemove)
+        #expect(member.canRemoveDuplicates)
+        #expect(member.personalOnly)
+        #expect(member.canRun(.remove(id: "a", title: "A", copy: true)))
+        for check in HealthCheck.allCases {
+            #expect(healthRefusal(check, read: .read(member)) == nil, "\(check)")
+        }
+        #expect(healthOffers(member).fixDuplicates)
+        #expect(healthOffers(member).join)
+
+        // Two duplicate sets: one all-personal, one mixed.
+        let tracks = [
+            R.track("p1", "Own", album: "OwnA"), R.track("p2", "Own", album: "OwnB"),
+            R.track("m1", "Mixed", album: "MixA"), R.track("m2", "Mixed", album: "MixB"),
+        ]
+        var p1 = R.copy("pf", "Own", merged: "p1", source: server, album: "OwnA"); p1.personal = true
+        var p2 = R.copy("pm", "Own", merged: "p2", source: server, mime: "audio/mpeg", bitrate: 320, depth: nil, album: "OwnB"); p2.personal = true
+        var m1 = R.copy("mf", "Mixed", merged: "m1", source: server, album: "MixA"); m1.personal = true
+        var m2 = R.copy("mm", "Mixed", merged: "m2", source: server, mime: "audio/mpeg", bitrate: 320, depth: nil, album: "MixB"); m2.personal = false
+        let health = phoneHealth(tracks, albums: [], copies: [p1, p2, m1, m2])
+        let allIds = serverSongIds(health.copies, sourceId: server)
+        let personalIds = serverSongIds(health.copies, sourceId: server, personalOnly: true)
+        #expect(allIds.count == 4)
+        #expect(personalIds.count == 3)
+
+        let preview = health.fixAllPreview(.duplicates, offers: healthOffers(member), source: server, serverIds: personalIds, personalOnly: true)
+        #expect(preview.count == 1)
+        let counts = health.personalFixCounts(.duplicates, source: server, serverIds: allIds)
+        #expect(counts.personal == 1)
+        #expect(counts.shared == 1)
+
+        // Split albums: one all-personal, one mixed (personal + shared), plus shared-only noYear and noLength.
+        let splitTracks = [
+            R.track("sp1", "One", album: "Mine", albumId: "a1"),
+            R.track("sp2", "Two", album: "Mine", albumId: "a2"),
+            R.track("sm1", "Three", album: "Half", albumId: "b1"),
+            R.track("sm2", "Four", album: "Half", albumId: "b2"),
+            R.track("sy1", "SharedYear", album: "Other", albumId: "c1", year: nil),
+            R.track("sl1", "NoDur", album: "Other", albumId: "c1", seconds: 0),
+        ]
+        var csp1 = R.copy("nsp1", "One", merged: "sp1", source: server, album: "Mine"); csp1.personal = true
+        var csp2 = R.copy("nsp2", "Two", merged: "sp2", source: server, album: "Mine"); csp2.personal = true
+        var csm1 = R.copy("nsm1", "Three", merged: "sm1", source: server, album: "Half"); csm1.personal = true
+        var csm2 = R.copy("nsm2", "Four", merged: "sm2", source: server, album: "Half"); csm2.personal = false
+        var csy1 = R.copy("nsy1", "SharedYear", merged: "sy1", source: server, album: "Other"); csy1.personal = false
+        var csl1 = R.copy("nsl1", "NoDur", merged: "sl1", source: server, album: "Other"); csl1.personal = false
+        let splitHealth = phoneHealth(splitTracks, albums: [], copies: [csp1, csp2, csm1, csm2, csy1, csl1])
+        let sAll = serverSongIds(splitHealth.copies, sourceId: server)
+        let sPersonal = serverSongIds(splitHealth.copies, sourceId: server, personalOnly: true)
+        let sNonPersonal = nonPersonalServerTrackIds(splitHealth.copies, sourceId: server)
+
+        let splitCounts = splitHealth.personalFixCounts(.splitAlbums, source: server, serverIds: sAll,
+                                                        personalIds: sPersonal, nonPersonalIds: sNonPersonal)
+        #expect(splitCounts.personal == 1)
+        #expect(splitCounts.shared == 1)
+        let splitPreview = splitHealth.fixAllPreview(.splitAlbums, offers: healthOffers(member), source: server,
+                                                     serverIds: sPersonal, personalOnly: true, nonPersonalIds: sNonPersonal)
+        #expect(splitPreview.count == 1)
+        #expect(splitHealth.joinPlan(0, serverIds: sPersonal, source: nil, personalOnly: true) == nil)
+
+        // Shared-only missing year triggers OwnerOnly fallback (0 personal, 1 shared); noLength is exempt.
+        let yearCounts = splitHealth.personalFixCounts(.noYear, source: server, serverIds: sAll,
+                                                       personalIds: sPersonal, nonPersonalIds: sNonPersonal)
+        #expect(yearCounts.personal == 0)
+        #expect(yearCounts.shared == 1)
+        let lenCounts = splitHealth.personalFixCounts(.noLength, source: server, serverIds: sAll,
+                                                      personalIds: sPersonal, nonPersonalIds: sNonPersonal)
+        #expect(lenCounts.personal == 1)
+        #expect(lenCounts.shared == 0)
+
+        // Parameterized listener refusals.
+        let notListed = FileActions(enabled: true, allowed: false, dryRun: false, actions: all, admin: false, personalEdits: true)
+        #expect(healthRefusal(.duplicates, read: .read(notListed)) == .notListedListener)
+        #expect(whoCanFix(.duplicates, .notListedListener) == "Your server's owner can add you to the library actions allowed list to fix these copies here.")
+        let noDelete = FileActions(enabled: true, allowed: true, dryRun: false, actions: ["retag"], admin: false, personalEdits: true)
+        #expect(healthRefusal(.duplicates, read: .read(noDelete)) == .actionOffListener)
+        #expect(whoCanFix(.duplicates, .actionOffListener) == "Your server's owner has not turned on Delete here.")
+        #expect(whoCanFix(.noLength, .actionOffListener) == "Your server's owner has not turned on Better quality here.")
+    }
 }

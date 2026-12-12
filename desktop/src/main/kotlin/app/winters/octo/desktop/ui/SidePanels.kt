@@ -20,6 +20,7 @@ import app.winters.octo.design.drawFocusRing
 import app.winters.octo.design.menuKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -67,13 +71,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import app.winters.octo.design.ControlHeight
@@ -81,14 +89,17 @@ import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.FitOrElse
+import app.winters.octo.design.FocusRing
 import app.winters.octo.design.FrameSize
 import app.winters.octo.design.GlassField
 import app.winters.octo.design.GlazeCapsule
 import app.winters.octo.design.GlazeSegments
 import app.winters.octo.design.GlazeSelected
+import app.winters.octo.design.Glyph
 import app.winters.octo.design.HoverFill
 import app.winters.octo.design.IconAction
 import app.winters.octo.design.IconSize
+import app.winters.octo.design.LocalOctoSurfaces
 import app.winters.octo.design.MenuRow
 import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.MenuTitle
@@ -99,10 +110,13 @@ import app.winters.octo.design.PopupPadding
 import app.winters.octo.design.RowHeight
 import app.winters.octo.design.Separator
 import app.winters.octo.design.Space
+import app.winters.octo.design.Spinner
 import app.winters.octo.design.TextAction
 import app.winters.octo.design.Txt
 import app.winters.octo.design.chromeFilm
+import app.winters.octo.design.tabStop
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.pages.DiscoverySliderControl
 import app.winters.octo.desktop.player.isLineup
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.clearUpcoming
@@ -122,9 +136,15 @@ import app.winters.octo.desktop.player.queueSections
 import app.winters.octo.desktop.player.queueSummary
 import app.winters.octo.desktop.removePlayed
 import app.winters.octo.desktop.removeQueued
+import app.winters.octo.desktop.retuneActiveRadio
+import app.winters.octo.desktop.saveActiveRadioDefault
 import app.winters.octo.desktop.saveQueueAsPlaylist
 import app.winters.octo.desktop.setAutoplay
 import app.winters.octo.desktop.undoQueue
+import app.winters.octo.radio.ActiveRadioSession
+import app.winters.octo.radio.clampDiscoveryPercent
+import app.winters.octo.radio.effectiveDiscoveryPercent
+import app.winters.octo.radio.radioDiscoveryLabel
 import dev.chrisbanes.haze.HazeState
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
@@ -138,7 +158,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 // actions sit on the tabs' line before Close: the lyrics' menu, the
 // queue's menu, the downloads' way back and theirs.
 @Composable
-fun ContextPanel(app: AppState, panel: SidePanel, backdrop: HazeState, modifier: Modifier = Modifier) {
+fun ContextPanel(app: AppState, panel: SidePanel, backdrop: HazeState?, modifier: Modifier = Modifier) {
     Column(modifier.chromeFilm(backdrop).padding(top = Space.M)) {
         Row(Modifier.fillMaxWidth().padding(start = Space.L, end = Space.S), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
             // The downloads drawer is a sheet of its own, under its name; the
@@ -575,7 +595,10 @@ private fun QueueRow(
                         )
                     }
                 }
-                CutTxt(song.displayArtist ?: song.artist.orEmpty(), DesktopType.meta, OctoColors.TextMuted)
+                val artist = song.displayArtist ?: song.artist.orEmpty()
+                val suggested = song.octoSuggestedBy?.trim()?.takeIf(String::isNotEmpty)
+                val meta = if (suggested != null) listOfNotNull(artist.takeIf(String::isNotEmpty), "Suggested by $suggested").joinToString(" · ") else artist
+                CutTxt(meta, DesktopType.meta, OctoColors.TextMuted)
             }
             if (hovered && !playing) {
                 CompositionLocalProvider(LocalTabStops provides false) {
@@ -616,28 +639,172 @@ private fun QueueHeader(app: AppState, state: PlayerState, menu: Boolean, toNow:
         }
     }
     val summary = remember(state, now) { queueSummary(state, state.durationMs - app.player.positionMs(), now) }
+    val session = app.activeRadioSession
     // ter0music: the summary on a line of its own, the buttons on the next (ter0/PlayerStrip.kt).
     if (Brand.QUEUE_BUTTONS && state.live == null) {
-        QueueHeaderLines(summary.orEmpty().replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM"), {
-            QueueButtons(app, state)
-        }) {
+        Column(Modifier.fillMaxWidth()) {
+            QueueHeaderLines(summary.orEmpty().replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM"), {
+                QueueButtons(app, state)
+            }) {
+                if (state.current != null) {
+                    IconAction(OctoIcons.Lossless, "Show the song playing", toNow, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = OctoColors.TextSecondary)
+                }
+                if (menu) QueueMenuButton(app, state)
+            }
+            if (session != null) RadioMixBar(app, session)
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = Space.L + Space.Xs, end = Space.S, top = Space.S),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // A time's "AM" or "PM" never wraps away from it.
+            Txt(summary.orEmpty().replace(" AM", "\u00A0AM").replace(" PM", "\u00A0PM"), OctoType.caption, OctoColors.TextMuted, Modifier.weight(1f), maxLines = 2)
             if (state.current != null) {
                 IconAction(OctoIcons.Lossless, "Show the song playing", toNow, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = OctoColors.TextSecondary)
             }
             if (menu) QueueMenuButton(app, state)
         }
-        return
+        if (session != null && state.live == null) {
+            RadioMixBar(app, session)
+        }
+    }
+}
+
+private val RadioMixPopoverWidth = FrameSize.Menu + Space.Wide
+
+@Composable
+private fun RadioMixBar(app: AppState, session: ActiveRadioSession<*>) {
+    val settings by app.settings.state.collectAsState()
+    val effective = effectiveDiscoveryPercent(
+        settings.playback.radioDiscoveryPercent,
+        session.overridePercent,
+        settings.libraryOnly,
+    )
+    val label = radioDiscoveryLabel(effective)
+    val reading = if (label.endsWith("%")) label else "$label ($effective%)"
+    var bounds by remember { mutableStateOf(IntRect.Zero) }
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val light = LocalOctoSurfaces.current.light
+    val fill = if (light) {
+        OctoColors.SurfaceRaised
+    } else {
+        OctoColors.TextPrimary.copy(alpha = if (hovered) 0.10f else 0.06f)
+    }
+    val edge = if (light) {
+        OctoColors.Edge
+    } else {
+        OctoColors.TextPrimary.copy(alpha = if (hovered) 0.14f else 0.09f)
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = Space.L + Space.Xs, end = Space.S, top = Space.S),
+        Modifier
+            .fillMaxWidth()
+            .padding(start = Space.L, end = Space.L, top = Space.Xs, bottom = Space.Xs)
+            .onGloballyPositioned { bounds = it.windowRect() }
+            .heightIn(min = ControlHeight.S)
+            .clip(Corner.ControlShape)
+            .background(fill, Corner.ControlShape)
+            .border(FrameSize.Hairline, edge, Corner.ControlShape)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .tabStop(LocalTabStops.current)
+            .clickable(
+                interactionSource = interaction,
+                indication = FocusRing(Corner.ControlShape),
+                role = Role.Button,
+                onClick = {
+                    app.popups.showUnder(bounds, width = RadioMixPopoverWidth) { close ->
+                        RadioMixPopover(app, close)
+                    }
+                },
+            )
+            .padding(horizontal = Space.M, vertical = Space.Xs),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.S),
     ) {
-        // A time's "AM" or "PM" never wraps away from it.
-        Txt(summary.orEmpty().replace(" AM", " AM").replace(" PM", " PM"), OctoType.caption, OctoColors.TextMuted, Modifier.weight(1f), maxLines = 2)
-        if (state.current != null) {
-            IconAction(OctoIcons.Lossless, "Show the song playing", toNow, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = OctoColors.TextSecondary)
+        Glyph(OctoIcons.Radio, size = IconSize.Inline, tint = OctoColors.AccentWords)
+        Txt(
+            "Radio mix · $reading",
+            DesktopType.meta.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+            OctoColors.TextPrimary,
+            Modifier.weight(1f),
+        )
+        if (session.isRetuning) {
+            Spinner(size = IconSize.Inline)
         }
-        if (menu) QueueMenuButton(app, state)
+        Glyph(
+            OctoIcons.Chevron,
+            Modifier.rotate(90f),
+            size = IconSize.Inline,
+            tint = OctoColors.TextMuted,
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.RadioMixPopover(app: AppState, close: () -> Unit) {
+    val session = app.activeRadioSession
+    if (session == null) {
+        LaunchedEffect(Unit) { close() }
+        return
+    }
+    val settings by app.settings.state.collectAsState()
+    val libraryOnly = settings.libraryOnly
+    val globalPercent = settings.playback.radioDiscoveryPercent
+    val effective = effectiveDiscoveryPercent(globalPercent, session.overridePercent, libraryOnly)
+    MenuTitle("Radio mix")
+    PopupPadding {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.S),
+        ) {
+            Txt(
+                "This radio: $effective%",
+                DesktopType.meta.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                OctoColors.TextPrimary,
+                Modifier.weight(1f),
+            )
+            if (session.isRetuning) {
+                Spinner(size = IconSize.Inline)
+                Txt("Updating", DesktopType.meta, OctoColors.TextMuted)
+            }
+        }
+        DiscoverySliderControl(
+            percent = effective,
+            libraryOnly = libraryOnly,
+            where = "Playback",
+            onCommit = { pct -> app.retuneActiveRadio(pct, isSessionOverride = true) },
+            title = null,
+            showHeader = false,
+        )
+        session.shortfallNotice?.let { note ->
+            Txt(note, DesktopType.meta, OctoColors.TextSecondary, maxLines = 3)
+        }
+        val overridePct = session.overridePercent?.let(::clampDiscoveryPercent)
+        if (overridePct != null && overridePct != clampDiscoveryPercent(globalPercent) && !libraryOnly) {
+            Separator()
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Txt(
+                    "Default: $globalPercent%",
+                    DesktopType.meta.copy(fontFeatureSettings = "tnum"),
+                    OctoColors.TextMuted,
+                )
+                TextAction(
+                    "Save as default",
+                    { app.saveActiveRadioDefault() },
+                    style = DesktopType.meta.copy(fontWeight = FontWeight.SemiBold),
+                    insetY = Space.Xs,
+                )
+            }
+        }
     }
 }
 

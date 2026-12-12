@@ -13,6 +13,7 @@ struct AlbumView: View {
     @Environment(LibraryActions.self) private var actions
     @Environment(Session.self) private var session
     @Environment(Downloads.self) private var downloads
+    @Environment(Accounts.self) private var accounts
     @Environment(Router.self) private var router
     @State private var shown: LibraryAlbum?
     @State private var tracks: [LibraryTrack] = []
@@ -39,7 +40,7 @@ struct AlbumView: View {
     }
 
     /// The setting that leaves songs found online out everywhere.
-    private var libraryOnly: Bool { AppSettings.shared.player.libraryOnly }
+    private var libraryOnly: Bool { AppSettings.shared.player.libraryOnly(session.outsideMusic) }
 
     /// Whether the page lists songs found online among the library's.
     private var mixed: Bool { whole != nil && !onlyMine && !libraryOnly }
@@ -65,7 +66,7 @@ struct AlbumView: View {
         .inlineTitle(shown?.title ?? online?.name ?? album.name)
         .pageArtwork(.album(album), shown.flatMap { coverId(of: $0.artwork) } ?? album.coverArt)
         .backStopsPicking()
-        .selectableSongs(state.pickables(listed))
+        .selectableSongs(state.pickables(listed), tracks: listed)
         .libraryRefreshable {}
         .task(id: "\(album.id)|\(library.stamp(.library, .ratings, .finds))") { await read() }
         .task(id: "\(shown?.id ?? "")|\(state.canShare)") { await lookUpShareAlbum() }
@@ -251,13 +252,25 @@ struct AlbumView: View {
         }
     }
 
-    /// Asks the server to add every song on the album it lacks, not asked for yet.
+    /// Asks the server to add every song on the album it lacks, not asked for yet. An account with no
+    /// add on this server reads why in its place.
     @ViewBuilder
     private var addMissing: some View {
+        let add = accounts.family.outside.add
         let waiting = finds.filter { downloads.state($0.asSong.id) == .none }
-        if !waiting.isEmpty {
+        if !albumAddShown(add) {
+            if add == .none {
+                Button {} label: { Label(refusalNote(downloads.outsideMusic, add), systemImage: OctoIcon.info.symbol) }
+                    .disabled(true)
+            }
+        } else if !waiting.isEmpty {
             Button {
-                Task { for song in waiting.map(\.asSong) { _ = await downloads.request(song) } }
+                Task {
+                    var announced = false
+                    for song in waiting.map(\.asSong) {
+                        if !(await downloads.addOutside(song, announceError: !announced).asked) { announced = true }
+                    }
+                }
             } label: {
                 Label(addMissingLabel(missing: waiting.count), systemImage: OctoIcon.addToLibrary.symbol)
             }
@@ -433,7 +446,7 @@ struct ArtistView: View {
         guard let artist else { return }
         async let shelves = extrasSource.outsideFor(artist)
         if var extras = await extrasSource.forArtist(artist) {
-            if AppSettings.shared.player.libraryOnly { extras = extras.inLibraryOnly() }
+            if AppSettings.shared.player.libraryOnly(session.outsideMusic) { extras = extras.inLibraryOnly() }
             top = extras.topSongs
             // Once offered, kept while the page is open, so lengths do not shift when the last find
             // turns into a library song.
@@ -467,6 +480,14 @@ struct ArtistView: View {
                         QuietAction(icon: .radio, text: "Radio") {
                             let seeds = songs
                             Task { await actions.startRadio(seeds: seeds) }
+                        }
+                        if !AppSettings.shared.player.libraryOnly(session.outsideMusic) && session.client != nil {
+                            QuietAction(icon: .sparkle, text: "Discovery") {
+                                let seeds = songs
+                                let target = actions.discoveryQuickStartTarget
+                                Task { await actions.startRadio(seeds: seeds, overridePercent: target) }
+                            }
+                            .accessibilityLabel("Discovery radio")
                         }
                     }
                     FavoriteHeart(on: state.favoriteArtistIds.contains(artist.id)) {
@@ -538,7 +559,7 @@ struct ArtistView: View {
     @ViewBuilder
     private var outsideShelves: some View {
         let shown: [(group: ReleaseGroup, items: [OctoKit.OnlineAlbum])] =
-            AppSettings.shared.player.libraryOnly ? [] : (outside?.shelves ?? [])
+            AppSettings.shared.player.libraryOnly(session.outsideMusic) ? [] : (outside?.shelves ?? [])
         let count: Int = max(1, Int((width - 40 + 14) / (150 + 14)))
         let cell: CGFloat = (width - 40 - 14 * CGFloat(count - 1)) / CGFloat(count)
         ForEach(shown.indices, id: \.self) { index in
@@ -632,6 +653,8 @@ struct PlaylistsView: View {
     @State private var octoGroups: [(group: OctoListGroup, lists: [Playlist])] = []
     /// The server's id for each of the listener's playlists kept in step with one.
     @State private var serverIds: [String: String] = [:]
+    /// Last displayed mosaic covers while this page is visible, surviving memory relief.
+    @State private var shownCovers: [String: [String]] = [:]
     @State private var importing = false
     @State private var importNote: ImportNote?
     /// Whether the Library upkeep group is open, on this phone; closed until opened.
@@ -719,8 +742,14 @@ struct PlaylistsView: View {
         }
         .task(id: library.stamp(.library, .likes, .plays)) { await liveLibrary.read() }
         .task(id: LiveCoversKey(version: liveLibrary.version, queries: liveLists.lists.map(\.query))) {
-            for list in liveLists.lists { await liveLibrary.pick(list.query) }
+            for list in liveLists.lists {
+                await liveLibrary.pickCovers(list.query)
+                if let covers = liveLibrary.coverKeys(for: list.query) {
+                    shownCovers[list.id] = covers
+                }
+            }
         }
+        .onDisappear { shownCovers = [:] }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.m3uPlaylist, .plainText, .data]) { result in
             if case .success(let url) = result { Task { await importFile(url) } }
         }
@@ -757,8 +786,7 @@ struct PlaylistsView: View {
     /// albums it holds now, or in the mosaic style its rules mark.
     @ViewBuilder
     private func liveCover(_ list: LiveList) -> some View {
-        let songs = liveLibrary.songs(list.query) ?? []
-        let covers = mosaicCovers(songs.map { (album: $0.albumId, art: $0.artwork) })
+        let covers = liveLibrary.coverKeys(for: list.query) ?? shownCovers[list.id] ?? []
         if AppSettings.shared.playlistCovers == .designed {
             DesignedCover(id: list.id, name: list.name, covers: covers, size: 56, line: liveListCoverLine)
         } else {
@@ -869,15 +897,21 @@ struct ServerListPage: View {
     let playlist: Playlist
     @Environment(Discovery.self) private var discovery
     @Environment(Player.self) private var player
+    @Environment(Session.self) private var session
     @State private var page: LoadState<[Song]> = .loading
+    @State private var hiddenPersonalCount = 0
 
     var body: some View {
+        let hiddenNote = hiddenPersonalSongsNote(max(playlist.octoHiddenPersonalCount, hiddenPersonalCount))
         LoadStateView(state: page, retry: { Task { await reload() } }) { songs in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     header(songs)
+                    if let hiddenNote, !songs.isEmpty {
+                        MutedNote(hiddenNote, vertical: 10)
+                    }
                     if songs.isEmpty {
-                        MutedNote("Nothing is lined up on \(playlist.name) right now.", vertical: 20)
+                        MutedNote(hiddenNote ?? "Nothing is lined up on \(playlist.name) right now.", vertical: 20)
                     }
                     ForEach(Array(songs.enumerated()), id: \.element.id) { position, song in
                         SongRow(song: song, list: songs, position: position, offersAdd: true, addSpace: true, tap: {
@@ -925,7 +959,13 @@ struct ServerListPage: View {
     private func reload() async {
         page = .loading
         do {
-            page = .ready(try await discovery.stationSongs(playlist.id))
+            if let client = session.client {
+                let detail = try await client.playlist(playlist.id)
+                hiddenPersonalCount = detail.octoHiddenPersonalCount
+                page = .ready(detail.entry)
+            } else {
+                page = .ready(try await discovery.stationSongs(playlist.id))
+            }
         } catch OctoError.notFound {
             discovery.listGone(playlist.id)
             page = .failed(stationGoneLine(playlist.name))
@@ -962,9 +1002,13 @@ struct PlaylistPage: View {
     var body: some View {
         LibraryList {
             if let summary {
+                let hiddenNote = summary.serverId.flatMap { hiddenPersonalSongsNote(state.data.playlistSync.hiddenPersonalCount(serverId: $0)) }
                 header(summary)
+                if let hiddenNote, !rows.isEmpty {
+                    MutedNote(hiddenNote, vertical: 10)
+                }
                 if read, rows.isEmpty {
-                    MutedNote("This playlist is empty. Long press any song and choose Add to playlist.", vertical: 20)
+                    MutedNote(hiddenNote ?? "This playlist is empty. Long press any song and choose Add to playlist.", vertical: 20)
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.itemId) { position, row in
                     playlistRow(position, row, summary)
@@ -978,7 +1022,7 @@ struct PlaylistPage: View {
         .inlineTitle(summary?.name ?? "")
         .backAction(reordering ? { editMode = .inactive } : nil)
         .backStopsPicking()
-        .selectableSongs(state.pickables(rows), onRemove: summary.map(takesOut) == true ? { picked in
+        .selectableSongs(state.pickables(rows), tracks: rows.map(\.track), onRemove: summary.map(takesOut) == true ? { picked in
             guard let summary else { return }
             actions.remove(picked.compactMap { Int64($0.key) }, from: summary)
         } : nil)

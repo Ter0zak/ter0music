@@ -38,6 +38,7 @@ struct QueueSheet: View {
     @State private var removed: Set<String> = []
     @State private var drag: QueueDrag?
     @State private var saving = false
+    @State private var showsRadioMix = false
     @State private var ticks = 0
     @State private var position = ScrollPosition(edge: .top)
     @State private var scrollOffset: CGFloat = 0
@@ -49,12 +50,16 @@ struct QueueSheet: View {
         let upcoming = QueueEntry.of(player.upNextSlots, player).filter { !removed.contains($0.id) }
         let now = upcoming.first
         let coming = drawn(Array(upcoming.dropFirst()))
+        let comingOffsets = Dictionary(uniqueKeysWithValues: coming.enumerated().map { ($0.element.id, $0.offset) })
         let runs = sourceRuns(coming) { $0.source }
         // A single unnamed list needs no heading under "Up next".
         let headed = runs.count > 1 || runs.first.map { $0.source != QueueSource.none } ?? false
         ScrollViewReader { reader in
             VStack(alignment: .leading, spacing: 0) {
                 heading(reader, coming: coming, now: now, hasPlayed: !played.isEmpty, hasOthers: !played.isEmpty || !coming.isEmpty)
+                if player.data != nil, let activePercent = player.activeRadioEffectivePercent, let session = player.activeRadio {
+                    radioMixBar(session: session, percent: activePercent)
+                }
                 QueueScroll(position: $position, onGeometry: scrolled) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(played) { entry in
@@ -80,7 +85,7 @@ struct QueueSheet: View {
                                     .padding(.bottom, 4)
                             }
                             ForEach(run.items) { entry in
-                                comingRow(entry, offset: coming.firstIndex(of: entry) ?? 0, count: coming.count)
+                                comingRow(entry, offset: comingOffsets[entry.id] ?? 0, count: coming.count)
                             }
                         }
                     }
@@ -109,6 +114,47 @@ struct QueueSheet: View {
         .onChange(of: player.upNextSlots) { _, _ in removed = [] }
         .onChange(of: player.playedSlots) { _, _ in removed = [] }
         .opensWhenAsked("save_playlist") { if !player.upNextSlots.isEmpty { saving = true } }
+        .sheet(isPresented: $showsRadioMix) {
+            RadioMixSheet()
+                .presentationDetents([.height(310)])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+                .octoOverArt()
+        }
+    }
+
+    /// Slim non-intrusive bar directly under the "Up next" header while a radio session is active.
+    private func radioMixBar(session: ActiveRadioSession, percent: Int) -> some View {
+        Button { showsRadioMix = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: OctoIcon.radio.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.color(.accent))
+                Text("Radio mix · \(radioDiscoveryLabel(percent))")
+                    .font(.octoCaption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if session.notice != nil {
+                    Circle()
+                        .fill(palette.color(.accent))
+                        .frame(width: 6, height: 6)
+                }
+                Spacer(minLength: 4)
+                Text("\(percent)%")
+                    .font(.octoCaption.monospacedDigit())
+                    .foregroundStyle(OctoColor.textMuted)
+                Image(systemName: OctoIcon.chevron.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(OctoColor.textMuted)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .octoGlass(RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
+        }
+        .buttonStyle(PressScale())
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+        .accessibilityLabel("Radio mix, \(percent)% discovery")
     }
 
     // MARK: Heading and tools
@@ -343,16 +389,21 @@ struct QueueSheet: View {
         saving = false
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        let ids = (player.playedSlots + player.upNextSlots).compactMap { slot -> String? in
-            guard player.items.indices.contains(slot.index) else { return nil }
-            let item = player.items[slot.index]
-            guard item.source != .autoplay, !item.isFind, !item.trackId.hasPrefix("radio:"), !item.trackId.hasPrefix("file:")
-            else { return nil }
-            return item.trackId
+        guard !trimmed.isEmpty else { return }
+        let ids = QueuePlaylistFilter.libraryIds(slots: player.playedSlots + player.upNextSlots, items: player.items)
+        guard !ids.isEmpty else {
+            router.show("No library songs in the queue to save.")
+            return
         }
         guard let data else { return }
-        data.playlists.create(trimmed, trackIds: ids)
-        router.show("Saved as \(trimmed)")
+        Task {
+            do {
+                _ = try await data.playlists.createAndWait(trimmed, trackIds: ids)
+                router.done("Saved as \(trimmed)")
+            } catch {
+                router.show("Could not save playlist.")
+            }
+        }
     }
 }
 
@@ -411,6 +462,14 @@ private struct RowsHeight: Layout {
 struct QueueSongRow<Trailing: View>: View {
     let song: Song
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dataServices) private var data
+
+    private var subtitle: String {
+        let base = song.byline
+        let raw = (song.octoSuggestedBy ?? data?.discovery.suggestedBy(song.id))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let by = raw, !by.isEmpty else { return base }
+        return base.isEmpty ? "Suggested by \(by)" : "\(base) · Suggested by \(by)"
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -422,7 +481,7 @@ struct QueueSongRow<Trailing: View>: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 SongTitleLine(song.title, explicit: song.isExplicit, font: .octo(14, .regular), color: .white)
-                Text(song.byline)
+                Text(subtitle)
                     .font(.octoCaption)
                     .foregroundStyle(OctoColor.textMuted)
                     .lineLimit(1)

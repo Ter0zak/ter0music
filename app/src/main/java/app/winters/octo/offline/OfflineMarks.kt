@@ -64,13 +64,13 @@ class OfflineMarksSource @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // Whether the phone has a connection, as it changes.
-    private val online: Flow<Boolean> = callbackFlow {
+    val online: Flow<Boolean> = callbackFlow {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         fun now() = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                trySend(true)
+                trySend(now())
             }
 
             override fun onLost(network: Network) {

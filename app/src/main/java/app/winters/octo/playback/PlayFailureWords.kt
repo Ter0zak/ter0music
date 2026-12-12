@@ -1,6 +1,8 @@
 package app.winters.octo.playback
 
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.ContentDataSource
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource
 import app.winters.octo.connection.GatewayWords
 import app.winters.octo.subsonic.gateway.SignInPageAnswer
@@ -48,3 +50,41 @@ fun tlsFailureIn(error: Throwable): Boolean = generateSequence(error) { it.cause
 // Whether a sign-in page answered in place of the server, anywhere in this
 // error's causes.
 fun signInPageIn(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(16).any { it is SignInPageAnswer }
+
+// Shown calmly when a streamed song stalls because connectivity dropped (e.g.
+// driving through a tunnel) and will resume automatically once back online.
+const val WAITING_FOR_CONNECTION = "Waiting for a connection"
+
+// How OctoPlaybackService reacts to a song load/play error while playing.
+enum class PlaybackErrorAction { WaitOffline, SkipSong }
+
+// True when a stream failed due to being offline (not a song-specific 404/410,
+// sign-in page, local file error, non-connection StreamUnavailable, or
+// unsupported/damaged format).
+fun isOfflineNetworkError(error: PlaybackException, online: Boolean): Boolean {
+    if (online) return false
+    if (signInPageIn(error) || permanentHttpErrorIn(error)) return false
+    val causes = generateSequence<Throwable>(error) { it.cause }.take(16).toList()
+    val unavailable = causes.firstOrNull { it is StreamUnavailable } as? StreamUnavailable
+    if (unavailable != null) return unavailable.message == "No connection"
+    if (causes.any {
+            it is FileDataSource.FileDataSourceException ||
+                it is ContentDataSource.ContentDataSourceException
+        }
+    ) {
+        return false
+    }
+    return when (error.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        -> true
+        else -> false
+    }
+}
+
+// Offline network errors pause and wait in place instead of skipping through
+// the queue; only song-specific failures skip and count toward the skip cap.
+fun playbackErrorAction(error: PlaybackException, online: Boolean): PlaybackErrorAction =
+    if (isOfflineNetworkError(error, online)) PlaybackErrorAction.WaitOffline else PlaybackErrorAction.SkipSong

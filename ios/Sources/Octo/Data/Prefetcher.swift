@@ -28,7 +28,8 @@ struct PrefetchQueue: Equatable {
 /// so they start at once and still play if the connection drops: 5 s after a song starts, one
 /// after another. How many depends on the connection (Wi-Fi and mobile data have their own
 /// counts). Any change to what comes next, or to the settings, starts it over; pausing stops it.
-/// Songs found online are never fetched ahead, only saved as they play. Each song is pinned to
+/// A song found online is fetched only when it plays next, and only while the server saves songs
+/// found online (`cachesFoundSongs`). Each song is pinned to
 /// the request it will play with and signed as its fetch goes out, through the same chain a deck
 /// opens it with.
 @MainActor
@@ -90,16 +91,18 @@ final class Prefetcher {
         ahead = []
     }
 
-    /// The server songs among the next ones in play order, finds left out.
+    /// The server songs among the next ones in play order, including at most the immediate next
+    /// external ("find") track so radio/discovery skips start fast without overloading server slots.
     private func upcoming() async -> [PrefetchEntry] {
         guard !queue.casting else { return [] }
         let count = prefetchCount(cacheEnabled: await cache.enabled, onWifi: connectivity.onWifi, online: connectivity.online,
                                   prefs: settings.offline, lowData: connectivity.lowData)
         let entries = queue.entries
-        let places = prefetchAhead(playOrder: queue.playOrder, current: queue.current, repeatMode: queue.repeatMode,
-                                   playing: queue.playing, count: count) { place in
-            place < entries.count
-                && prefetchFetchable(trackId: entries[place].trackId, isServerStream: parseStreamUri(entries[place].uri) != nil)
+        let places = prefetchUpcoming(playOrder: queue.playOrder, current: queue.current, repeatMode: queue.repeatMode,
+                                      playing: queue.playing, count: count, maxExternal: context()?.cachesFinds == true ? 1 : 0) { place in
+            guard place < entries.count else { return nil }
+            let entry = entries[place]
+            return (entry.trackId, parseStreamUri(entry.uri) != nil)
         }
         return places.map { entries[$0] }
     }

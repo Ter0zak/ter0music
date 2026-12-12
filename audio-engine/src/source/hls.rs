@@ -20,7 +20,7 @@ use symphonia::core::io::MediaSource;
 
 use crate::error::{ErrorKind, Failure};
 use crate::live::Live;
-use crate::source::http::{Answer, HttpOptions, follow};
+use crate::source::http::{Answer, CancelScope, HttpOptions, follow};
 use crate::source::ts::TsDemuxer;
 use crate::source::{Opened, Periods};
 
@@ -136,6 +136,7 @@ fn start(url: String, media: Media, http: HttpOptions) -> Result<Opened, Failure
         seeks_cheaply: false,
         live: true,
         periods: Some(Box::new(HlsPeriods { shared })),
+        duration_ms: None,
     })
 }
 
@@ -582,6 +583,7 @@ fn wait_again(shared: &Shared, failures: u32) -> bool {
 // A playlist or a segment, through the engine's own redirect following, and
 // the address that answered.
 fn get(url: &str, range: Option<(u64, u64)>, opts: &HttpOptions) -> Result<(Answer, String), Failure> {
+    let _scope = CancelScope::enter(opts.cancel.clone());
     let mut extra = Vec::new();
     if let Some((offset, len)) = range {
         let end = offset
@@ -603,6 +605,7 @@ fn fetch_bytes(
     range: Option<(u64, u64)>,
     opts: &HttpOptions,
 ) -> Result<(Vec<u8>, String), Failure> {
+    let _scope = CancelScope::enter(opts.cancel.clone());
     let (response, at) = get(url, range, opts)?;
     let mut bytes = Vec::new();
     response
@@ -819,7 +822,9 @@ fn parse_media(lines: &[&str], base: &str) -> Media {
         } else if let Some(v) = line.strip_prefix("#EXT-X-KEY:") {
             let attrs = attributes(v);
             let method = attrs.iter().find(|(n, _)| n == "METHOD").map(|(_, v)| v.as_str());
-            media.encrypted = method.is_some_and(|m| m != "NONE");
+            if method.is_some_and(|m| m != "NONE") {
+                media.encrypted = true;
+            }
         } else if let Some(v) = line.strip_prefix("#EXT-X-MAP:") {
             let attrs = attributes(v);
             let get = |k: &str| attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
@@ -894,11 +899,11 @@ pub(crate) fn resolve(base: &str, reference: &str) -> String {
     if has_scheme(reference) {
         return reference.to_string();
     }
+    let base = base.split(['?', '#']).next().unwrap_or(base);
     let scheme_end = base.find("://").map_or(0, |i| i + 3);
     if let Some(rest) = reference.strip_prefix("//") {
         return format!("{}{rest}", &base[..scheme_end]);
     }
-    let base = base.split(['?', '#']).next().unwrap_or(base);
     if reference.starts_with('/') {
         let host_end = base[scheme_end..].find('/').map_or(base.len(), |i| scheme_end + i);
         return format!("{}{reference}", &base[..host_end]);
@@ -1032,5 +1037,39 @@ a.aac
                 "{odd}"
             );
         }
+    }
+
+    #[test]
+    fn partially_encrypted_playlist_stays_marked_and_odd_base_does_not_panic() {
+        let text = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=AES-128,URI=\"k.key\"\n#EXTINF:4,\na.aac\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:4,\nb.aac\n";
+        let Playlist::Media(media) = parse(text, "http://h/x.m3u8") else { panic!() };
+        assert!(media.encrypted);
+        let clear = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-KEY:METHOD=NONE\n#EXTINF:4,\na.aac\n";
+        let Playlist::Media(clear_media) = parse(clear, "http://h/x.m3u8") else { panic!() };
+        assert!(!clear_media.encrypted);
+        assert_eq!(resolve("foo?next=http://bar", "/seg.aac"), "foo/seg.aac");
+        // Byte-range offset resets to 0 when the segment URI changes.
+        let ranges = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-BYTERANGE:100@10\n#EXTINF:4,\na.aac\n#EXT-X-BYTERANGE:50\n#EXTINF:4,\nb.aac\n";
+        let Playlist::Media(rm) = parse(ranges, "http://h/x.m3u8") else { panic!() };
+        assert_eq!(rm.segments[0].range, Some((10, 100)));
+        assert_eq!(rm.segments[1].range, Some((0, 50)));
+        // Default rendition wins over earlier non-default in the same audio group.
+        let master = "#EXTM3U\n\
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"fr\",DEFAULT=NO,URI=\"fr.m3u8\"\n\
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"en\",DEFAULT=YES,URI=\"en.m3u8\"\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS=\"mp4a.40.2\",AUDIO=\"a\"\nv.m3u8\n";
+        let Playlist::Master(vs) = parse(master, "http://h/m.m3u8") else { panic!() };
+        assert_eq!(choose(&vs), Some("http://h/en.m3u8"));
+        // ID3v2.4 tag with 128-byte synchsafe size and 10-byte footer strips cleanly.
+        let mut id3 = vec![b'I', b'D', b'3', 4, 0, 0x10, 0, 0, 1, 0];
+        id3.extend(std::iter::repeat_n(0u8, 128 + 10));
+        id3.extend_from_slice(b"\xff\xf1");
+        strip_id3(&mut id3);
+        assert_eq!(id3, b"\xff\xf1");
+        // Single 188-byte TS packet is recognized; wrong second sync byte is rejected.
+        assert!(is_transport_stream(&[0x47; 188]));
+        let mut bad_ts = vec![0x47; 200];
+        bad_ts[188] = 0x00;
+        assert!(!is_transport_stream(&bad_ts));
     }
 }

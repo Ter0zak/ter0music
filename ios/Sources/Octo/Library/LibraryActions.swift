@@ -34,6 +34,36 @@ final class LibraryActions {
     var question: Question?
     /// The song whose info sheet is open.
     var info: InfoRequest?
+    var songFix: FixRequest?
+    @ObservationIgnored private var pendingSongFix: FixRequest?
+    @ObservationIgnored private var pendingManualPick: PendingManualPick?
+    @ObservationIgnored private var activeSongFixes: [SongFixKey: ActiveSongFix] = [:]
+
+    private struct SongFixKey: Hashable {
+        var serverAccount: String?
+        var songId: String
+    }
+
+    private struct ActiveSongFix {
+        let runId: UUID = UUID()
+        var songId: String
+        var title: String
+        var serverAccount: String?
+        var sourceId: String?
+        var action: SongFixAction
+        var fixId: String
+        var options: SongFixOptions?
+        var selectedIssue: FixIssue?
+        var selectedMismatch: WrongVersionKind?
+        var snapshot: SongFixSnapshot?
+        var pollNotice: String?
+        var pollAttempts: Int
+        var elapsedPollSeconds: Double
+        var isSubmitting: Bool
+        var isCompleting: Bool
+        var task: Task<Void, Never>?
+        var observers: [UUID: @MainActor (SongFixTrackerEvent) -> Void]
+    }
     /// Picked songs to add to a playlist chosen on a sheet.
     var playlistPick: PlaylistPick?
     /// Playlists or a folder to move, while the Move to Folder sheet is open.
@@ -77,32 +107,509 @@ final class LibraryActions {
     private var library: Library { state.library }
     private var data: DataServices { state.data }
 
+    private func resolveTracks(_ songs: [Song]) -> [LibraryTrack] {
+        songs.map { song in
+            selectionBar?.selecting?.track(for: song.id)
+                ?? selectionBar?.targets.lazy.compactMap { $0.track(for: song.id) }.first
+                ?? state.provisional(song)
+        }
+    }
+
     /// Gives the selection bar what the library does with picked songs.
     private func fill(_ selection: SelectionActions) {
         let state = state
+        let resolve: @MainActor ([Song]) -> [LibraryTrack] = { [weak self] songs in
+            guard let self else { return songs.map { state.provisional($0) } }
+            return self.resolveTracks(songs)
+        }
         selection.addToPlaylist = { [weak self] songs in
             guard let self else { return }
-            self.playlistPick = PlaylistPick(source: .tracks(state.tracks(for: songs)))
+            self.playlistPick = PlaylistPick(source: .tracks(resolve(songs)))
         }
         selection.download = { songs in
-            state.offline.download(state.tracks(for: songs).filter { !$0.onPhone }.map(\.id))
+            state.offline.download(resolve(songs).filter { !$0.onPhone }.map(\.id))
         }
-        selection.onPhone = { song in state.tracks(for: [song]).first?.onPhone ?? false }
-        selection.shareFiles = { [weak self] songs in self?.shareFiles(state.tracks(for: songs)) }
-        selection.deleteFromPhone = { [weak self] songs in self?.deleteFromPhone(state.tracks(for: songs)) }
+        selection.onPhone = { song in resolve([song]).first?.onPhone ?? false }
+        selection.shareFiles = { [weak self] songs in self?.shareFiles(resolve(songs)) }
+        selection.deleteFromPhone = { [weak self] songs in self?.deleteFromPhone(resolve(songs)) }
         selection.deletableFromDisk = { [weak self] songs in
             guard let self else { return [] }
-            return state.tracks(for: songs).filter(self.canDeleteFromDisk).map(\.id)
+            return resolve(songs).filter(self.canDeleteFromDisk).map(\.id)
         }
-        selection.askDeleteFromDisk = { [weak self] songs in self?.askDeleteFromDisk(state.tracks(for: songs)) }
-        selection.setLiked = { [weak self] songs, on in self?.setLiked(state.tracks(for: songs), on) }
-        selection.isLiked = { song in state.tracks(for: [song]).first.map { state.likedIds.contains($0.id) } ?? false }
+        selection.askDeleteFromDisk = { [weak self] songs in self?.askDeleteFromDisk(resolve(songs)) }
+        selection.setLiked = { [weak self] songs, on in self?.setLiked(resolve(songs), on) }
+        selection.isLiked = { song in resolve([song]).first.map { state.likedIds.contains($0.id) } ?? false }
     }
 
     // MARK: Menus
 
     /// Shows the song info sheet.
-    func showInfo(_ subject: SongSubject) { info = InfoRequest(subject: subject) }
+    func showInfo(_ subject: SongSubject, entryId: String? = nil, overArt: Bool = false) {
+        info = InfoRequest(subject: subject, entryId: entryId, overArt: overArt)
+    }
+
+    func showSongFix(_ song: Song, track: LibraryTrack? = nil, entryId: String? = nil, overArt: Bool = false) {
+        let request = FixRequest(song: song, track: track, entryId: entryId, overArt: overArt)
+        if info != nil {
+            pendingSongFix = request
+            info = nil
+        } else {
+            songFix = request
+        }
+    }
+
+    func showSongFix(_ subject: SongSubject, entryId: String? = nil, overArt: Bool = false) {
+        showSongFix(subject.song, track: subject.track, entryId: entryId, overArt: overArt)
+    }
+
+    func requestSongFixFromInfo(_ subject: SongSubject, entryId: String? = nil, overArt: Bool) {
+        pendingSongFix = FixRequest(song: subject.song, track: subject.track, entryId: entryId, overArt: overArt)
+        info = nil
+    }
+
+    func promotePendingSongFix() {
+        guard let pending = pendingSongFix else { return }
+        pendingSongFix = nil
+        songFix = pending
+    }
+
+    func clearPendingSongFix() {
+        pendingSongFix = nil
+        pendingManualPick = nil
+        cancelActiveSongFixes()
+    }
+
+    func cancelActiveSongFixes() {
+        for entry in activeSongFixes.values {
+            entry.task?.cancel()
+        }
+        activeSongFixes.removeAll()
+    }
+
+    func detachSongFixObserver(_ observerId: UUID) {
+        for key in Array(activeSongFixes.keys) {
+            activeSongFixes[key]?.observers.removeValue(forKey: observerId)
+        }
+    }
+
+    func reattachActiveSongFix(
+        songId: String,
+        observerId: UUID,
+        onEvent: @escaping @MainActor (SongFixTrackerEvent) -> Void
+    ) -> ReattachedSongFix? {
+        let key = SongFixKey(serverAccount: session.activeId, songId: songId)
+        guard var entry = activeSongFixes[key] else { return nil }
+        entry.observers[observerId] = onEvent
+        activeSongFixes[key] = entry
+        return ReattachedSongFix(
+            action: entry.action,
+            isSubmitting: entry.isSubmitting,
+            isCompleting: entry.isCompleting,
+            options: entry.options,
+            selectedIssue: entry.selectedIssue,
+            selectedMismatch: entry.selectedMismatch,
+            snapshot: entry.snapshot,
+            pollNotice: entry.pollNotice,
+            pollAttempts: entry.pollAttempts,
+            elapsedPollSeconds: entry.elapsedPollSeconds
+        )
+    }
+
+    func attachOrTrackActiveSongFix(
+        songId: String,
+        title: String,
+        action: SongFixAction,
+        snapshot: SongFixSnapshot,
+        options: SongFixOptions? = nil,
+        observerId: UUID,
+        onEvent: @escaping @MainActor (SongFixTrackerEvent) -> Void
+    ) {
+        let fixId = snapshot.fixId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard snapshot.isActive, !fixId.isEmpty else { return }
+        let serverAccount = session.activeId
+        let sourceId = session.inUse?.sourceId
+        let key = SongFixKey(serverAccount: serverAccount, songId: songId)
+        if var existing = activeSongFixes[key] {
+            existing.observers[observerId] = onEvent
+            if existing.options == nil { existing.options = options }
+            activeSongFixes[key] = existing
+            if let latest = existing.snapshot {
+                onEvent(.snapshot(latest))
+            }
+            if let notice = existing.pollNotice {
+                onEvent(.pollNotice(notice))
+            }
+            return
+        }
+        var entry = ActiveSongFix(
+            songId: songId,
+            title: title,
+            serverAccount: serverAccount,
+            sourceId: sourceId,
+            action: action,
+            fixId: fixId,
+            options: options,
+            selectedIssue: snapshot.issue,
+            selectedMismatch: snapshot.mismatch,
+            snapshot: snapshot,
+            pollNotice: nil,
+            pollAttempts: 0,
+            elapsedPollSeconds: 0,
+            isSubmitting: false,
+            isCompleting: false,
+            task: nil,
+            observers: [observerId: onEvent]
+        )
+        let runId = entry.runId
+        let task = Task<Void, Never> { @MainActor [weak self] in
+            guard let self else { return }
+            await self.runSongFixPollLoop(key: key, runId: runId, serverAccount: serverAccount, sourceId: sourceId)
+        }
+        entry.task = task
+        activeSongFixes[key] = entry
+    }
+
+    func submitSongFix(
+        songId: String,
+        title: String,
+        action: SongFixAction,
+        issue: FixIssue? = nil,
+        mismatch: WrongVersionKind? = nil,
+        manualPick: Bool = false,
+        note: String? = nil,
+        options: SongFixOptions? = nil,
+        observerId: UUID,
+        onEvent: @escaping @MainActor (SongFixTrackerEvent) -> Void
+    ) {
+        guard let client = session.client else {
+            onEvent(.failed(SongFixWords.serverUnreachable))
+            return
+        }
+        let serverAccount = session.activeId
+        let sourceId = session.inUse?.sourceId
+        let key = SongFixKey(serverAccount: serverAccount, songId: songId)
+        if var existing = activeSongFixes[key] {
+            existing.observers[observerId] = onEvent
+            if existing.options == nil { existing.options = options }
+            activeSongFixes[key] = existing
+            if let latest = existing.snapshot {
+                onEvent(.snapshot(latest))
+            }
+            if let notice = existing.pollNotice {
+                onEvent(.pollNotice(notice))
+            }
+            return
+        }
+        var entry = ActiveSongFix(
+            songId: songId,
+            title: title,
+            serverAccount: serverAccount,
+            sourceId: sourceId,
+            action: action,
+            fixId: "",
+            options: options,
+            selectedIssue: issue,
+            selectedMismatch: mismatch,
+            snapshot: nil,
+            pollNotice: nil,
+            pollAttempts: 0,
+            elapsedPollSeconds: 0,
+            isSubmitting: true,
+            isCompleting: false,
+            task: nil,
+            observers: [observerId: onEvent]
+        )
+        let runId = entry.runId
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let snap = try await client.fixSong(
+                    id: songId,
+                    action: action,
+                    issue: issue,
+                    mismatch: mismatch,
+                    manualPick: manualPick,
+                    note: note
+                )
+                guard !Task.isCancelled, self.session.activeId == serverAccount, self.session.client != nil,
+                      var updated = self.activeSongFixes[key], updated.runId == runId else {
+                    if self.activeSongFixes[key]?.runId == runId {
+                        self.activeSongFixes.removeValue(forKey: key)
+                    }
+                    return
+                }
+                updated.isSubmitting = false
+                updated.snapshot = snap
+                updated.fixId = snap.fixId.trimmingCharacters(in: .whitespacesAndNewlines)
+                self.activeSongFixes[key] = updated
+
+                if snap.hasManualPickSearch {
+                    let observers = self.removeActiveSongFix(forKey: key, runId: runId)
+                    for observer in observers { observer(.snapshot(snap)) }
+                    return
+                }
+                if action == .requestFix && (snap.isRequested || snap.isDone) {
+                    let observers = self.removeActiveSongFix(forKey: key, runId: runId)
+                    if !observers.isEmpty {
+                        for observer in observers { observer(.snapshot(snap)) }
+                    } else {
+                        self.router.done(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.requestSent)
+                    }
+                    return
+                }
+                if snap.isDone {
+                    await self.finishActiveSongFix(
+                        key: key,
+                        runId: runId,
+                        songId: songId,
+                        title: title,
+                        action: action,
+                        snapshot: snap,
+                        serverAccount: serverAccount,
+                        sourceId: sourceId
+                    )
+                    return
+                }
+                if snap.isActive && !updated.fixId.isEmpty {
+                    for observer in updated.observers.values {
+                        observer(.snapshot(snap))
+                    }
+                    await self.runSongFixPollLoop(key: key, runId: runId, serverAccount: serverAccount, sourceId: sourceId)
+                    return
+                }
+                let observers = self.removeActiveSongFix(forKey: key, runId: runId)
+                if !observers.isEmpty {
+                    for observer in observers { observer(.snapshot(snap)) }
+                } else if snap.isNotFound {
+                    self.router.show(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.notFoundDefault)
+                } else if snap.isRequested {
+                    self.router.done(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.requestSent)
+                } else {
+                    self.router.show(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.fixFailedDefault)
+                }
+            } catch {
+                guard !Task.isCancelled, self.session.activeId == serverAccount, self.session.client != nil,
+                      self.activeSongFixes[key]?.runId == runId else {
+                    if self.activeSongFixes[key]?.runId == runId {
+                        self.activeSongFixes.removeValue(forKey: key)
+                    }
+                    return
+                }
+                let message = Self.songFixRefusal(error) ?? userMessage(error)
+                let observers = self.removeActiveSongFix(forKey: key, runId: runId)
+                if !observers.isEmpty {
+                    for observer in observers { observer(.failed(message)) }
+                } else {
+                    self.router.show(message)
+                }
+            }
+        }
+        entry.task = task
+        activeSongFixes[key] = entry
+    }
+
+    private func removeActiveSongFix(forKey key: SongFixKey, runId: UUID) -> [@MainActor (SongFixTrackerEvent) -> Void] {
+        guard activeSongFixes[key]?.runId == runId else { return [] }
+        return activeSongFixes.removeValue(forKey: key).map { Array($0.observers.values) } ?? []
+    }
+
+    private func runSongFixPollLoop(key: SongFixKey, runId: UUID, serverAccount: String?, sourceId: String?) async {
+        while !Task.isCancelled {
+            guard session.activeId == serverAccount, session.client != nil,
+                  let current = activeSongFixes[key], current.runId == runId else {
+                if activeSongFixes[key]?.runId == runId {
+                    activeSongFixes.removeValue(forKey: key)
+                }
+                return
+            }
+            guard current.pollAttempts < SongFixSheetState.maxPollAttempts,
+                  current.elapsedPollSeconds < SongFixSheetState.maxPollDurationSeconds else {
+                let observers = removeActiveSongFix(forKey: key, runId: runId)
+                for observer in observers { observer(.timedOut) }
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(1_200))
+            guard !Task.isCancelled, session.activeId == serverAccount, let client = session.client,
+                  var entry = activeSongFixes[key], entry.runId == runId else {
+                if activeSongFixes[key]?.runId == runId {
+                    activeSongFixes.removeValue(forKey: key)
+                }
+                return
+            }
+            entry.pollAttempts += 1
+            entry.elapsedPollSeconds += SongFixSheetState.pollIntervalSeconds
+            activeSongFixes[key] = entry
+            let reachedCap = entry.pollAttempts >= SongFixSheetState.maxPollAttempts
+                || entry.elapsedPollSeconds >= SongFixSheetState.maxPollDurationSeconds
+            do {
+                let snap = try await client.songFixStatus(fixId: entry.fixId)
+                guard !Task.isCancelled, session.activeId == serverAccount, session.client != nil,
+                      var updated = activeSongFixes[key], updated.runId == runId else {
+                    if activeSongFixes[key]?.runId == runId {
+                        activeSongFixes.removeValue(forKey: key)
+                    }
+                    return
+                }
+                if !updated.fixId.isEmpty, !snap.fixId.isEmpty, snap.fixId != updated.fixId {
+                    continue
+                }
+                updated.snapshot = snap
+                updated.pollNotice = nil
+                activeSongFixes[key] = updated
+                if snap.isDone {
+                    await finishActiveSongFix(
+                        key: key,
+                        runId: runId,
+                        songId: updated.songId,
+                        title: updated.title,
+                        action: updated.action,
+                        snapshot: snap,
+                        serverAccount: serverAccount,
+                        sourceId: sourceId
+                    )
+                    return
+                }
+                if snap.isActive && !snap.fixId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    for observer in updated.observers.values { observer(.snapshot(snap)) }
+                    if reachedCap {
+                        let observers = removeActiveSongFix(forKey: key, runId: runId)
+                        for observer in observers { observer(.timedOut) }
+                        return
+                    }
+                    continue
+                }
+                let observers = removeActiveSongFix(forKey: key, runId: runId)
+                if !observers.isEmpty {
+                    for observer in observers { observer(.snapshot(snap)) }
+                } else if snap.isNotFound {
+                    router.show(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.notFoundDefault)
+                } else if !snap.isRequested && !snap.hasManualPickSearch {
+                    router.show(Self.trimmedNonEmpty(snap.detail) ?? SongFixWords.fixFailedDefault)
+                }
+                return
+            } catch {
+                guard !Task.isCancelled, session.activeId == serverAccount, session.client != nil,
+                      var updated = activeSongFixes[key], updated.runId == runId else {
+                    if activeSongFixes[key]?.runId == runId {
+                        activeSongFixes.removeValue(forKey: key)
+                    }
+                    return
+                }
+                if reachedCap {
+                    updated.pollNotice = SongFixWords.pollTimedOut
+                    activeSongFixes[key] = updated
+                    let observers = removeActiveSongFix(forKey: key, runId: runId)
+                    for observer in observers { observer(.timedOut) }
+                    return
+                }
+                updated.pollNotice = SongFixWords.lostConnectionCheckingAgain
+                activeSongFixes[key] = updated
+                for observer in updated.observers.values { observer(.pollNotice(updated.pollNotice)) }
+            }
+        }
+        if activeSongFixes[key]?.runId == runId {
+            activeSongFixes.removeValue(forKey: key)
+        }
+    }
+
+    private func finishActiveSongFix(
+        key: SongFixKey,
+        runId: UUID,
+        songId: String,
+        title: String,
+        action: SongFixAction,
+        snapshot: SongFixSnapshot,
+        serverAccount: String?,
+        sourceId: String?
+    ) async {
+        guard var entry = activeSongFixes[key], entry.runId == runId, !entry.isCompleting else { return }
+        entry.isCompleting = true
+        entry.snapshot = snapshot
+        activeSongFixes[key] = entry
+        for observer in entry.observers.values {
+            observer(.snapshot(snapshot))
+        }
+        await player.songFixed(songId: songId, reloadMode: snapshot.reloadMode, sourceId: sourceId)
+        let observers = removeActiveSongFix(forKey: key, runId: runId)
+        guard !Task.isCancelled, session.activeId == serverAccount, session.client != nil else { return }
+        if action == .putBack {
+            router.done(SongFixWords.putBackToast(title: title))
+        } else if snapshot.putBackAvailable {
+            router.show(SongFixWords.replacedToast(title: title), action: SongFixWords.undo) { [weak self] in
+                self?.putBackSong(serverId: songId, title: title, on: serverAccount)
+            }
+        } else {
+            router.done(SongFixWords.replacedToast(title: title))
+        }
+        for observer in observers {
+            observer(.completed(snapshot, action: action))
+        }
+    }
+
+    private static func trimmedNonEmpty(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func songFixRefusal(_ error: Error) -> String? {
+        if let message = serverWords(error), !message.isEmpty { return message }
+        switch error as? OctoError {
+        case .server(_, let message)?: return message.isEmpty ? nil : message
+        case .notFound(let message)?: return message.isEmpty ? nil : message
+        default: return nil
+        }
+    }
+
+    func handOffManualPick(songId: String, title: String, searchId: String) {
+        pendingManualPick = PendingManualPick(songId: songId, title: title, searchId: searchId)
+        songFix = nil
+    }
+
+    func promotePendingManualPick(into serverDownloads: ServerDownloads) {
+        guard let pending = pendingManualPick else { return }
+        pendingManualPick = nil
+        serverDownloads.follow(songId: pending.songId, title: pending.title, searchId: pending.searchId)
+    }
+
+    func canOfferSongFix(track: LibraryTrack, song: Song, isStation: Bool = false) -> Bool {
+        let station = isStation || isRadio(track.id) || isRadio(song.id)
+        let openedFile = isOpenedFile(track.id) || isOpenedFile(song.id)
+        let find = track.isFound || song.isExternal || isFind(song.id)
+        let hasServerCopy = !find && (track.serverSongId != nil || state.data.controls.knownShareableSongId(track.id) != nil)
+        let familyMe = session.family ? state.family?.me : nil
+        return offersSongFix(
+            extensions: session.extensions,
+            signedIn: session.client != nil,
+            hasServerCopy: hasServerCopy,
+            isFind: find,
+            isStation: station,
+            savesOutside: session.outsideMusic.savesOutside,
+            isOpenedFile: openedFile,
+            familyMe: familyMe
+        )
+    }
+
+    func putBackSong(serverId: String, title: String, on server: String?) {
+        guard let client = session.client, session.activeId == server else { return }
+        let sourceId = session.inUse?.sourceId
+        Task {
+            do {
+                let snapshot = try await client.fixSong(id: serverId, action: .putBack)
+                guard session.activeId == server else { return }
+                guard snapshot.isDone else {
+                    router.show(Self.trimmedNonEmpty(snapshot.detail) ?? SongFixWords.fixFailedDefault)
+                    return
+                }
+                await player.songFixed(songId: serverId, reloadMode: snapshot.reloadMode, sourceId: sourceId)
+                guard session.activeId == server else { return }
+                router.done(SongFixWords.putBackToast(title: title))
+            } catch {
+                guard session.activeId == server else { return }
+                router.show(Self.songFixRefusal(error) ?? userMessage(error))
+            }
+        }
+    }
 
     /// Lays a menu out on a sheet.
     func previewMenu(_ content: MenuPreview.Content) { menuPreview = MenuPreview(content: content) }
@@ -198,55 +705,65 @@ final class LibraryActions {
 
     /// Plays the song then up to 50 songs like it, in place of the queue. A song found online the
     /// library has not met yet starts the player's own radio from it.
-    func startRadio(_ track: LibraryTrack, song: Song) async {
+    func startRadio(_ track: LibraryTrack, song: Song, overridePercent: Int? = nil) async {
         let known = await library.songs(ids: [track.id]).first
         if known == nil, track.isFound {
-            await player.startRadio(from: song)
+            await player.startRadio(from: song, overridePercent: overridePercent)
             return
         }
-        await radio([known ?? track], exclude: [])
+        let seed = known ?? track
+        await player.startRadio(seed: seed, seeds: [seed], exclude: [], sourceName: "\(seed.title) radio", overridePercent: overridePercent)
     }
 
     /// The artist page's radio: their songs as the page lists them, the most played first, at most
     /// 200 of them as seeds.
-    func startRadio(seeds: [LibraryTrack]) async {
-        await radio(Array(seeds.prefix(200)), exclude: [])
-    }
-
-    /// Plays `seed`, then songs like the seeds, in place of the queue, from "<title> radio".
-    /// Nothing found says so and plays nothing.
-    private func radio(_ seeds: [LibraryTrack], exclude: Set<String>) async {
+    func startRadio(seeds: [LibraryTrack], overridePercent: Int? = nil) async {
         guard let seed = seeds.first else { return }
-        let ids = await LibraryRadio(data: data).songsLike(seeds, count: 50, exclude: exclude, before: [seed.id])
-        if ids.isEmpty {
-            router.show("No similar songs found")
-            return
-        }
-        player.play(ids: [seed.id] + ids, name: "\(seed.title) radio")
+        await player.startRadio(
+            seed: seed,
+            seeds: Array(seeds.prefix(200)),
+            exclude: [],
+            sourceName: "\(seed.title) radio",
+            overridePercent: overridePercent)
     }
 
     /// A radio from an album: its most played song here, else its first, then the album's songs as
     /// seeds; songs like the album play, leaving the rest of the album out.
-    func startAlbumRadio(_ albumId: String) async {
+    func startAlbumRadio(_ albumId: String, overridePercent: Int? = nil) async {
         let tracks = await library.albumTracks(albumId)
         let played = await library.playedTracks().filter { $0.track.albumId == albumId }
         guard let seed = byPlayCount(played, limit: 1).first ?? tracks.first else {
             router.show("No songs to start a radio from")
             return
         }
-        await radio([seed] + tracks.filter { $0.id != seed.id }, exclude: Set(tracks.map(\.id)))
+        await player.startRadio(
+            seed: seed,
+            seeds: [seed] + tracks.filter { $0.id != seed.id },
+            exclude: Set(tracks.map(\.id)),
+            sourceName: "\(seed.title) radio",
+            overridePercent: overridePercent)
     }
 
     /// A radio from an artist: their most played song, else their first, then up to 200 of their
     /// songs as seeds; songs like theirs play, theirs among them.
-    func startArtistRadio(_ artistId: String) async {
+    func startArtistRadio(_ artistId: String, overridePercent: Int? = nil) async {
         let played = await library.playedTracks().filter { $0.track.artistId == artistId }
         let tracks = await state.songs(of: .artist(artistId))
         guard let seed = byPlayCount(played, limit: 1).first ?? tracks.first else {
             router.show("No songs to start a radio from")
             return
         }
-        await radio([seed] + tracks.filter { $0.id != seed.id }.prefix(200), exclude: [seed.id])
+        await player.startRadio(
+            seed: seed,
+            seeds: [seed] + tracks.filter { $0.id != seed.id }.prefix(200),
+            exclude: [seed.id],
+            sourceName: "\(seed.title) radio",
+            overridePercent: overridePercent)
+    }
+
+    /// Target discovery percentage for a quick-start "Discovery radio" action.
+    var discoveryQuickStartTarget: Int {
+        discoveryQuickStartPercent(globalDefaultPercent: AppSettings.shared.player.radioDiscoveryPercent)
     }
 
     // MARK: Likes, ratings, favorites and pins
@@ -407,6 +924,17 @@ final class LibraryActions {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         data.playlists.rename(playlist.id, trimmed)
+    }
+
+    func setPlaylistPublic(_ playlist: PlaylistSummary, isPublic: Bool) {
+        guard let serverId = playlist.serverId else { return }
+        Task {
+            if let error = await data.playlistSync.setPublic(serverId: serverId, isPublic: isPublic) {
+                router.show("Couldn't change who can see the playlist: \(error)")
+            } else {
+                router.show(isPublic ? "Playlist is now public" : "Playlist is now private")
+            }
+        }
     }
 
     func delete(_ playlist: PlaylistSummary) { data.playlists.delete(playlist.id) }
@@ -631,7 +1159,7 @@ final class LibraryActions {
     /// Whether the server could look for a better copy: an Octo server that can, for a library
     /// song whose server copy loses detail and is not looked for already.
     func canUpgrade(_ track: LibraryTrack) -> Bool {
-        guard state.fileActions?.canUpgrade == true, !track.isFound, let id = track.serverSongId, !upgrading.contains(id) else {
+        guard state.canUpgrade, !track.isFound, let id = track.serverSongId, !upgrading.contains(id) else {
             return false
         }
         guard let mime = track.mimeType, mime.lowercased().hasPrefix("audio/") else { return false }
@@ -714,6 +1242,50 @@ struct MakingLink: Equatable {
 struct InfoRequest: Identifiable {
     let id = UUID()
     let subject: SongSubject
+    var entryId: String? = nil
+    var overArt: Bool = false
+}
+
+struct FixRequest: Identifiable {
+    let id = UUID()
+    let song: Song
+    let track: LibraryTrack?
+    var entryId: String? = nil
+    var overArt: Bool = false
+
+    init(song: Song, track: LibraryTrack? = nil, entryId: String? = nil, overArt: Bool = false) {
+        self.song = song
+        self.track = track
+        self.entryId = entryId
+        self.overArt = overArt
+    }
+}
+
+struct PendingManualPick {
+    let songId: String
+    let title: String
+    let searchId: String
+}
+
+enum SongFixTrackerEvent {
+    case snapshot(SongFixSnapshot)
+    case pollNotice(String?)
+    case failed(String)
+    case timedOut
+    case completed(SongFixSnapshot, action: SongFixAction)
+}
+
+struct ReattachedSongFix {
+    var action: SongFixAction
+    var isSubmitting: Bool
+    var isCompleting: Bool
+    var options: SongFixOptions?
+    var selectedIssue: FixIssue?
+    var selectedMismatch: WrongVersionKind?
+    var snapshot: SongFixSnapshot?
+    var pollNotice: String?
+    var pollAttempts: Int
+    var elapsedPollSeconds: Double
 }
 
 /// Songs to add to a playlist picked on a sheet.
@@ -744,6 +1316,7 @@ struct LibraryPresenter: ViewModifier {
     @Environment(Router.self) private var router
     @Environment(Library.self) private var library
     @Environment(Session.self) private var session
+    @Environment(ServerDownloads.self) private var serverDownloads
 
     func body(content: Content) -> some View {
         @Bindable var actions = actions
@@ -753,14 +1326,41 @@ struct LibraryPresenter: ViewModifier {
                 await actions.state.refreshCaches()
             }
             .task(id: session.activeId) {
-                // A question about another server's files no longer has anywhere to go.
                 if let asked = actions.question?.server, asked != session.activeId { actions.question = nil }
+                actions.songFix = nil
+                actions.clearPendingSongFix()
                 await actions.state.serverChanged()
+            }
+            .onChange(of: session.client == nil) { _, signedOut in
+                if signedOut {
+                    actions.cancelActiveSongFixes()
+                }
             }
             .nameAlert($actions.naming)
             .addAskAlert($actions.addAsk) { ids, playlist in actions.addNow(ids, to: playlist) }
             .questionAlert($actions.question)
-            .sheet(item: $actions.info) { request in SongInfoSheet(subject: request.subject) }
+            .sheet(item: $actions.info, onDismiss: { actions.promotePendingSongFix() }) { request in
+                if request.overArt {
+                    SongInfoSheet(subject: request.subject, entryId: request.entryId, overArt: request.overArt)
+                        .preferredColorScheme(.dark)
+                        .octoOverArt()
+                } else {
+                    SongInfoSheet(subject: request.subject, entryId: request.entryId, overArt: request.overArt)
+                }
+            }
+            .sheet(item: $actions.songFix, onDismiss: { actions.promotePendingManualPick(into: serverDownloads) }) { request in
+                if request.overArt {
+                    SongFixSheet(request: request)
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                        .preferredColorScheme(.dark)
+                        .octoOverArt()
+                } else {
+                    SongFixSheet(request: request)
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+            }
             .sheet(item: $actions.playlistPick) { pick in PlaylistPickerSheet(source: pick.source) }
             .sheet(item: $actions.folderMove) { move in MoveToFolderSheet(move: move) }
             .sheet(item: $actions.addPlaylists) { request in AddPlaylistsSheet(folderId: request.folderId) }

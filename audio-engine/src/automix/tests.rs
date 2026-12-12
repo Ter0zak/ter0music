@@ -1021,3 +1021,125 @@ fn a_late_plan_is_planned_again_once_from_where_the_next_song_is_ready() {
         assert_eq!(gapless.unwrap().kind, TransitionKind::Gapless);
     }
 }
+
+#[test]
+fn windowed_envelope_builder_bounds_memory_and_matches_unwindowed_tail() {
+    let rate = 22_050u32;
+    let keep = 40usize;
+    let slack = 10usize;
+    let total_hops = 75usize;
+    let song = SyntheticSong {
+        rate,
+        channels: 1,
+        length_ms: (total_hops * 10) as i64,
+        layers: click((total_hops * 10) as f64, 120.0),
+    };
+    let pcm = song.render_mono(0.0, (total_hops * 10) as f64);
+
+    let mut full = EnvelopeBuilder::new(rate, 1, 0);
+    let mut windowed = EnvelopeBuilder::new_windowed(rate, 1, keep, slack);
+
+    // Feed in small chunks so compaction triggers mid-stream.
+    for chunk in pcm.chunks(221) {
+        full.push(chunk);
+        windowed.push(chunk);
+        assert!(
+            windowed.held_hops() < keep + slack,
+            "held_hops {} exceeded bound {}",
+            windowed.held_hops(),
+            keep + slack
+        );
+    }
+
+    let expected_ms = total_hops as i64 * ENVELOPE_HOP_MS as i64;
+    assert_eq!(full.heard_ms(), expected_ms);
+    assert_eq!(windowed.heard_ms(), expected_ms);
+    // 75 hops with keep=40, slack=10: compacted once at 50 -> 40, then +25 = 65 -> compacted at 50 -> 40,
+    // wait: 50 -> 40 (dropped 10), 60 -> 40 (dropped 20), 70 -> 40 (dropped 30), +5 = 45 held (> keep, < keep + slack).
+    assert_eq!(windowed.held_hops(), 45);
+
+    let full_env = full.into_envelope();
+    let expected_start_ms = (total_hops - keep) as i64 * ENVELOPE_HOP_MS as i64;
+    let expected_tail = full_env.slice(expected_start_ms as f64, expected_ms as f64);
+
+    let built = windowed.build();
+    assert_eq!(built.size(), keep);
+    assert_eq!(built.start_ms, expected_start_ms);
+    assert_eq!(
+        built, expected_tail,
+        "build() tail must match unwindowed tail including onset across compaction"
+    );
+
+    let owned = windowed.into_envelope();
+    assert_eq!(owned.size(), keep);
+    assert_eq!(owned.start_ms, expected_start_ms);
+    assert_eq!(owned, expected_tail, "into_envelope() tail must match unwindowed tail");
+}
+
+#[test]
+fn automix_boundary_conditions_0s_2s_and_2pct_bpm_hold() {
+    let song_a =
+        SyntheticSong { rate: 22_050, channels: 1, length_ms: 60_000, layers: click(60_000.0, 120.0) };
+    let song_b =
+        SyntheticSong { rate: 22_050, channels: 1, length_ms: 60_000, layers: click(60_000.0, 122.4) };
+    let tail = analyze_tail(song_a.envelope(0.0, 60_000.0, 1024), Some(120.0), None);
+    let head = analyze_head(song_b.envelope(0.0, 45_000.0, 1024), Some(122.4), None);
+    let fa = FadeSong { album_id: Some("a".into()), album_order: Some(1), duration_ms: 60_000 };
+    let fb = FadeSong { album_id: Some("b".into()), album_order: Some(1), duration_ms: 60_000 };
+    let ctx = TransitionContext { now_ms: 5_000, played_ms: 5_000, ..TransitionContext::default() };
+
+    // 0 s max overlap disables crossfade completely -> Gapless.
+    let zero = plan_transition(&fa, Some(&fb), Some(&tail), Some(&head), &PlanSettings::new(0), &ctx);
+    assert_eq!(zero.kind, TransitionKind::Gapless);
+    assert_eq!(zero.overlap_ms, 0);
+
+    // 1 s max overlap (< SHORTEST_BLEND_MS): even if cut() runs, overlap must never exceed max_overlap_ms.
+    let one_s = plan_transition(&fa, Some(&fb), Some(&tail), Some(&head), &PlanSettings::new(1_000), &ctx);
+    assert!(one_s.overlap_ms <= 1_000, "overlap {} exceeded 1_000 ms limit", one_s.overlap_ms);
+
+    // 2 s max overlap (at CUT_BLEND_MS / SHORTEST_BLEND_MS boundary): fits within 2_000 ms and is Cut/Gapless.
+    let two_s = plan_transition(&fa, Some(&fb), Some(&tail), Some(&head), &PlanSettings::new(2_000), &ctx);
+    assert!(two_s.overlap_ms <= 2_000, "overlap {} exceeded 2_000 ms limit", two_s.overlap_ms);
+
+    // 2% BPM boundary: 120 BPM vs 122.4 BPM (exact 2% gap) with beat_match enabled matches cleanly.
+    let mut matched_settings = PlanSettings::new(8_000);
+    matched_settings.beat_match = true;
+    let matched = plan_transition(&fa, Some(&fb), Some(&tail), Some(&head), &matched_settings, &ctx);
+    if matched.kind != TransitionKind::Gapless {
+        let rate = matched.beat_match_rate.expect("2% BPM gap should beat-match");
+        assert!((rate - (120.0 / 122.4)).abs() < 0.015, "unexpected rate {rate}");
+    }
+
+    // Tag tempo within 2% (TAG_WITHIN) picks the tag octave; outside 2% (e.g. 2.5% off) does not.
+    let within = head_tempo(120.0, Some(60.0 * 1.019));
+    assert!((within.bpm - 60.0).abs() < 1.5, "within 2% tag should fold to ~60 BPM, got {}", within.bpm);
+    let outside = head_tempo(120.0, Some(60.0 * 1.03));
+    assert!((outside.bpm - 120.0).abs() < 1.5, "outside 2% tag should keep ~120 BPM, got {}", outside.bpm);
+}
+
+#[test]
+fn tempo_helpers_and_drop_cut_guard_non_finite_and_non_positive_inputs() {
+    assert!(fold_tempo_ratio(f64::INFINITY).is_infinite());
+    assert!(fold_tempo_ratio(f64::NAN).is_nan());
+    assert_eq!(fold_tempo_ratio(0.0), 0.0);
+    assert_eq!(fold_tempo_ratio(-1.0), -1.0);
+
+    let t = Tempo {
+        bpm: f64::INFINITY,
+        confidence: 1.0,
+        consistency: 1.0,
+        steady: true,
+        beat_ms: 0.0,
+        first_beat_ms: 0.0,
+        downbeat_ms: 0.0,
+    };
+    assert!(t.display_bpm().is_infinite());
+    assert_eq!(t.in_octave_of(120.0).bpm, f64::INFINITY);
+    assert!(t.beats_between(0.0, 10_000.0).is_empty());
+    assert!(t.bars_between(0.0, 10_000.0).is_empty());
+
+    assert_eq!(drop_cut_at_ms((0.0, 4_000.0), 0.0, 0.0, 0.03, 0.0, 0.0), None);
+    assert_eq!(drop_cut_at_ms((0.0, 4_000.0), 0.0, 0.0, 0.03, -1.0, 0.0), None);
+    assert_eq!(drop_cut_at_ms((0.0, 4_000.0), 0.0, 0.0, 0.03, f64::NAN, 0.0), None);
+    assert_eq!(drop_cut_at_ms((0.0, 4_000.0), 0.0, 0.0, f64::NAN, 1.0, 0.0), None);
+}

@@ -7,13 +7,14 @@ import app.winters.octo.audio.ReplayGainInfo
 import app.winters.octo.desktop.player.QueueEntry
 import app.winters.octo.desktop.system.isOpenedFile
 import app.winters.octo.desktop.system.openedFileOf
-import app.winters.octo.discovery.knownLengthMs
+import app.winters.octo.discovery.listedLengthMs
 import app.winters.octo.playback.isRadio
 import app.winters.octo.playback.radioOf
 import app.winters.octo.subsonic.Song
 import app.winters.octo.subsonic.SubsonicClient
 import app.winters.octo.ui.family.listedAudioType
 import app.winters.octo.ui.family.songParams
+import app.winters.octo.subsonic.OCTO_BEATS_PARAM
 import app.winters.octo.subsonic.PLAY_TOKEN_PARAM
 import app.winters.octo.subsonic.playToken
 import app.winters.octo.subsonic.gateway.GatewayNames
@@ -31,6 +32,8 @@ data class SongAddress(
     val source: String,
     val headers: Map<String, String> = emptyMap(),
     val secureHeaders: Map<String, String> = emptyMap(),
+    val playId: String? = null,
+    val playToken: String? = null,
 )
 
 // Turns a song into the address the engine plays it from, or null when it
@@ -42,6 +45,8 @@ fun interface SongSources {
     // `restarts` counts the times a version picked for the song started the
     // entry over. A source whose addresses name no play gives the song's own.
     fun addressOf(entry: QueueEntry, restarts: Int): SongAddress? = addressOf(entry.song)
+
+    fun serverIdOf(song: Song): String? = null
 }
 
 // Songs from the signed-in server, as the phone streams them: the file as
@@ -70,13 +75,23 @@ class ServerSongs(
     // Tells this run's plays apart from another run's, whose queue entries
     // are numbered from 1 again.
     private val session: String = newPlaySession(),
+    // Whether the signed-in server lists octoPlaybackReport v1.
+    private val reportsPlayback: () -> Boolean = { false },
 ) : SongSources {
-    override fun addressOf(song: Song): SongAddress? = address(song, emptyMap())
+    override fun addressOf(song: Song): SongAddress? = address(song, emptyMap(), null)
 
-    override fun addressOf(entry: QueueEntry, restarts: Int): SongAddress? =
-        address(entry.song, mapOf(PLAY_TOKEN_PARAM to playToken("$session-${entry.key}", restarts)))
+    override fun serverIdOf(song: Song): String? = serverSongId(song, landed)
 
-    private fun address(song: Song, play: Map<String, String>): SongAddress? {
+    override fun addressOf(entry: QueueEntry, restarts: Int): SongAddress? {
+        val token = playToken("$session-${entry.key}", restarts)
+        val play = buildMap {
+            put(PLAY_TOKEN_PARAM, token)
+            if (reportsPlayback()) put(OCTO_BEATS_PARAM, "1")
+        }
+        return address(entry.song, play, token)
+    }
+
+    private fun address(song: Song, play: Map<String, String>, token: String?): SongAddress? {
         val server = client() ?: return null
         val landedId = landed(song.id)
         val id = landedId ?: song.id
@@ -86,7 +101,13 @@ class ServerSongs(
         val url = server.url("stream", mapOf("id" to id) + asked + play)
         val all = headers()
         val allowed = gatewayOrigins()
-        return SongAddress(url.toString(), streamHeaders(all, url, allowed), secureStreamHeaders(all, url, allowed))
+        return SongAddress(
+            source = url.toString(),
+            headers = streamHeaders(all, url, allowed),
+            secureHeaders = secureStreamHeaders(all, url, allowed),
+            playId = if (token != null) id else null,
+            playToken = token,
+        )
     }
 }
 
@@ -131,6 +152,8 @@ class LocalOrServer(
 
     override fun addressOf(entry: QueueEntry, restarts: Int): SongAddress? = pick(entry.song) { server.addressOf(entry, restarts) }
 
+    override fun serverIdOf(song: Song): String? = server.serverIdOf(song)
+
     // A song's own address, or the server's (`fromServer`) for any other.
     private fun pick(song: Song, fromServer: () -> SongAddress?): SongAddress? =
         when {
@@ -161,9 +184,11 @@ fun albumOrder(song: Song): Int? = song.track?.let { (song.discNumber ?: 1) * 10
 // the engine reports it and moves on, as it does for any broken file. Live
 // radio is a live stream, with no length at all. The address is the one for
 // this play of the entry, its `restarts` counted.
-fun queueItem(entry: QueueEntry, sources: SongSources, restarts: Int = 0): QueueItem {
+fun queueItem(entry: QueueEntry, sources: SongSources, restarts: Int = 0): QueueItem =
+    queueItem(entry, sources.addressOf(entry, restarts))
+
+fun queueItem(entry: QueueEntry, address: SongAddress?): QueueItem {
     val song = entry.song
-    val address = sources.addressOf(entry, restarts)
     val live = isRadio(song.id)
     val gain = song.replayGain?.let {
         if (it.trackGain == null && it.albumGain == null) null else ReplayGainInfo(it.trackGain, it.trackPeak, it.albumGain, it.albumPeak)
@@ -173,7 +198,7 @@ fun queueItem(entry: QueueEntry, sources: SongSources, restarts: Int = 0): Queue
         source = address?.source ?: UNREACHABLE,
         albumId = song.albumId,
         albumOrder = albumOrder(song),
-        durationMs = knownLengthMs(song).takeIf { it > 0 && !live }?.toULong(),
+        durationMs = listedLengthMs(song).takeIf { it > 0 && !live }?.toULong(),
         replayGain = gain,
         headers = address?.headers.orEmpty().map { (name, value) -> HttpHeader(name, value) },
         secureHeaders = address?.secureHeaders.orEmpty().map { (name, value) -> HttpHeader(name, value) },

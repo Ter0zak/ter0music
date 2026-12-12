@@ -4,9 +4,12 @@ import Foundation
 
 /// The choices in a song's menu, in the order shown.
 public enum SongAction: CaseIterable, Sendable {
-    case playNext, addToQueue, startRadio, download, requestCopy, addToLastPlaylist, addToPlaylist, removeFromPlaylist, select
+    case playNext, addToQueue, startRadio, discoveryRadio, download, requestCopy, addToLastPlaylist, addToPlaylist, removeFromPlaylist, select
     case keepOffline, findFlac, shareFile, share, like, rate, goToAlbum, goToArtist, setAsSound, deleteFromPhone
-    case removeFromMyLibrary, deleteFromDisk, info, findSongs
+    case removeFromMyLibrary, deleteFromDisk, info, fixSong, findSongs
+    /// A song found online on a server that does not save them: the quiet line saying so, where
+    /// the add would be.
+    case outsideNote
 }
 
 /// Where the menu was opened, as the choices care about it.
@@ -66,17 +69,21 @@ public func menuPlace(_ context: SongMenuContext, albumId: String, artistId: Str
 /// search again. `disk` is a server that lets this user delete its copy. `requestCopy` and
 /// `removeFromMine` are for family members.
 /// `findsToPlaylists` is a server listing octoPlaylistSongs, where a song found online goes in
-/// the listener's playlists too.
+/// the listener's playlists too. `outsideAdd` is what an add on a song found online does for this
+/// account (none puts the note in its place), and `savesOutside` is false on a server that does not
+/// save songs found online, where looking for better copies and Find songs are left out.
 public func songActions(
     find: Bool, radio: Bool, share: Bool = false, offline: Bool = false, place: MenuPlace = MenuPlace(), phone: Bool = false,
     lastPlaylist: Bool = false, upgrade: Bool = false, findSongs: Bool = false, disk: Bool = false, requestCopy: Bool = false,
-    removeFromMine: Bool = false, findsToPlaylists: Bool = false
+    removeFromMine: Bool = false, findsToPlaylists: Bool = false, discoveryRadio: Bool = false, fixSong: Bool = false,
+    outsideAdd: OutsideAdd = .download, savesOutside: Bool = true
 ) -> [SongAction] {
     var out: [SongAction] = [.playNext, .addToQueue]
     if radio { out.append(.startRadio) }
+    if radio && discoveryRadio { out.append(.discoveryRadio) }
     if find {
-        out.append(.download)
-        if requestCopy { out.append(.requestCopy) }
+        out.append(outsideAdd == .none ? .outsideNote : .download)
+        if requestCopy && outsideAdd != .none { out.append(.requestCopy) }
         if findsToPlaylists {
             if lastPlaylist { out.append(.addToLastPlaylist) }
             out.append(.addToPlaylist)
@@ -89,7 +96,7 @@ public func songActions(
         if place.inPlaylist { out.append(.removeFromPlaylist) }
         if place.selectable { out.append(.select) }
         if offline { out.append(.keepOffline) }
-        if upgrade { out.append(.findFlac) }
+        if upgrade && savesOutside { out.append(.findFlac) }
         if phone { out.append(.shareFile) }
         if share { out.append(.share) }
         out.append(.like)
@@ -104,19 +111,46 @@ public func songActions(
         if disk { out.append(.deleteFromDisk) }
     }
     out.append(.info)
-    if findSongs { out.append(.findSongs) }
+    if fixSong { out.append(.fixSong) }
+    if findSongs && savesOutside { out.append(.findSongs) }
     return out
 }
 
-/// How a song's menu groups its actions, top to bottom: playing it, keeping it, going to its
-/// album or artist, sharing and looking into it, and last, what takes it away.
 private let songMenuOrder: [[SongAction]] = [
-    [.playNext, .addToQueue, .startRadio],
-    [.addToLastPlaylist, .addToPlaylist, .like, .rate, .download, .requestCopy, .keepOffline, .findFlac],
+    [.playNext, .addToQueue, .startRadio, .discoveryRadio],
+    [.addToLastPlaylist, .addToPlaylist, .like, .rate, .download, .outsideNote, .requestCopy, .keepOffline, .findFlac],
     [.goToAlbum, .goToArtist],
-    [.share, .shareFile, .setAsSound, .info, .findSongs, .select],
+    [.share, .shareFile, .setAsSound, .info, .fixSong, .findSongs, .select],
     [.removeFromPlaylist, .deleteFromPhone, .removeFromMyLibrary, .deleteFromDisk],
 ]
+
+/// Whether Fix this song is offered. While the server does not save songs found online
+/// (`savesOutside` false) a library song keeps its details fix and a song found online only its
+/// stream versions, since every other fix fetches a copy.
+public func offersSongFix(
+    extensions: [String],
+    signedIn: Bool,
+    hasServerCopy: Bool,
+    isFind: Bool,
+    isStation: Bool,
+    savesOutside: Bool,
+    isOpenedFile: Bool = false,
+    familyMe: FamilyMe? = nil
+) -> Bool {
+    guard signedIn, !isStation, !isOpenedFile else { return false }
+    guard hasServerCopy || isFind else { return false }
+    if let me = familyMe {
+        if me.role == .kid { return false }
+        if me.role == .listener && me.abilities.addToLibrary == .saveOnly { return false }
+        if isFind && me.role == .listener { return false }
+    }
+    let hasSongFix = extensions.contains("\(songFixExtension):1")
+    let hasStreamVersions = extensions.contains("\(STREAM_VERSIONS_EXTENSION):1")
+    if isFind {
+        return hasStreamVersions || (hasSongFix && savesOutside)
+    }
+    return hasSongFix
+}
 
 /// The actions offered, in their groups, leaving out empty groups.
 public func songMenuGroups(_ actions: [SongAction]) -> [[SongAction]] {
@@ -163,9 +197,9 @@ public func starsLabel(_ rating: Int) -> String? {
 
 /// The choices in a collection's menu, in the order shown.
 public enum CollectionAction: CaseIterable, Sendable {
-    case play, shuffle, playNext, addToQueue, addToPlaylist, download, findFlac, startRadio
+    case play, shuffle, playNext, addToQueue, addToPlaylist, download, findFlac, startRadio, discoveryRadio
     case addToFavorites, removeFromFavorites, pinToHome, unpin, moveToFront, moveToFolder
-    case goToArtist, rename, duplicate, delete
+    case goToArtist, rename, duplicate, makePublic, makePrivate, delete
 }
 
 /// Whether songs found online can go in the listener's playlists: a server listing
@@ -208,9 +242,10 @@ private func pinRows(_ spot: PinSpot) -> [CollectionAction] {
 /// An album can be downloaded when some of its songs are only on a server and not downloaded
 /// yet. `lossy` is how many of its songs an Octo server could look for a better copy of.
 public func albumActions(canDownload: Bool, favorite: Bool = false, pin: PinSpot = .none, radio: Bool = false,
-                         lossy: Int = 0) -> [CollectionAction] {
+                         lossy: Int = 0, discoveryRadio: Bool = false) -> [CollectionAction] {
     var out = playing
     if radio { out.append(.startRadio) }
+    if radio && discoveryRadio { out.append(.discoveryRadio) }
     out.append(.addToPlaylist)
     if canDownload { out.append(.download) }
     if lossy > 0 { out.append(.findFlac) }
@@ -220,32 +255,39 @@ public func albumActions(canDownload: Bool, favorite: Bool = false, pin: PinSpot
     return out
 }
 
-public func artistActions(radio: Bool, favorite: Bool = false, pin: PinSpot = .none) -> [CollectionAction] {
+public func artistActions(radio: Bool, favorite: Bool = false, pin: PinSpot = .none,
+                          discoveryRadio: Bool = false) -> [CollectionAction] {
     var out = playing
     if radio { out.append(.startRadio) }
+    if radio && discoveryRadio { out.append(.discoveryRadio) }
     out.append(favoriteRow(favorite))
     out += pinRows(pin)
     return out
 }
 
-/// An empty playlist has nothing to play, only itself to pin, rename, copy or delete. With
-/// `folders` (folders kept, a playlist that can be filed) it can move to a folder. An imported
-/// playlist's copy (`imported`) is never renamed or deleted here: the server keeps it as the import
-/// made it.
-public func playlistActions(empty: Bool, pin: PinSpot = .none, imported: Bool = false, folders: Bool = false) -> [CollectionAction] {
+/// An empty playlist has nothing to play, only itself to pin, rename, copy, change visibility, or
+/// delete. With `folders` (folders kept, a playlist that can be filed) it can move to a folder. An
+/// imported playlist's copy (`imported`) is never renamed, made public/private, or deleted here.
+/// `renames` and `deletes` gate Family and read-only playlists; `isPublic` (nil when visibility
+/// cannot be changed) offers "Make private" when true or "Make public" when false.
+public func playlistActions(empty: Bool, pin: PinSpot = .none, imported: Bool = false, folders: Bool = false,
+                            renames: Bool = true, deletes: Bool = true, isPublic: Bool? = nil) -> [CollectionAction] {
     var out: [CollectionAction] = empty ? [] : playing
     out += pinRows(pin)
     if folders { out.append(.moveToFolder) }
-    out += imported ? [.duplicate] : [.rename, .duplicate, .delete]
+    if renames && !imported { out.append(.rename) }
+    out.append(.duplicate)
+    if !imported, let isPublic { out.append(isPublic ? .makePrivate : .makePublic) }
+    if deletes && !imported { out.append(.delete) }
     return out
 }
 
 private let collectionMenuOrder: [[CollectionAction]] = [
-    [.play, .shuffle, .playNext, .addToQueue, .startRadio],
+    [.play, .shuffle, .playNext, .addToQueue, .startRadio, .discoveryRadio],
     [.addToPlaylist, .addToFavorites, .removeFromFavorites, .download, .findFlac],
     [.pinToHome, .unpin, .moveToFront, .moveToFolder],
     [.goToArtist],
-    [.rename, .duplicate, .delete],
+    [.rename, .duplicate, .makePublic, .makePrivate, .delete],
 ]
 
 /// The actions offered, in their groups, leaving out empty groups.

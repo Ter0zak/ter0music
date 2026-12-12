@@ -60,6 +60,18 @@ data class PlayerState(
     // and Next step through. Its place (positionMs) is how long it has been
     // listened to since it started.
     val live: LiveNow? = null,
+    // True only once the audio engine has actually begun sounding the current
+    // entry (TrackStarted or audible Position while playing and not buffering).
+    val soundPlaying: Boolean = false,
+    // The server song id and octoPlay token opened for the current streamed
+    // entry, pinned at load so mid-play library landing never shifts them.
+    val playId: String? = null,
+    val playToken: String? = null,
+    // True once the engine reported QueueEnded, until a new load/resume/seek.
+    val queueEnded: Boolean = false,
+    // Final known position (ms) of the outgoing song right before a track change
+    // or QueueEnded, so playback reports never lose up to 10s of short songs.
+    val outgoingPositionMs: Long? = null,
 )
 
 // Why a song could not play: in plain words for the listener, the song if
@@ -150,6 +162,12 @@ interface DesktopPlayer : AutoCloseable {
     // Takes out every song still to come; the one playing plays on.
     fun clearUpcoming()
 
+    fun replaceUpcomingMatching(
+        isReplaceable: (QueueEntry) -> Boolean,
+        replacement: List<Song>,
+        source: QueueSource,
+    ) {}
+
     // Takes out the songs already played.
     fun removePlayed()
 
@@ -190,6 +208,8 @@ interface DesktopPlayer : AutoCloseable {
     // its start, playing, as a new play of it (EnginePlayer: a new address and
     // nothing kept of the old file). A station never restarts.
     fun restartCurrent()
+
+    fun reloadCurrent(preservePosition: Boolean)
 
     // The server gave the songs with these ids another file (null: it cannot
     // say which): what the player learned of the old files is let go.

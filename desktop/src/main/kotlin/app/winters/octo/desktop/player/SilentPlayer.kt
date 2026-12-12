@@ -61,9 +61,10 @@ class SilentPlayer(
     }
 
     // A live station's place is how long it has been listened to.
-    override fun positionMs(): Long = synchronized(lock) {
+    override fun positionMs(): Long = synchronized(lock) { positionLocked() }
+
+    private fun positionLocked(): Long =
         if (liveNow()) rawPosition() else rawPosition().coerceAtMost(durationMs().coerceAtLeast(0))
-    }
 
     private fun liveNow(): Boolean = isRadio(queue.currentEntry?.song?.id.orEmpty())
 
@@ -216,6 +217,15 @@ class SilentPlayer(
         }
     }
 
+    override fun reloadCurrent(preservePosition: Boolean) {
+        synchronized(lock) {
+            if (queue.currentEntry == null || liveNow()) return
+            val wasPlaying = running
+            val savedPosMs = if (preservePosition) positionLocked() else 0L
+            restartAt(savedPosMs, play = wasPlaying)
+        }
+    }
+
     override fun playNext(songs: List<Song>, source: QueueSource) = putIn { queue.playNext(songs, source) }
 
     override fun addToQueue(songs: List<Song>, source: QueueSource) = putIn { queue.add(songs, source) }
@@ -248,6 +258,15 @@ class SilentPlayer(
     override fun remove(keys: List<Long>) = edited { queue.remove(keys) }
 
     override fun clearUpcoming() = edited { queue.clearUpcoming(); false }
+
+    override fun replaceUpcomingMatching(
+        isReplaceable: (QueueEntry) -> Boolean,
+        replacement: List<Song>,
+        source: QueueSource,
+    ) = edited {
+        queue.replaceUpcomingMatching(isReplaceable, replacement, source)
+        false
+    }
 
     override fun removePlayed() = edited { queue.removePlayed(); false }
 

@@ -38,13 +38,16 @@ final class ServerDownloads {
     /// Told the row once Remove took it off the list, so the app lets
     /// go of its own ask for the song.
     @ObservationIgnored var onRemoved: (@MainActor (DownloadRow) -> Void)?
+    @ObservationIgnored var onSongReplaced: (@MainActor (_ songId: String, _ reloadMode: FixReloadMode, _ sourceId: String?) async -> Void)?
 
     init(session: Session, router: Router) {
         self.session = session
         self.router = router
         let client: @Sendable () async -> SubsonicClient? = { await MainActor.run { session.client } }
         let keepsAnyway: @Sendable () async -> Bool = {
-            await MainActor.run { session.profile?.lists(octoAcquisitions, version: octoKeepAnywayVersion) ?? false }
+            await MainActor.run {
+                (session.profile?.lists(octoAcquisitions, version: octoKeepAnywayVersion) ?? false) && session.outsideMusic.savesOutside
+            }
         }
         let removes: @Sendable () async -> Bool = {
             await MainActor.run { session.profile?.lists(octoAcquisitions, version: octoRemoveVersion) ?? false }
@@ -144,13 +147,29 @@ final class ServerDownloads {
         }
     }
 
-    /// Find songs for a song by its id on the server.
+    /// Whether the server in use saves songs found online, so Find songs and its picks can be offered.
+    var savesOutside: Bool { session.outsideMusic.savesOutside }
+
+    /// Find songs for a song by its id on the server; while the server does not save songs found
+    /// online it says so and opens nothing.
     func find(_ serverId: String, title: String, from: String? = nil) {
         guard supported else { return }
+        guard savesOutside else {
+            router.show(refusalNote(session.outsideMusic, .none))
+            return
+        }
         logWatch.close()
         watch.open = true
         findWatch.search(serverId)
         view = .find(id: serverId, title: title, from: from)
+    }
+
+    func follow(songId: String, title: String, searchId: String, from: String? = nil) {
+        guard session.client != nil else { return }
+        logWatch.close()
+        if supported { watch.open = true }
+        findWatch.follow(songId: songId, title: title, searchId: searchId)
+        view = .find(id: songId, title: title, from: from)
     }
 
     /// Find songs for a song in the library or a found one: its copy on the signed-in server (the
@@ -232,6 +251,8 @@ final class ServerDownloads {
         switch end {
         case .replaced(let replacing):
             let server = session.activeId
+            let sourceId = session.inUse?.sourceId
+            Task { await self.onSongReplaced?(replacing.songId, .restart, sourceId) }
             router.show(end.words, action: "Undo") { [weak self] in self?.putBack(replacing, on: server) }
         case .kept:
             router.show(end.words, action: "Show downloads") { [weak self] in
@@ -241,17 +262,19 @@ final class ServerDownloads {
         }
     }
 
-    /// Puts the replaced copy back, on the server it was replaced on, while it is still the one in
-    /// use.
     private func putBack(_ replacing: Replacing, on server: String?) {
-        // Once another server is in use, how it would go is not told at all.
         guard let client = session.client, session.activeId == server else { return }
+        let sourceId = session.inUse?.sourceId
         Task {
             do {
                 let result = try await client.restoreReplacedCopy(id: replacing.songId)
+                guard session.activeId == server else { return }
+                await onSongReplaced?(replacing.songId, .restart, sourceId)
+                guard session.activeId == server else { return }
                 let said = result.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 router.show(said.isEmpty ? "Put back 1 song." : said)
             } catch {
+                guard session.activeId == server else { return }
                 router.show(serverWords(error) ?? onlineFailureWords(error))
             }
         }

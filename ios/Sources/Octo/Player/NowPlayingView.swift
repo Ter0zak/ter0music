@@ -61,6 +61,7 @@ struct NowPlayingView: View {
     @State private var showsTiming = false
     @State private var showsChooser = false
     @State private var showsVersions = false
+    @State private var showsRadioMix = false
     /// While a live station plays: its details, and the stations it was started from.
     @State private var showsStationInfo = false
     @State private var showsStations = false
@@ -231,12 +232,19 @@ struct NowPlayingView: View {
                     .octoOverArt()
             }
         }
+        .sheet(isPresented: $showsRadioMix) {
+            RadioMixSheet()
+                .presentationDetents([.height(310)])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+                .octoOverArt()
+        }
     }
 
     /// The wash slows to 10 frames a second while a card is open over it or the app is not in
     /// front.
     private var focused: Bool {
-        scenePhase == .active && !(showsSleep || showsSpeed || showsTiming || showsChooser || showsStationInfo || showsStations || showsVersions)
+        scenePhase == .active && libraryActions.songFix == nil && !(showsQueue || showsSleep || showsSpeed || showsTiming || showsChooser || showsStationInfo || showsStations || showsVersions || showsRadioMix)
     }
 
     // MARK: Layouts
@@ -431,8 +439,13 @@ struct NowPlayingView: View {
                     PlayerVolume(ink: ink, muted: muted)
                         .padding(.top, 8)
                 }
+                if player.data != nil, let pct = player.activeRadioEffectivePercent, let session = player.activeRadio {
+                    radioMixPill(percent: pct, hasNotice: session.notice != nil, retuning: player.retuningRadio)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, roomy ? 10 : 6)
+                }
                 switches
-                    .padding(.top, gap)
+                    .padding(.top, player.data != nil && player.activeRadio != nil ? 8 : gap)
                     .padding(.bottom, gap)
             }
         }
@@ -562,8 +575,8 @@ struct NowPlayingView: View {
         Menu {
             Group {
                 if let menuSubject {
-                    SongMenuItems(subject: menuSubject) {
-                        if offersVersions {
+                    SongMenuItems(subject: menuSubject, entryId: player.currentItem?.entryId, overArt: true) {
+                        if offersVersions && !libraryActions.canOfferSongFix(track: menuSubject.track, song: menuSubject.song, isStation: player.currentItem?.isRadioStation == true) {
                             Button { showsVersions = true } label: {
                                 Label(StreamVersionWords.menuRow, systemImage: "arrow.left.arrow.right")
                             }
@@ -588,6 +601,11 @@ struct NowPlayingView: View {
     /// server in use while signed in, on a server that lets this person pick; never a station.
     private var offersVersions: Bool {
         guard let item = player.currentItem, let menuSubject else { return false }
+        if session.extensions.contains("\(songFixExtension):1") { return false }
+        if session.family, let me = libraryActions.state.family?.me,
+           me.role == .kid || me.role == .listener || me.abilities.addToLibrary == .saveOnly {
+            return false
+        }
         return offersStreamVersions(extensions: session.extensions, signedIn: session.client != nil,
                                     isFound: menuSubject.track.isFound, isStation: item.isRadioStation)
     }
@@ -602,6 +620,35 @@ struct NowPlayingView: View {
                 .preferredColorScheme(.dark)
                 .octoOverArt()
         }
+    }
+
+    private func radioMixPill(percent: Int, hasNotice: Bool, retuning: Bool) -> some View {
+        Button { showsRadioMix = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: OctoIcon.radio.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text("Radio · \(percent)%")
+                    .font(.octoCaption.weight(.semibold).monospacedDigit())
+                if hasNotice {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 5, height: 5)
+                }
+                if retuning {
+                    ProgressView()
+                        .tint(ink)
+                        .scaleEffect(0.65)
+                        .frame(width: 12, height: 12)
+                }
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .octoGlass(Capsule(), film: .clear, interactive: true)
+        }
+        .buttonStyle(PressScale())
+        .fixedSize()
+        .accessibilityLabel("Radio mix, \(radioDiscoveryLabel(percent)), \(percent) percent")
     }
 
     private var switches: some View {
@@ -827,11 +874,12 @@ struct NowPlayingView: View {
             withAnimation(.octoSpring(0.8, 400)) { swipe.offset = 0 }
         case .next, .previous:
             let way: CGFloat = result == .next ? -1 : 1
+            // Commit the skip immediately so a second rapid swipe mid-animation never cancels it.
+            if result == .next { player.next() } else { player.previous() }
             withAnimation(.octoTween(fixed: 120)) {
                 swipe.offset = way * width / 2
             } completion: {
                 guard token == book.settle else { return }
-                if result == .next { player.next() } else { player.previous() }
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) { swipe.offset = -way * width * 0.2 }

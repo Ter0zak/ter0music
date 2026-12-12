@@ -126,12 +126,11 @@ final class DeckSource: @unchecked Sendable {
     // MARK: The decode thread
 
     private func run(startMs: Int) {
+        defer { token.cancel() }
         let song: OpenedSong
         do {
             song = try open(token)
         } catch {
-            // Whatever the opening started (a stream on its way) stops with it.
-            token.cancel()
             fail(error)
             return
         }
@@ -139,14 +138,21 @@ final class DeckSource: @unchecked Sendable {
         defer { decoder.close() }
         if condition.withLock({ closed }) { return }
         let tags = Self.loudness(of: song.bytes)
+        let initialMs = chooseMeasuredLengthMs(
+            listedMs: item.durationMs,
+            playerMs: decoder.durationMs,
+            serverMs: song.bytes?.serverDurationMs,
+            ended: false,
+        )
         condition.withLock {
             _loudness = tags
             _opened = true
-            _measuredMs = decoder.durationMs
+            _measuredMs = initialMs
             _quality = (decoder.codecMime, decoder.bitDepth, Int(decoder.fileSampleRate), decoder.bitrate)
         }
         var songFrame: Int64 = 0
         var ended = false
+        var unappliedSeek = false
         let skipper = SilenceSkipper(sampleRate: outputRate)
         let block = PCMRing.chunkFrames
         let scratch = (0..<PCMRing.channels).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: block) }
@@ -170,6 +176,11 @@ final class DeckSource: @unchecked Sendable {
 
             if let target = pending {
                 pending = nil
+                if !decoder.supportsSeek {
+                    unappliedSeek = true
+                    jumpMs.store(Int(Double(songFrame) * 1000 / outputRate), ordering: .relaxed)
+                    continue
+                }
                 do {
                     try decoder.seek(toMs: target)
                 } catch {
@@ -205,10 +216,19 @@ final class DeckSource: @unchecked Sendable {
                 return
             }
             if read == 0 {
+                // Confirm the true decoded track length at EOF so fragmented M4As and
+                // chunked transcodes publish exact duration without open-time poisoning.
+                // Never overwrite an authoritative server header or poison duration after
+                // an unapplied seek on a non-seekable decoder.
+                let finalMs = Int(Double(songFrame) * 1000 / outputRate)
+                if finalMs > 0, !unappliedSeek, song.bytes?.serverDurationMs == nil {
+                    condition.withLock { _measuredMs = finalMs }
+                }
                 guard waitForChunk() != nil else { return }
                 ring.publish(frames: 0, songFrame: songFrame, end: true, gen: gen)
                 ended = true
                 decodedToEnd.store(true, ordering: .relaxed)
+                if !decoder.supportsSeek { return }
                 continue
             }
             if decoder.channels == 1 { scratch[1].update(from: scratch[0], count: read) }
@@ -223,13 +243,31 @@ final class DeckSource: @unchecked Sendable {
         }
     }
 
+    /// Maximum head bytes inspected for loudness tags on a live network stream so non-faststart
+    /// MP4s never trigger range seeks to EOF before frame 0.
+    private static let remoteLoudnessHeadCap: Int64 = 256 * 1024
+
     /// The loudness tags the song's file carries in its own bytes, read as the sound opens.
     private static func loudness(of bytes: ByteSource?) -> ReplayGainInfo? {
-        guard let bytes, let length = try? bytes.length(), length > 0 else { return nil }
+        guard let bytes else { return nil }
+        let length: Int64
+        let readCap: Int64
+        if let remote = bytes as? RemoteFile {
+            // Chunked transcodes have no known Content-Length yet; skip tag scan instead of
+            // blocking until EOF.
+            guard let known = remote.knownLength, known > 0 else { return nil }
+            length = known
+            readCap = min(known, remoteLoudnessHeadCap)
+        } else {
+            guard let known = try? bytes.length(), known > 0 else { return nil }
+            length = known
+            readCap = known
+        }
         return LoudnessTagReader.loudness(length: length) { offset, count in
-            guard offset >= 0, offset <= length, count > 0 else { return nil }
-            var buffer = [UInt8](repeating: 0, count: Int(min(Int64(count), length - offset)))
-            if buffer.isEmpty { return [] }
+            guard offset >= 0, offset < readCap, count > 0 else { return nil }
+            let allowed = Int(min(Int64(count), readCap - offset))
+            guard allowed > 0 else { return nil }
+            var buffer = [UInt8](repeating: 0, count: allowed)
             let got = buffer.withUnsafeMutableBytes { raw -> Int? in
                 guard let base = raw.baseAddress else { return nil }
                 return try? bytes.read(at: offset, into: base, count: raw.count)

@@ -98,12 +98,13 @@ class DeckMixer(
     private val sdk: Int = Build.VERSION.SDK_INT,
     private val pcmTargetFrames: (Int) -> Int = ::mediaPcmTargetFrames,
     // Route measures kept between real outputs, by device key.
-    private val routes: MutableMap<String, RouteMeasure> = HashMap(),
+    private val routes: MutableMap<String, RouteMeasure> = LinkedHashMap(),
     // Runs on the builder thread once the mixer has released everything:
     // whoever made the mixer's threads ends them here.
     private val onReleased: () -> Unit = {},
 ) {
     val commitWord = CommitWord()
+    private val routeOrder = ArrayDeque<String>(routes.keys)
 
     @Volatile var probe: MixProbe? = null
 
@@ -190,6 +191,7 @@ class DeckMixer(
     private var intentPlaying = true
     private var playerPaused = false
     private var holding = false
+    private var holdingSince = 0L
     private var playerVolume = 1f
     private var lastHeadMix = 0L
     private var lastPresented = 0L
@@ -409,9 +411,13 @@ class DeckMixer(
 
     // OctoPlayer's pause (and pause-and-hold): the real output pauses at once.
     fun pause(hold: Boolean) = post {
+        val now = loop.nanoTime()
         playerPaused = true
-        if (hold) holding = true
-        lifecycle(loop.nanoTime())
+        if (hold) {
+            if (!holding) holdingSince = now
+            holding = true
+        }
+        lifecycle(now)
     }
 
     // OctoPlayer's intent: whether the person wants music now.
@@ -420,6 +426,7 @@ class DeckMixer(
         if (playing) {
             playerPaused = false
             stopped = false
+            if (holding) holdingSince = loop.nanoTime()
         }
         wake(-1L)
     }
@@ -435,8 +442,10 @@ class DeckMixer(
     // real output pauses and holds only when B's frames are in it.
     fun holdIfHandedOver(generation: Long) = post {
         if (commitWord.stateOf(generation) == CommitState.ACKED) {
+            val now = loop.nanoTime()
+            if (!holding) holdingSince = now
             holding = true
-            lifecycle(loop.nanoTime())
+            lifecycle(now)
         }
     }
 
@@ -446,6 +455,7 @@ class DeckMixer(
     fun holdDone() = post {
         if (!holding) return@post
         holding = false
+        holdingSince = 0L
         wake(-1L)
     }
 
@@ -621,7 +631,10 @@ class DeckMixer(
         }
         // The operation behind a hold released its deck's output: the hold
         // is lifted, the clear above done first.
-        if (holding && !d.parked) holding = false
+        if (holding && !d.parked) {
+            holding = false
+            holdingSince = 0L
+        }
         wake(-1L)
     }
 
@@ -1220,6 +1233,7 @@ class DeckMixer(
         if (scheduled >= 0) wakeLate.add(now, (now - scheduled) / 1e6)
         readHeads(now)
         updateTiming(now)
+        expireStuckHold(now)
         lifecycle(now)
         continueAtOnce()
         fill(now)
@@ -2379,9 +2393,18 @@ class DeckMixer(
         return if (m < 0) view.floor else m
     }
 
+    private fun expireStuckHold(now: Long) {
+        if (holding && !playerPaused && holdingSince > 0L && now - holdingSince > tuning.watchdogMs * 1_000_000) {
+            holding = false
+            holdingSince = 0L
+            probe?.note("watchdog hold timeout", mixPoint)
+        }
+    }
+
     // A playing deck whose unmixed frames are not taken for the watchdog's
     // span fails through its next write; a dry ring is buffering.
     private fun watchdog(now: Long) {
+        expireStuckHold(now)
         for (d in decks) {
             val o = d.out ?: continue
             if (!o.playing || !d.on || d.parked || d.held || holding || d.endDrop || o.ended || heldAtBoundary(d, o)) {
@@ -2599,7 +2622,7 @@ class DeckMixer(
         r.out.setVolume(playerVolume)
         r.out.setPreferredDevice(preferred)
         r.route = r.out.routedDevice()
-        r.measure = r.route?.let { routes.getOrPut(it) { RouteMeasure() } } ?: RouteMeasure()
+        r.measure = r.route?.let(::routeMeasure) ?: RouteMeasure()
         realBufferFrames = r.out.bufferFrames
         ringCapacity = ringCapacityFor(r.out.bufferFrames)
     }
@@ -3055,7 +3078,7 @@ class DeckMixer(
             val presented = if (r.out.timestamp(ts) && ts.frame >= 0) ts.frame + (now - ts.nanos) * mixRate / 1_000_000_000L else -1L
             val ended = l.read(r.head, now, due, r.written - r.head, r.out.bufferFrames, r.out.underruns(), r.measure, r.measure, presented)
             if (ended) {
-                r.route?.let { routes[it] = r.measure }
+                r.route?.let { recordRoute(it, r.measure) }
                 if (r.measure.known) setThreshold(r)
                 return
             }
@@ -3079,9 +3102,29 @@ class DeckMixer(
         val key = r.out.routedDevice()
         if (key == r.route) return
         r.route = key
-        r.measure = key?.let { routes.getOrPut(it) { RouteMeasure() } } ?: RouteMeasure()
+        r.measure = key?.let(::routeMeasure) ?: RouteMeasure()
         r.learning = headLearning(loop.nanoTime())
         setThreshold(r)
+    }
+
+    private fun routeMeasure(key: String): RouteMeasure {
+        val measure = routes.getOrPut(key) { RouteMeasure() }
+        touchRoute(key)
+        return measure
+    }
+
+    private fun recordRoute(key: String, measure: RouteMeasure) {
+        routes[key] = measure
+        touchRoute(key)
+    }
+
+    private fun touchRoute(key: String) {
+        routeOrder.remove(key)
+        routeOrder.addLast(key)
+        while (routes.size > MAX_ROUTES) {
+            val evicted = routeOrder.removeFirstOrNull() ?: routes.keys.firstOrNull { it != key } ?: break
+            if (evicted != key) routes.remove(evicted)
+        }
     }
 
     // A learning window starting 300 ms after `fromNanos`.
@@ -3137,7 +3180,8 @@ class DeckMixer(
     internal val sessionState: BlendState get() = session.state
     internal val marginFrames: Long get() = timing.proposeAtFrames - timing.commitAtFrames
 
-    private companion object {
+    internal companion object {
+        internal const val MAX_ROUTES = 64
         const val ROLE_NONE = 0
         const val ROLE_A = 1
         const val ROLE_B = 2

@@ -112,7 +112,15 @@ import app.winters.octo.desktop.player.RepeatMode
 import app.winters.octo.desktop.player.formatLabel
 import app.winters.octo.desktop.search.FetchPhase
 import app.winters.octo.desktop.startRadio
-import app.winters.octo.desktop.versions.offersStreamVersions
+import app.winters.octo.radio.discoveryQuickStartPercent
+import app.winters.octo.desktop.songfix.ADMIN_ACTION_EDIT_TAGS
+import app.winters.octo.desktop.songfix.ADMIN_ACTION_FIX_COVER
+import app.winters.octo.desktop.songfix.ADMIN_ACTION_MOVE_TO_TRASH
+import app.winters.octo.desktop.songfix.fixSongCover
+import app.winters.octo.desktop.songfix.listsSongFix
+import app.winters.octo.desktop.songfix.offersOctoAdminLibraryActions
+import app.winters.octo.desktop.songfix.offersSongFixFor
+import app.winters.octo.songfix.SongFixWords
 import app.winters.octo.versions.StreamVersionWords
 import app.winters.octo.desktop.system.MiniPlayerButton
 import app.winters.octo.desktop.system.isOpenedFile
@@ -161,7 +169,7 @@ private const val LINE_STEP_MS = 200L
 // the song's title. When `compact` (a narrow page), the panel buttons move
 // into More and the song takes all the room the transport leaves.
 @Composable
-fun PlayerBar(app: AppState, backdrop: HazeState, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun PlayerBar(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifier, compact: Boolean = false) {
     val state by app.player.state.collectAsState()
     val song = state.current?.song
     // Songs dragged here go to the end of the queue; the player lights
@@ -401,16 +409,17 @@ internal fun MoreButton(app: AppState, state: PlayerState, compact: Boolean) {
 private enum class MorePage { Main, Output, Sleep, Playlists }
 
 @Composable
-private fun ColumnScope.MoreMenu(app: AppState, close: () -> Unit, compact: Boolean) {
+internal fun ColumnScope.MoreMenu(app: AppState, close: () -> Unit, compact: Boolean, inFullPlayer: Boolean = false) {
     var page by remember { mutableStateOf(MorePage.Main) }
-    // Keep the chosen song if playback advances while its playlist is picked.
     var playlistSong by remember { mutableStateOf<Song?>(null) }
     val now by app.player.state.collectAsState()
     val sleep by app.sleep.state.collectAsState()
     when (page) {
         MorePage.Main -> {
             val live = now.live
-            MenuRow("Open the player", { app.fullPlayer = true; close() }, OctoIcons.Expand, enabled = now.current != null)
+            if (!inFullPlayer) {
+                MenuRow("Open the player", { app.fullPlayer = true; close() }, OctoIcons.Expand, enabled = now.current != null)
+            }
             // The panel buttons, when the player is too narrow to show them.
             if (compact) {
                 if (live == null) MenuRow("Lyrics", { app.toggleSidePanel(SidePanel.Lyrics); close() }, if (app.shownPanel == SidePanel.Lyrics) OctoIcons.Check else OctoIcons.Lyrics)
@@ -443,18 +452,60 @@ private fun ColumnScope.MoreMenu(app: AppState, close: () -> Unit, compact: Bool
             // Songs like this one after it, as the song menu's Start radio.
             // A file opened from this computer has none on the server.
             MenuRow("Start radio", { song?.let(app::startRadio); close() }, OctoIcons.Radio, enabled = song != null && app.connection != null && !isOpenedFile(song.id))
-            MenuRow("Song details", { app.showInfo(null); close() }, OctoIcons.Info, enabled = now.current != null, detail = formatLabel(now.format))
-            // Another YouTube video for a song found online, on a server that
-            // lets this person pick one, as the phones offer it (never a
-            // grayed row on every library song); the menu closes first, so
-            // the dialog takes its place.
-            if (app.offersStreamVersions(now.current)) {
-                MenuRow(StreamVersionWords.MENU_ROW, {
-                    close()
-                    now.current?.let { showStreamVersions(app, it) }
-                }, OctoIcons.LeftRight)
+            if (!app.settings.current.libraryOnly && song != null && app.connection != null && !isOpenedFile(song.id)) {
+                MenuRow(
+                    "Discovery radio",
+                    {
+                        app.startRadio(
+                            song,
+                            overridePercent = discoveryQuickStartPercent(app.settings.current.playback.radioDiscoveryPercent),
+                        )
+                        close()
+                    },
+                    OctoIcons.Radio,
+                )
             }
-            app.toggleMiniPlayer?.let { toggle -> MenuRow("Mini player", { toggle(); close() }, OctoIcons.Expand) }
+            MenuRow(
+                "Song details",
+                {
+                    if (inFullPlayer) {
+                        app.infoSong = null
+                        app.openFullPlayerPanel(SidePanel.Info)
+                    } else {
+                        app.showInfo(null)
+                    }
+                    close()
+                },
+                OctoIcons.Info,
+                enabled = now.current != null,
+                detail = formatLabel(now.format),
+            )
+            if (song != null && app.offersSongFixFor(song)) {
+                val label = if (app.listsSongFix) SongFixWords.MENU_ROW else StreamVersionWords.MENU_ROW
+                val icon = if (app.listsSongFix) OctoIcons.Wrench else OctoIcons.LeftRight
+                MenuRow(label, {
+                    close()
+                    showSongFix(app, song, entryId = now.current?.key?.toString())
+                }, icon)
+            }
+            if (song != null && app.offersOctoAdminLibraryActions(song)) {
+                MenuSeparator()
+                MenuRow(ADMIN_ACTION_EDIT_TAGS, {
+                    close()
+                    showEditTagsDialog(app, song)
+                }, OctoIcons.Rename)
+                MenuRow(ADMIN_ACTION_FIX_COVER, {
+                    close()
+                    app.fixSongCover(song)
+                }, OctoIcons.Album)
+                MenuRow(ADMIN_ACTION_MOVE_TO_TRASH, {
+                    close()
+                    askToMoveToTrash(app, listOf(song))
+                }, OctoIcons.Delete, destructive = true)
+            }
+            if (!inFullPlayer) {
+                app.toggleMiniPlayer?.let { toggle -> MenuRow("Mini player", { toggle(); close() }, OctoIcons.Expand) }
+            }
         }
         MorePage.Output -> OutputMenu(app, back = { page = MorePage.Main }, close = close)
         MorePage.Sleep -> SleepMenu(app, sleep, back = { page = MorePage.Main }, close = close)

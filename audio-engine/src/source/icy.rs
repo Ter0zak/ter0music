@@ -8,6 +8,9 @@ use ureq::unversioned::transport::{
     Buffers, ConnectionDetails, Connector, LazyBuffers, NextTimeout, Transport,
 };
 
+/// Maximum queued in-stream titles retained ahead of the reader.
+pub const MAX_ICY_TITLES: usize = 128;
+
 /// Splits a live stream's bytes into its audio and its metadata blocks, in
 /// pieces of any size, so a block may arrive across several reads.
 pub struct IcySplitter {
@@ -321,5 +324,18 @@ mod tests {
             Some(meta("Riccardo Garzoni - Dick's Boogie", ""))
         );
         assert_eq!(stream_meta(b"StreamTitle='It's on"), Some(meta("It's on", "")));
+        assert!(StreamMeta::default().is_empty());
+        assert!(!meta("A", "").is_empty());
+        assert!(!meta("", "https://x").is_empty());
+        // Semicolon-quote inside a value not followed by a valid key stays in the title.
+        assert_eq!(
+            stream_meta(b"StreamTitle='Rock '; roll';StreamUrl='https://x/img';"),
+            Some(meta("Rock '; roll", "https://x/img"))
+        );
+        // Keys with underscores and hyphens are accepted; invalid key syntax is skipped.
+        assert_eq!(
+            icy_fields("Bad Key='1';Good_Key-2='val';StreamTitle='ok';"),
+            vec![("Good_Key-2", "val"), ("StreamTitle", "ok")]
+        );
     }
 }

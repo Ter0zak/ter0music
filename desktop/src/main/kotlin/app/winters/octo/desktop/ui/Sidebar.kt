@@ -163,7 +163,7 @@ private val YourPlaces = listOf(
 @Composable
 fun Sidebar(
     app: AppState,
-    backdrop: HazeState,
+    backdrop: HazeState?,
     modifier: Modifier = Modifier,
     rail: Boolean = app.settings.current.frame.sidebarRail,
     list: LazyListState = rememberLazyListState(),
@@ -277,7 +277,7 @@ fun Sidebar(
         // Settings > About, or while a newer Octo waits for the server, in Settings > Servers.
         val serverUpdate = serverUpdateWaits(app)
         val mark = when {
-            app.updates?.ready != null -> "update ready"
+            app.updates?.ready != null || app.updates?.available != null -> "update ready"
             serverUpdate -> "server update available"
             else -> null
         }

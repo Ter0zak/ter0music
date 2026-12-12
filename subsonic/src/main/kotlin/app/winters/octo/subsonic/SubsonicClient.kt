@@ -663,18 +663,25 @@ class SubsonicClient(
     suspend fun playlistPaths(id: String): List<SongPath> =
         get("getPlaylist", mapOf("id" to id), "playlist", PlaylistPaths.serializer()).entry
 
-    // Songs like this one, for a radio that starts from it. On Octo these
-    // mix library songs with songs found online. octoMix=client asks Octo
-    // for its own order of fit, since the app mixes the radio itself;
-    // other servers ignore it.
-    suspend fun similarSongs(id: String, count: Int = 50): List<Song> =
-        get(
+    suspend fun similarSongs(id: String, count: Int = 50, discoveryPercent: Int? = null): List<Song> {
+        val params = buildMap {
+            put("id", id)
+            put("count", "$count")
+            put("octoMix", "client")
+            discoveryPercent?.let { raw ->
+                val clamped = raw.coerceIn(0, 100)
+                put("octoDiscovery", "$clamped")
+                if (clamped == 100) put("octoOutsideOnly", "true")
+            }
+        }
+        return get(
             "getSimilarSongs2",
-            mapOf("id" to id, "count" to "$count", "octoMix" to "client"),
+            params,
             "similarSongs2",
             SongList.serializer(),
             SongList(),
         ).song
+    }
 
     // A station's next songs on Octo (octoStations): up to `count`, none of
     // the ones in `after` (the station's songs already queued).
@@ -788,6 +795,33 @@ class SubsonicClient(
     suspend fun scrobble(id: String, time: Long, submission: Boolean) =
         send("scrobble", listOf("id" to id, "time" to "$time", "submission" to "$submission"))
 
+    // Tells an Octo server listing OCTO_PLAYBACK_REPORT where a streamed song
+    // is playing right now, so Listen first counts real playing time instead of
+    // wall time. Returns whether the server is still waiting on this play
+    // (`octoListening`), or null if the answer omitted the field.
+    suspend fun reportPlayback(
+        mediaId: String,
+        octoPlay: String,
+        state: String,
+        positionMs: Long,
+        playbackRate: Double = 1.0,
+    ): Boolean? =
+        get(
+            "reportPlayback",
+            mapOf(
+                "mediaId" to mediaId,
+                PLAY_TOKEN_PARAM to octoPlay,
+                "mediaType" to "song",
+                "positionMs" to "${positionMs.coerceAtLeast(0L)}",
+                "state" to state,
+                "playbackRate" to formatPlaybackRate(playbackRate),
+                "ignoreScrobble" to "true",
+                OCTO_BEATS_PARAM to "1",
+            ),
+            key = null,
+            serializer = PlaybackReportAnswer.serializer(),
+        ).octoListening
+
     // Every set of lyrics the server has for a song. Only for servers that
     // list the songLyrics extension. Enhanced (version 2) adds word timings,
     // who sings each line, and translations.
@@ -848,6 +882,37 @@ class SubsonicClient(
             "streamVersionChanges",
             StreamVersionChanges.serializer(),
         )
+
+    suspend fun songFixOptions(id: String): SongFixOptions =
+        get("getSongFixOptions", mapOf("id" to id), "songFixOptions", SongFixOptions.serializer())
+
+    suspend fun fixSong(
+        id: String,
+        action: String,
+        issue: FixIssue? = null,
+        mismatch: WrongVersionKind? = null,
+        manualPick: Boolean = false,
+        note: String? = null,
+    ): SongFixSnapshot {
+        val params = buildList {
+            add("id" to id)
+            add("action" to action)
+            issue?.let { add("issue" to it.wire) }
+            mismatch?.let { add("mismatch" to it.wire) }
+            if (manualPick) add("manualPick" to "true")
+            note?.trim()?.takeIf(String::isNotEmpty)?.let { add("note" to it) }
+        }
+        val answer = postForm("fixSong", params)
+        return withContext(Dispatchers.Default) { decode(answer, "songFix", SongFixSnapshot.serializer(), null) }
+    }
+
+    suspend fun songFixStatus(fixId: String? = null, songId: String? = null): SongFixSnapshot {
+        val params = buildMap {
+            fixId?.trim()?.takeIf(String::isNotEmpty)?.let { put("fixId", it) }
+            songId?.trim()?.takeIf(String::isNotEmpty)?.let { put("id", it) }
+        }
+        return get("getSongFixStatus", params, "songFix", SongFixSnapshot.serializer())
+    }
 
     // The older lyrics call, found by artist and title: plain text, or null
     // when the server has none.

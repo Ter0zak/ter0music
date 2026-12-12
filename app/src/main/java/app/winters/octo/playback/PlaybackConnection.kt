@@ -172,16 +172,26 @@ open class PlaybackConnection @Inject constructor(
         }
     }
 
-    // The service went away: a play still starting says it could not. A
-    // controller this class let go of itself is not the service going away,
+    // The service went away: a play still starting says it could not, and a
+    // dead controller is detached and cleared so the next connect opens fresh.
+    // A controller this class let go of itself is not the service going away,
     // so its play stays starting until the player holds it.
     private val controllerListener = object : MediaController.Listener {
-        override fun onDisconnected(controller: MediaController) {
-            if (controller === letGoOf) {
+        override fun onDisconnected(disconnected: MediaController) {
+            if (disconnected === letGoOf) {
                 letGoOf = null
                 return
             }
             startingPlays.starting.value?.let { failed(it.token, START_FAILED_WORDS, false) }
+            if (this@PlaybackConnection.controller === disconnected) {
+                val staleFuture = future
+                this@PlaybackConnection.controller = null
+                future = null
+                releaseJob?.cancel()
+                releaseJob = null
+                disconnected.removeListener(listener)
+                staleFuture?.let(MediaController::releaseFuture)
+            }
         }
     }
 
@@ -211,10 +221,15 @@ open class PlaybackConnection @Inject constructor(
         future = pending
         pending.addListener(
             {
+                if (future !== pending) {
+                    if (!pending.isCancelled) MediaController.releaseFuture(pending)
+                    return@addListener
+                }
                 val ready = runCatching { pending.get() }.getOrNull()
-                if (ready == null) {
+                if (ready == null || !ready.isConnected) {
                     // A play that was starting cannot reach the service.
                     future = null
+                    if (ready != null) MediaController.releaseFuture(pending)
                     waiting.clear()
                     startingPlays.starting.value?.let { failed(it.token, START_FAILED_WORDS, false) }
                     return@addListener
@@ -226,8 +241,9 @@ open class PlaybackConnection @Inject constructor(
                 // A play that started while the app was away ends here if its
                 // first song is already the player's.
                 startingPlays.playing(ready.currentMediaItem?.entryId)
-                waiting.forEach { it(ready) }
+                val queued = waiting.toList()
                 waiting.clear()
+                queued.forEach { it(ready) }
             },
             ContextCompat.getMainExecutor(context),
         )
@@ -409,6 +425,33 @@ open class PlaybackConnection @Inject constructor(
         tracked(c.sendCustomCommand(RESTART_FRESH, Bundle().apply { putString(ARG_ENTRY_KEY, entryKey) }))
     }
 
+    fun reloadFixedSong(
+        sourceId: String,
+        songId: String,
+        preservePosition: Boolean,
+        reloadIfPlaying: Boolean = true,
+    ) = withController { c ->
+        val args = Bundle().apply {
+            putString(ARG_SOURCE_ID, sourceId)
+            putString(ARG_SONG_ID, songId)
+            putBoolean(ARG_PRESERVE_POSITION, preservePosition)
+            putBoolean(ARG_RELOAD_IF_PLAYING, reloadIfPlaying)
+        }
+        tracked(c.sendCustomCommand(RELOAD_FIXED_SONG, args))
+    }
+
+    fun retuneRadio(percent: Int) = withController { c ->
+        tracked(c.sendCustomCommand(RETUNE_RADIO, Bundle().apply { putInt(ARG_DISCOVERY_PERCENT, percent) }))
+    }
+
+    fun saveRadioDefault() = withController { c ->
+        tracked(c.sendCustomCommand(SAVE_RADIO_DEFAULT, Bundle.EMPTY))
+    }
+
+    fun applyGlobalRadio() = withController { c ->
+        tracked(c.sendCustomCommand(APPLY_GLOBAL_RADIO, Bundle.EMPTY))
+    }
+
     // ---- Up next past the songs the player holds ----
 
     // Up to `limit` of the queue's songs after (or before) the entry
@@ -556,7 +599,7 @@ open class PlaybackConnection @Inject constructor(
             quality = audioQuality(meta?.extra(EXTRA_MIME), player.currentTracks)
                 ?.playingAt(if (player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) null else outputRate()),
             isPlaying = player.isPlaying,
-            durationMs = songLengthMs(listedLengthMs(item), player.duration),
+            durationMs = songLengthMs(listedLengthMs(item), player.duration, player.currentPosition.coerceAtLeast(0)),
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
             casting = player.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE,

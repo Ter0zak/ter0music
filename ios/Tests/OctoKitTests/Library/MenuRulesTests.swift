@@ -110,6 +110,16 @@ import Testing
             == [.removeFromMyLibrary, .deleteFromDisk])
         #expect(!songActions(find: true, radio: false, removeFromMine: true).contains(.removeFromMyLibrary))
     }
+
+    @Test func discoveryRadioAppearsDirectlyAfterStartRadioOnlyWhenAllowed() {
+        let withDiscovery = songActions(find: false, radio: true, discoveryRadio: true)
+        #expect(Array(withDiscovery.prefix(4)) == [.playNext, .addToQueue, .startRadio, .discoveryRadio])
+        #expect(songMenuGroups(withDiscovery)[0] == [.playNext, .addToQueue, .startRadio, .discoveryRadio])
+        #expect(!songActions(find: false, radio: false, discoveryRadio: true).contains(.discoveryRadio))
+        #expect(albumActions(canDownload: false, radio: true, discoveryRadio: true).contains(.discoveryRadio))
+        #expect(artistActions(radio: true, discoveryRadio: true).contains(.discoveryRadio))
+        #expect(!albumActions(canDownload: false, radio: false, discoveryRadio: true).contains(.discoveryRadio))
+    }
 }
 
 @Suite struct MenuGroupsTests {
@@ -222,6 +232,13 @@ import Testing
     @Test func anEmptyPlaylistCanOnlyBePinnedRenamedCopiedOrDeleted() {
         #expect(playlistActions(empty: false) == [.play, .shuffle, .playNext, .addToQueue, .pinToHome, .rename, .duplicate, .delete])
         #expect(playlistActions(empty: true) == [.pinToHome, .rename, .duplicate, .delete])
+        // Family or read-only playlists hide Rename and Delete when not permitted.
+        #expect(playlistActions(empty: false, renames: false, deletes: false) == [.play, .shuffle, .playNext, .addToQueue, .pinToHome, .duplicate])
+        #expect(playlistActions(empty: true, renames: true, deletes: false) == [.pinToHome, .rename, .duplicate])
+        // Public/private toggle is offered only when visibility is controllable and not imported.
+        #expect(playlistActions(empty: true, isPublic: false) == [.pinToHome, .rename, .duplicate, .makePublic, .delete])
+        #expect(playlistActions(empty: true, isPublic: true) == [.pinToHome, .rename, .duplicate, .makePrivate, .delete])
+        #expect(playlistActions(empty: true, imported: true, isPublic: false) == [.pinToHome, .duplicate])
     }
 
     @Test func aFavoriteOffersToBeRemoved() {

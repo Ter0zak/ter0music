@@ -59,7 +59,15 @@ final class AppParts {
         let artistExtras = ArtistExtrasSource(session: session, library: data.library, discovery: discovery)
         let player = Player(session: session, sound: sound.processor, data: data)
         player.announce = { router.show($0) }
+        serverDownloads.onSongReplaced = { [weak player] songId, reloadMode, sourceId in
+            await player?.songFixed(songId: songId, reloadMode: reloadMode, sourceId: sourceId)
+        }
         MemoryRelief.shared.attach(player: player)
+        MemoryRelief.shared.onMemoryWarning { [weak liveLibrary, weak downloads] in
+            liveLibrary?.clearMemory()
+            downloads?.clearMemory()
+            await LoopSource.shared.clearMemory()
+        }
         Diagnostics.shared.phase(.player)
         let overlays = Overlays()
         let selectionBar = SelectionBarState()
@@ -74,6 +82,9 @@ final class AppParts {
         CacheUpkeep.start(activity: Launch.shared.activity)
         SegmentedAccent.tint(ThemeState.shared.resolved)
         let accounts = Accounts(session: session, router: router)
+        libraryActions.state.family = accounts.family
+        downloads.outsideAdd = { [weak family = accounts.family] in family?.outside.add ?? .none }
+        downloads.saveOutside = { [weak family = accounts.family] song in family?.toggleSaved(findId(song.id), title: song.title) }
         let entries = SystemEntries(session: session, player: player, router: router, accounts: accounts)
         SystemEntries.shared = entries
         SystemHooks.start(player: player, router: router)
