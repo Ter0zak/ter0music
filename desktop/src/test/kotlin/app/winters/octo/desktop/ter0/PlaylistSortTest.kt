@@ -38,3 +38,32 @@ class PlaylistSortTest {
         assertEquals("9_Old", names(PlaylistSortChoice(PlaylistOrder.Songs, reversed = true)).first())
     }
 }
+
+class PlaylistCustomOrderTest {
+    private val shown = listOf("a", "b", "c", "d", "e")
+
+    // Dragged down, they land below the row dropped on; dragged up, above it.
+    @Test
+    fun aDropLandsOnTheSideItCameFrom() {
+        assertEquals(listOf("b", "c", "a", "d", "e"), reordered(shown, listOf("a"), "c"))
+        assertEquals(listOf("a", "e", "b", "c", "d"), reordered(shown, listOf("e"), "b"))
+    }
+
+    @Test
+    fun severalPlaylistsMoveTogetherInTheirOrder() {
+        assertEquals(listOf("c", "d", "a", "b", "e"), reordered(shown, listOf("a", "b"), "d"))
+    }
+
+    @Test
+    fun aDropOnItselfMovesNothing() {
+        assertEquals(null, reordered(shown, listOf("c"), "c"))
+    }
+
+    // Playlists made since the order was set come first.
+    @Test
+    fun newPlaylistsComeFirst() {
+        val lists = listOf("x", "a", "b").map { Playlist(id = it, name = it) }
+        val sorted = sortPlaylists(lists, PlaylistSortChoice(PlaylistOrder.Custom), listOf("b", "a"))
+        assertEquals(listOf("x", "b", "a"), sorted.map { it.id })
+    }
+}

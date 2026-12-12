@@ -1,5 +1,17 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.winters.octo.desktop.ui.LocalDrag
+import app.winters.octo.desktop.ui.isDropOver
+import app.winters.octo.desktop.ui.playlistDropTarget
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -29,6 +41,7 @@ import java.util.Locale
 
 enum class PlaylistOrder(val label: String) {
     Server("Server order"),
+    Custom("Custom"),
     Name("Name"),
     Updated("Recently updated"),
     Created("Recently created"),
@@ -49,9 +62,15 @@ private fun nameKey(name: String): String {
 }
 
 // `reversed` turns the order around: Z to A, oldest first, fewest songs.
-fun sortPlaylists(lists: List<Playlist>, choice: PlaylistSortChoice): List<Playlist> {
+// `custom` is the order the listener dragged the playlists into; playlists
+// it doesn't know yet (made since) come first, in the server's order.
+fun sortPlaylists(lists: List<Playlist>, choice: PlaylistSortChoice, custom: List<String> = emptyList()): List<Playlist> {
     val sorted = when (choice.order) {
         PlaylistOrder.Server -> lists
+        PlaylistOrder.Custom -> {
+            val place = custom.withIndex().associate { (i, id) -> id to i }
+            lists.sortedBy { place[it.id] ?: -1 }
+        }
         PlaylistOrder.Name -> lists.sortedWith(compareBy(collator) { nameKey(it.name) })
         // ISO dates sort as text; newest first.
         PlaylistOrder.Updated -> lists.sortedByDescending { it.changed.orEmpty() }
@@ -63,7 +82,7 @@ fun sortPlaylists(lists: List<Playlist>, choice: PlaylistSortChoice): List<Playl
 
 // The words for the direction switch under each order.
 fun reverseLabel(order: PlaylistOrder): String = when (order) {
-    PlaylistOrder.Server -> "Reverse"
+    PlaylistOrder.Server, PlaylistOrder.Custom -> "Reverse"
     PlaylistOrder.Name -> "Z to A"
     PlaylistOrder.Updated, PlaylistOrder.Created -> "Oldest first"
     PlaylistOrder.Songs -> "Fewest songs first"
@@ -73,7 +92,11 @@ fun reverseLabel(order: PlaylistOrder): String = when (order) {
 // (~/.config/ter0music/ter0.json), so Octo's settings file stays Octo's.
 object Ter0Settings {
     @Serializable
-    private data class Saved(val playlistSort: PlaylistSortChoice = PlaylistSortChoice())
+    private data class Saved(
+        val playlistSort: PlaylistSortChoice = PlaylistSortChoice(),
+        // Playlist ids in the listener's own order (PlaylistOrder.Custom).
+        val playlistOrder: List<String> = emptyList(),
+    )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
     private val file: File by lazy { File(AppPlaces.forSystem().config, "ter0.json") }
@@ -93,10 +116,40 @@ object Ter0Settings {
 
     val playlistSort: PlaylistSortChoice get() = saved.playlistSort
 
+    val playlistOrder: List<String> get() = saved.playlistOrder
+
     fun sortPlaylistsBy(choice: PlaylistSortChoice) {
         saved = saved.copy(playlistSort = choice)
         save()
     }
+
+    // Playlists dropped on a row: the shown order becomes the custom one,
+    // with them moved to the drop.
+    fun dropPlaylists(moved: List<String>, target: String, shown: List<String>) {
+        val order = reordered(shown, moved, target) ?: return
+        saved = saved.copy(playlistSort = PlaylistSortChoice(PlaylistOrder.Custom), playlistOrder = order)
+        save()
+    }
+}
+
+// The order `shown` with `moved` taken out and put back at `target`: after
+// it when they came from above (dragged down), before it otherwise. Null when
+// nothing would move (dropped on themselves).
+fun reordered(shown: List<String>, moved: List<String>, target: String): List<String>? {
+    if (target in moved || target !in shown) return null
+    val movedHere = moved.filter { it in shown }.ifEmpty { return null }
+    val below = dropsBelow(shown, movedHere, target)
+    val rest = shown.filterNot { it in movedHere }.toMutableList()
+    val at = rest.indexOf(target) + if (below) 1 else 0
+    rest.addAll(at, movedHere)
+    return rest
+}
+
+// Whether a drop on `target` lands below it: when the playlists dragged
+// were above it.
+fun dropsBelow(shown: List<String>, moved: List<String>, target: String): Boolean {
+    val from = moved.minOfOrNull { shown.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE } ?: return false
+    return from < shown.indexOf(target)
 }
 
 // The sort button on the sidebar's Playlists header, beside Octo's "+",
@@ -128,4 +181,26 @@ fun showPlaylistSortMenu(app: AppState, at: IntOffset) {
             MenuRow(reverseLabel(current.order), { Ter0Settings.sortPlaylistsBy(current.copy(reversed = !current.reversed)); close() }, checked = current.reversed)
         }
     }
+}
+
+// The drop spot on a playlist row while playlists are dragged: a line in
+// the accent where they will land, above or below the row.
+fun Modifier.playlistReorderTarget(playlist: Playlist, shown: List<String>, enabled: Boolean): Modifier =
+    if (!enabled) this else playlistDropTarget("order:${playlist.id}", "Move here") { moved ->
+        Ter0Settings.dropPlaylists(moved.map { it.id }, playlist.id, shown)
+    }
+
+@Composable
+fun BoxScope.PlaylistReorderMark(playlist: Playlist, shown: List<String>) {
+    if (!isDropOver("order:${playlist.id}")) return
+    val moved = LocalDrag.current.playlists.map { it.id }
+    if (playlist.id in moved) return
+    val below = dropsBelow(shown, moved, playlist.id)
+    Box(
+        Modifier
+            .align(if (below) Alignment.BottomCenter else Alignment.TopCenter)
+            .fillMaxWidth()
+            .height(2.dp)
+            .background(OctoColors.Accent, RoundedCornerShape(1.dp)),
+    )
 }

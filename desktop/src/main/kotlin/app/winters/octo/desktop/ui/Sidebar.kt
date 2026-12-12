@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.PlaylistReorderMark
+import app.winters.octo.desktop.ter0.playlistReorderTarget
 import app.winters.octo.desktop.ter0.sortPlaylists
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.PlaylistSortButton
@@ -205,7 +207,7 @@ fun Sidebar(
             val fromOcto = octoLists(app.playlists, listener, isOcto).flatMap { it.second }
             val own = app.playlists.filter { it !in fromOcto }
             val upkeep = own.filter { it.octoUpkeep }
-            val mine = sortPlaylists(own.filterNot { it.octoUpkeep }, Ter0Settings.playlistSort)
+            val mine = sortPlaylists(own.filterNot { it.octoUpkeep }, Ter0Settings.playlistSort, Ter0Settings.playlistOrder)
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
             val rows = sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
@@ -520,7 +522,7 @@ private fun PlaylistRow(
     val refuses = drag.active && adds && !takes
     val lit = takes && isDropOver(dropId)
     val picked = picks != null && playlist.id in picks.picked
-    val movable = picks != null && !rail && app.playlistFoldersOffered && PlaylistFolderTree.fileable(playlist.id)
+    val movable = picks != null && !rail && (app.playlistFoldersOffered || Brand.DRAG_PLAYLISTS) && PlaylistFolderTree.fileable(playlist.id)
     // Where the row is in the window, to follow a drag of playlists, and the
     // keys held at the last press: 1 picks one more, 2 picks a run.
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -539,6 +541,7 @@ private fun PlaylistRow(
                 .alpha(if (refuses) REFUSED_ALPHA else 1f)
                 .then(if (takes) Modifier.dropTarget(dropId, "Add to ${playlist.name}") { addDroppedSongs(app, playlist, it, pointer.point) } else Modifier)
                 .onGloballyPositioned { placed = it }
+                .playlistReorderTarget(playlist, order, drag.movingPlaylists && movable)
                 .then(
                     if (movable) {
                         Modifier.pointerInput(playlist.id) {
@@ -586,6 +589,7 @@ private fun PlaylistRow(
         ) {
             if (selected || picked) GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
             if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
+            PlaylistReorderMark(playlist, order)
             SelectedFill((selected || picked) && LocalOctoSurfaces.current.light) {
                 Row(
                     Modifier.padding(start = if (rail) Space.None else Space.M + FolderIndent * depth, end = if (rail) Space.None else Space.M),
