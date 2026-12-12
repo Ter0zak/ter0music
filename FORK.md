@@ -196,3 +196,8 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - Downloaded (ter0/Downloaded.kt): `Page.Downloaded` in `nav/Navigator.kt` (and its sidebar item), `ui/Shell.kt` page host, `queue/QueueNames.kt`, `ui/Sidebar.kt` place.
 - Smart rules (`subsonic/NavidromeNative.kt` `smartPlaylistRules`; ter0/SmartPlaylists.kt `queryFromNavidrome`, `SmartRules`, `editSmartRules`): `ui/Menus.kt` playlist menu row; `SmartRules.Follow` in `ui/Shell.kt`.
 
+### 1.2.0
+- Stats reworked (ter0/Stats.kt `statsRange`, `ReviewHero`, ter0/LastFm.kt `lastFmStats(range)`); no new hooks.
+- Mixes (ter0/Mixes.kt): `pages/HomePage.kt` adds `MixesShelf` after New releases.
+- Updater (ter0/Updater.kt, `Brand.UPDATER`): `Main.kt` sets `Updater.quit = ::close`; `ui/Shell.kt` `Updater.Follow()`; `ter0/TitleButtons.kt` `TitleUpdateButton`.
+

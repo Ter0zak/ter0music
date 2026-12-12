@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.MixesShelf
 import app.winters.octo.desktop.ter0.offersSection
 import app.winters.octo.desktop.ter0.QuickTiles
 import app.winters.octo.desktop.ter0.GreetingTitle
@@ -181,6 +182,8 @@ fun HomePage(app: AppState, visit: Visit) {
                 newOnes?.let { (title, albums) ->
                     moving(key = "shelf:ter0-new") { NewReleasesShelf(app, title, albums) }
                 }
+                // ter0music: AudioMuse mixes (ter0/Mixes.kt).
+                index?.let { lib -> moving(key = "shelf:ter0-mixes") { MixesShelf(app, lib) } }
                 sections.filter { it.shown && offersSection(app, it.section) }.forEach { entry ->
                     when (entry.section) {
                         HomeSection.RecentlyPlayed -> albums(app, entry.section.title, home.recentlyPlayed) { app.navigator.go(Page.History) }

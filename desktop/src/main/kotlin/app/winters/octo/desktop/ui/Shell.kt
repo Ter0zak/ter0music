@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Updater
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.DownloadedPage
 import app.winters.octo.desktop.ter0.FollowPlayedPlaylists
@@ -907,6 +908,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
         Sonic.Follow(app)
         FollowPlayedPlaylists(app)
         SmartRules.Follow(app)
+        Updater.Follow()
         AlbumDates.Follow(app)
         if (app.connection != null) {
             // In Settings it is always the way out, to Home when Settings

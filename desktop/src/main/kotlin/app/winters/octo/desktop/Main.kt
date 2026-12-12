@@ -1,5 +1,6 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.Updater
 import app.winters.octo.desktop.system.DesktopServices
 import app.winters.octo.desktop.ter0.KdeFilePicker
 import app.winters.octo.desktop.ter0.Ter0Look
@@ -342,6 +343,7 @@ fun main(args: Array<String>) {
                 // The covers of the song on and the next ones, ready ahead.
                 launch { followCoversAhead(ready.app.player, { ready.app.connection?.client }, { SingletonImageLoader.get(PlatformContext.INSTANCE) }) }
                 ready.system.quit = ::close
+                Updater.quit = ::close
                 ready.system.start(args.toList())
                 ready.updates.start(ready.app.scope)
             }

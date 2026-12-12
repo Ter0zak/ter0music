@@ -74,7 +74,7 @@ class Ter0ShotsTest {
                         SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Downloaded) }
                         rig.shot(scene, "ter0/${size.label}-downloaded", 1_500)
                         rig.reset(scene)
-                        SwingUtilities.invokeAndWait { Ter0Settings.statsPeriod(StatsPeriod.Review); rig.app.navigator.go(Page.Stats) }
+                        SwingUtilities.invokeAndWait { Ter0Settings.statsPeriod(StatsPeriod.Month); rig.app.navigator.go(Page.Stats) }
                         rig.shot(scene, "ter0/${size.label}-review", 2_000)
                         rig.reset(scene)
                         SwingUtilities.invokeAndWait { Ter0Settings.statsPeriod(StatsPeriod.AllTime) }

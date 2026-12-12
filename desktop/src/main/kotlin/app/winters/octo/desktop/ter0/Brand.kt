@@ -116,6 +116,9 @@ object Brand {
     // Octo-server features behind a switch (OctoExtras.kt).
     val OCTO_SWITCH: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // The title bar's Update button (Updater.kt).
+    val UPDATER: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

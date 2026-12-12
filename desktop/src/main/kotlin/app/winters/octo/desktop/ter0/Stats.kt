@@ -1,5 +1,13 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.ControlHeight
+import app.winters.octo.design.IconAction
+import java.util.Locale
+import java.time.format.TextStyle
+import java.time.Instant
 import app.winters.octo.desktop.ui.PageLoadingLine
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,25 +76,50 @@ import kotlinx.serialization.Serializable
 // this computer, which start when ter0music first played).
 
 @Serializable
-enum class StatsPeriod(val label: String, val lastFmLabel: String) {
-    AllTime("All time", "All time"),
-    Year("This year", "Last 12 months"),
-    Month("This month", "Last 30 days"),
-    Week("Last 7 days", "Last 7 days"),
-    Review("Year in review", "Year in review"),
+enum class StatsPeriod(val label: String) {
+    AllTime("All time"),
+    Year("Year"),
+    Month("Month"),
+    Week("Last 7 days"),
+    // Kept so a saved choice still reads; shown as Year.
+    Review("Year"),
 }
+
+// The periods offered, in order.
+val ShownPeriods = listOf(StatsPeriod.Week, StatsPeriod.Month, StatsPeriod.Year, StatsPeriod.AllTime)
 
 // Where the Stats page counts from.
 @Serializable
 enum class StatsSource(val label: String) { Library("Navidrome"), LastFm("Last.fm") }
 
-// Where a stretch begins, in milliseconds; null for all time.
-fun StatsPeriod.from(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Long? = when (this) {
-    StatsPeriod.AllTime -> null
-    StatsPeriod.Year, StatsPeriod.Review -> today.withDayOfYear(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    StatsPeriod.Month -> today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    StatsPeriod.Week -> today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
+// A stretch of days: from `start` up to (not including) `end`, its name,
+// and its bars (a day each for a week or month, a month each for a year).
+data class StatsRange(val start: LocalDate, val end: LocalDate, val title: String, val bars: List<Pair<String, LocalDate>>, val barWord: String) {
+    fun fromMs(zone: ZoneId) = start.atStartOfDay(zone).toInstant().toEpochMilli()
+    fun toMs(zone: ZoneId) = end.atStartOfDay(zone).toInstant().toEpochMilli()
 }
+
+// The stretch a period covers, `back` months or years before this one; null for all time.
+fun statsRange(period: StatsPeriod, back: Int = 0, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): StatsRange? = when (period) {
+    StatsPeriod.AllTime -> null
+    StatsPeriod.Week -> {
+        val start = today.minusDays(6)
+        StatsRange(start, today.plusDays(1), "Last 7 days", (0..6).map { d -> start.plusDays(d.toLong()).let { it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale) to it } }, "day")
+    }
+    StatsPeriod.Month -> {
+        val start = today.withDayOfMonth(1).minusMonths(back.toLong())
+        val end = start.plusMonths(1)
+        val days = start.lengthOfMonth()
+        StatsRange(start, end, "${start.month.getDisplayName(TextStyle.FULL, locale)} ${start.year}", (0 until days).map { d -> "${d + 1}" to start.plusDays(d.toLong()) }, "day")
+    }
+    StatsPeriod.Year, StatsPeriod.Review -> {
+        val start = today.withDayOfYear(1).minusYears(back.toLong())
+        StatsRange(start, start.plusYears(1), "${start.year}", (0 until 12).map { m -> start.plusMonths(m.toLong()).let { it.month.getDisplayName(TextStyle.SHORT, locale) to it } }, "month")
+    }
+}
+
+// Where a stretch begins, in milliseconds; null for all time.
+fun StatsPeriod.from(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): Long? = statsRange(this, 0, today)?.fromMs(zone)
 
 // One line of a top list: what it is, under it, its picture, how many
 // plays, and the page it opens (an artist, an album) or the song it plays.
@@ -100,8 +133,9 @@ data class StatsView(
     val topSongs: List<StatItem>,
     val topArtists: List<StatItem>,
     val topAlbums: List<StatItem>,
-    // Plays in each month of the year so far (Year in review).
-    val months: List<Long> = emptyList(),
+    // Plays in each bar of the stretch (days or months), with its label.
+    val bars: List<Pair<String, Long>> = emptyList(),
+    val barWord: String = "day",
 )
 
 private fun plays(n: Long) = if (n == 1L) "1 play" else "$n plays"
@@ -142,8 +176,8 @@ fun allTimeStats(songs: List<Song>, artistName: (String) -> String? = { null }, 
 
 // A stretch, from the plays logged on this computer since `from`; each
 // song as the library has it now, or as the log kept it.
-fun periodStats(log: List<LoggedPlay>, from: Long, library: Map<String, Song>, artistName: (String) -> String? = { null }, count: Int = 10, artistPicture: (String) -> String? = { null }): StatsView {
-    val inside = log.filter { it.at >= from }
+fun periodStats(log: List<LoggedPlay>, from: Long, library: Map<String, Song>, artistName: (String) -> String? = { null }, count: Int = 10, artistPicture: (String) -> String? = { null }, to: Long = Long.MAX_VALUE): StatsView {
+    val inside = log.filter { it.at in from until to }
     val counted = inside.groupBy { it.song.id }.map { (id, list) ->
         val kept = list.last().song
         val song = library[id] ?: Song(id, kept.title, artist = kept.artist, artistId = kept.artistId, album = kept.album, albumId = kept.albumId, coverArt = kept.coverArt, duration = kept.duration)
@@ -158,20 +192,27 @@ fun listenedText(ms: Long): String {
     return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
 }
 
-// Plays per month of `year` in this computer's log, January to the last month with any.
-fun localMonths(log: List<LoggedPlay>, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): List<Long> {
-    val counts = LongArray(today.monthValue)
+// Plays in each bar of a stretch, from this computer's log.
+fun localBars(log: List<LoggedPlay>, range: StatsRange, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, Long>> {
+    val starts = range.bars.map { it.second }
+    val counts = LongArray(starts.size)
     log.forEach { play ->
-        val day = java.time.Instant.ofEpochMilli(play.at).atZone(zone).toLocalDate()
-        if (day.year == today.year && day.monthValue <= today.monthValue) counts[day.monthValue - 1]++
+        val day = Instant.ofEpochMilli(play.at).atZone(zone).toLocalDate()
+        if (day >= range.start && day < range.end) {
+            val at = starts.indexOfLast { it <= day }
+            if (at >= 0) counts[at]++
+        }
     }
-    return counts.toList()
+    return range.bars.mapIndexed { at, (label, _) -> label to counts[at] }
 }
 
 @Composable
 fun StatsPage(app: AppState, visit: Visit) {
     val list = rememberListState(app.navigator, visit)
-    val period = Ter0Settings.statsPeriod
+    val period = Ter0Settings.statsPeriod.let { if (it == StatsPeriod.Review) StatsPeriod.Year else it }
+    // How many months or years back (the arrows).
+    var back by remember(period) { mutableStateOf(0) }
+    val range = remember(period, back) { statsRange(period, back) }
     val lastFmReady = Ter0Settings.lastFmUser.isNotBlank() && Ter0Settings.lastFmKey.isNotBlank()
     val source = if (lastFmReady) Ter0Settings.statsSource else StatsSource.Library
     val fromLastFm = source == StatsSource.LastFm
@@ -183,13 +224,14 @@ fun StatsPage(app: AppState, visit: Visit) {
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
             .collectAsState(app.player.state.value.current?.song?.id)
-        val view by produceState<StatsView?>(null, index, period, source, if (fromLastFm) null else playing) {
+        val view by produceState<StatsView?>(null, index, range, period, source, if (fromLastFm) null else playing) {
             value = null
             problem = null
             value = withContext(Dispatchers.IO) {
+                val zone = ZoneId.systemDefault()
                 if (fromLastFm) {
                     try {
-                        lastFmStats(LastFm(app.http, Ter0Settings.lastFmUser.trim(), Ter0Settings.lastFmKey.trim()), period, index)
+                        lastFmStats(LastFm(app.http, Ter0Settings.lastFmUser.trim(), Ter0Settings.lastFmKey.trim()), range, index)
                     } catch (e: Exception) {
                         problem = e.message ?: "Last.fm couldn't be read."
                         StatsView(0, 0, 0, 0, emptyList(), emptyList(), emptyList())
@@ -197,13 +239,12 @@ fun StatsPage(app: AppState, visit: Visit) {
                 } else {
                     val names = index.artists.associate { it.id to it.name }
                     val pictures = index.artists.filter { !it.coverArt.isNullOrBlank() }.associate { it.id to it.coverArt }
-                    val from = period.from()
-                    if (from == null) {
+                    if (range == null) {
                         allTimeStats(index.songs, names::get, count = 50, artistPicture = pictures::get)
                     } else {
                         val log = app.plays.log()?.read().orEmpty()
-                        periodStats(log, from, index.songs.associateBy { it.id }, names::get, count = 50, artistPicture = pictures::get)
-                            .let { if (period == StatsPeriod.Review) it.copy(months = localMonths(log)) else it }
+                        periodStats(log, range.fromMs(zone), index.songs.associateBy { it.id }, names::get, count = 50, artistPicture = pictures::get, to = range.toMs(zone))
+                            .copy(bars = localBars(log, range, zone), barWord = range.barWord)
                     }
                 }
             }
@@ -212,18 +253,29 @@ fun StatsPage(app: AppState, visit: Visit) {
         fun openItem(item: StatItem) {
             item.open?.let(app.navigator::go) ?: item.url?.let { app.openUrl(it) }
         }
+        fun playItem(item: StatItem) {
+            val songs = shown?.topSongs?.mapNotNull { it.song }.orEmpty()
+            val song = item.song
+            if (song != null) app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") else openItem(item)
+        }
         LazyColumn(Modifier.fillMaxSize().scrollbar(list), list, contentPadding = PaddingValues(start = PageSide, end = PageSide, top = Space.L, bottom = Space.Xl)) {
             item(key = "head") {
                 PageHeader(
-                    if (period == StatsPeriod.Review) "${LocalDate.now().year} in review" else "Your stats",
+                    range?.title?.let { "$it in review" } ?: "All time in review",
                     detail = when {
                         fromLastFm -> "From your Last.fm profile (${Ter0Settings.lastFmUser.trim()}), every device you scrobble from."
-                        period == StatsPeriod.AllTime -> "Every device, from Navidrome's play counts."
+                        range == null -> "Every device, from Navidrome's play counts."
                         else -> "Played on this computer (counted since ter0music first played)."
                     },
                     control = {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.S)) {
-                            GlazeSegments(StatsPeriod.entries, period, { if (fromLastFm) it.lastFmLabel else it.label }, { Ter0Settings.statsPeriod(it) })
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+                                GlazeSegments(ShownPeriods, period, { it.label }, { Ter0Settings.statsPeriod(it) })
+                                if (period == StatsPeriod.Month || period == StatsPeriod.Year) {
+                                    IconAction(OctoIcons.Back, "Earlier", { back++ }, size = ControlHeight.M, iconSize = IconSize.Toolbar)
+                                    IconAction(OctoIcons.Forward, "Later", { if (back > 0) back-- }, size = ControlHeight.M, iconSize = IconSize.Toolbar, enabled = back > 0)
+                                }
+                            }
                             if (lastFmReady) GlazeSegments(StatsSource.entries, source, { it.label }, { Ter0Settings.statsSource(it) })
                         }
                     },
@@ -238,12 +290,12 @@ fun StatsPage(app: AppState, visit: Visit) {
                 return@LazyColumn
             }
             problem?.let { words -> item(key = "problem") { NothingHere("Last.fm couldn't be read", "$words Check the username and API key in Settings › Plays and sync.") } }
-            if (shown.plays == 0L && problem == null) {
-                item(key = "none") { NothingHere("Nothing played yet", if (period == StatsPeriod.AllTime) "Play something and it counts here." else "Nothing played in this stretch.") }
+            if (problem != null) return@LazyColumn
+            if (shown.plays == 0L) {
+                item(key = "none") { NothingHere("Nothing played yet", if (range == null) "Play something and it counts here." else "Nothing played in this stretch.") }
                 return@LazyColumn
             }
-            if (problem != null) return@LazyColumn
-            if (period == StatsPeriod.Review) item(key = "review") { ReviewHero(app, shown) { openItem(it) } }
+            item(key = "review") { ReviewHero(shown, range, ::openItem, ::playItem) }
             item(key = "facts") {
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), horizontalArrangement = Arrangement.spacedBy(Space.Xl * 2)) {
                     Fact("%,d".format(shown.plays), "plays")
@@ -254,54 +306,62 @@ fun StatsPage(app: AppState, visit: Visit) {
             }
             section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> openItem(item) }
             section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }) { item -> openItem(item) }
-            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }) { item ->
-                val songs = shown.topSongs.mapNotNull { it.song }
-                val song = item.song
-                if (song != null) app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") else openItem(item)
+            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }) { item -> playItem(item) }
+        }
+    }
+}
+
+// The top of every period: its top artist, album and song as large cards,
+// then its busiest day or month and a bar for each.
+@Composable
+private fun ReviewHero(view: StatsView, range: StatsRange?, onOpen: (StatItem) -> Unit, onPlay: (StatItem) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalArrangement = Arrangement.spacedBy(Space.Xl)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
+            TopCard("Top artist", view.topArtists.firstOrNull(), ArtistShapes.card, OctoIcons.Artist, Modifier.weight(1f), onOpen)
+            TopCard("Top album", view.topAlbums.firstOrNull(), Corner.ArtMShape, OctoIcons.Album, Modifier.weight(1f), onOpen)
+            TopCard("Top song", view.topSongs.firstOrNull(), Corner.ArtMShape, OctoIcons.Songs, Modifier.weight(1f), onPlay)
+        }
+        val bars = view.bars
+        if (bars.any { it.second > 0 }) {
+            val best = bars.indices.maxBy { bars[it].second }
+            val n = bars[best].second
+            val name = if (range != null && view.barWord == "day" && bars.size > 7) "${bars[best].first} ${range.title}" else bars[best].first
+            Txt("Busiest ${view.barWord}: $name (${if (n == 1L) "1 play" else "%,d plays".format(n)})", DesktopType.emphasis, OctoColors.TextPrimary)
+            val most = bars.maxOf { it.second }.coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(if (bars.size > 12) Space.Xxs else Space.S), verticalAlignment = Alignment.Bottom) {
+                bars.forEachIndexed { at, (label, count) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                        Box(
+                            Modifier.fillMaxWidth().height((96f * count / most).dp.coerceAtLeast(2.dp))
+                                .background(if (at == best) OctoColors.Accent else OctoColors.SurfaceRaised, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                        )
+                        // Every label for months and a week; every fifth day for a month.
+                        Txt(if (bars.size <= 12 || at % 5 == 0 || at == bars.lastIndex) label else "", DesktopType.meta, OctoColors.TextMuted, maxLines = 1)
+                    }
+                }
             }
         }
     }
 }
 
-private val MonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-// Year in review's top: your top artist large, the busiest month, and the
-// plays of each month as bars.
 @Composable
-private fun ReviewHero(app: AppState, view: StatsView, onOpen: (StatItem) -> Unit) {
-    val top = view.topArtists.firstOrNull()
-    Column(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalArrangement = Arrangement.spacedBy(Space.L)) {
-        if (top != null) {
-            Row(
-                Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { onOpen(top) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.Xl),
-            ) {
-                Cover(top.coverArt, Modifier.size(160.dp), shape = ArtistShapes.card, placeholder = OctoIcons.Artist)
-                Column(verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
-                    Txt("Your top artist", DesktopType.meta, OctoColors.TextSecondary)
-                    Txt(top.title, DesktopType.pageTitle.copy(fontSize = 40.sp), OctoColors.TextPrimary, maxLines = 1)
-                    Txt(top.sub.orEmpty(), DesktopType.body, OctoColors.TextSecondary)
-                    view.topSongs.firstOrNull()?.let { Txt("Song of the year: ${it.title}", DesktopType.body, OctoColors.TextPrimary, maxLines = 1) }
-                }
-            }
-        }
-        val months = view.months
-        if (months.any { it > 0 }) {
-            val best = months.indices.maxBy { months[it] }
-            Txt("Busiest month: ${java.time.Month.of(best + 1).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} (${if (months[best] == 1L) "1 play" else "%,d plays".format(months[best])})", DesktopType.emphasis, OctoColors.TextPrimary)
-            val most = months.max().coerceAtLeast(1)
-            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(Space.S), verticalAlignment = Alignment.Bottom) {
-                months.forEachIndexed { at, n ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                        Box(
-                            Modifier.fillMaxWidth().height((96f * n / most).dp.coerceAtLeast(2.dp))
-                                .background(if (at == best) OctoColors.Accent else OctoColors.SurfaceRaised, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
-                        )
-                        Txt(MonthNames[at], DesktopType.meta, OctoColors.TextMuted)
-                    }
-                }
-            }
+private fun TopCard(what: String, item: StatItem?, shape: Shape, placeholder: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: (StatItem) -> Unit) {
+    if (item == null) return Spacer(modifier)
+    Row(
+        modifier
+            .fillMaxHeight()
+            .background(OctoColors.SurfaceRaised.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button) { onClick(item) }
+            .padding(Space.L),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.L),
+    ) {
+        Cover(item.coverArt, Modifier.size(112.dp), shape = shape, placeholder = placeholder)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
+            Txt(what, DesktopType.meta, OctoColors.TextSecondary)
+            Txt(item.title, DesktopType.pageTitle.copy(fontSize = 24.sp), OctoColors.TextPrimary, maxLines = 2)
+            item.sub?.let { Txt(it, DesktopType.body, OctoColors.TextSecondary, maxLines = 2) }
         }
     }
 }

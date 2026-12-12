@@ -3,6 +3,21 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.0
+
+- **Every period is a review now** (Stats): Last 7 days, Month, Year and
+  All time each open with their top artist, top album and top song as big
+  cards, the busiest day or month, and a bar for each day or month. Month
+  and Year have arrows to step back ("October 2026", "2025"). Year in
+  review is simply Year. With Last.fm, the same calendar months and years
+  come from your scrobbles (Last.fm Pro isn't needed).
+- **Your mixes** on Home (with AudioMuse): a Daily mix from what you've
+  played lately, and a mix for each of your most played artists, each from
+  their songs plus what sounds like them. Made fresh on each click.
+- **Update button**: when a newer ter0music is on GitHub, an Update button
+  shows in the title bar; it quits, installs the new version and starts it
+  again (for the installed copy, with the `gh` app signed in).
+
 ## 1.1.0
 
 - **Year in review** (Stats › Year in review): this year so far, with your

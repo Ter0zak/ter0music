@@ -120,42 +120,53 @@ fun lastFmView(artists: List<LfmEntry>, albums: List<LfmEntry>, tracks: List<Lfm
     )
 }
 
-// Last.fm's own stretches for the periods.
-private fun lfmPeriod(period: StatsPeriod) = when (period) {
-    StatsPeriod.Week -> "7day"
-    StatsPeriod.Month -> "1month"
-    StatsPeriod.Year -> "12month"
-    else -> "overall"
-}
-
 private fun seconds(date: LocalDate, zone: ZoneId) = date.atStartOfDay(zone).toEpochSecond()
 
-// The Stats page from Last.fm, for a period (Year in review: this calendar year).
-fun lastFmStats(lfm: LastFm, period: StatsPeriod, index: LibraryIndex, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): StatsView {
-    if (period == StatsPeriod.Review) {
-        val from = seconds(today.withDayOfYear(1), zone)
-        val to = System.currentTimeMillis() / 1000
-        val range = mapOf("from" to "$from", "to" to "$to")
-        val (artists) = lfm.chart("user.getweeklyartistchart", "weeklyartistchart", "artist", range)
-        val (albums) = lfm.chart("user.getweeklyalbumchart", "weeklyalbumchart", "album", range)
-        val (tracks) = lfm.chart("user.getweeklytrackchart", "weeklytrackchart", "track", range)
-        val months = (1..today.monthValue).map { m ->
-            val start = today.withDayOfYear(1).withMonth(m)
-            lfm.scrobbles(seconds(start, zone), seconds(start.plusMonths(1), zone))
+// Scrobbles per day between two moments (seconds), from the recent-tracks
+// pages (at most `pages` of 200).
+fun LastFm.scrobblesByDay(from: Long, to: Long, zone: ZoneId, pages: Int = 40): Map<LocalDate, Long> {
+    val days = HashMap<LocalDate, Long>()
+    var page = 1
+    while (page <= pages) {
+        val recent = call("user.getrecenttracks", mapOf("from" to "$from", "to" to "$to", "limit" to "200", "page" to "$page"))["recenttracks"] as? JsonObject ?: break
+        val tracks = recent["track"].let { it as? JsonArray ?: (it as? JsonObject)?.let { one -> JsonArray(listOf(one)) } ?: JsonArray(emptyList()) }
+        tracks.mapNotNull { it as? JsonObject }.forEach { track ->
+            val uts = ((track["date"] as? JsonObject)?.get("uts") as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: return@forEach
+            val day = java.time.Instant.ofEpochSecond(uts).atZone(zone).toLocalDate()
+            days[day] = (days[day] ?: 0) + 1
         }
-        return lastFmView(artists, albums, tracks, months.sum(), tracks.size.toLong(), artists.size.toLong(), index).copy(months = months)
+        val totalPages = ((recent["@attr"] as? JsonObject)?.get("totalPages") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1
+        if (page >= totalPages) break
+        page++
     }
-    val p = mapOf("period" to lfmPeriod(period), "limit" to "50")
-    val (artists, artistTotal) = lfm.chart("user.gettopartists", "topartists", "artist", p)
-    val (albums) = lfm.chart("user.gettopalbums", "topalbums", "album", p)
-    val (tracks, trackTotal) = lfm.chart("user.gettoptracks", "toptracks", "track", p)
-    val plays = when (period) {
-        StatsPeriod.AllTime -> lfm.scrobbles()
-        StatsPeriod.Week -> lfm.scrobbles(System.currentTimeMillis() / 1000 - 7 * 86_400)
-        StatsPeriod.Month -> lfm.scrobbles(System.currentTimeMillis() / 1000 - 30 * 86_400)
-        else -> lfm.scrobbles(System.currentTimeMillis() / 1000 - 365 * 86_400)
+    return days
+}
+
+// The Stats page from Last.fm: all time from its overall charts; a stretch
+// from its charts for those dates, with a bar per day or month.
+fun lastFmStats(lfm: LastFm, range: StatsRange?, index: LibraryIndex, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now()): StatsView {
+    if (range == null) {
+        val p = mapOf("period" to "overall", "limit" to "50")
+        val (artists, artistTotal) = lfm.chart("user.gettopartists", "topartists", "artist", p)
+        val (albums) = lfm.chart("user.gettopalbums", "topalbums", "album", p)
+        val (tracks, trackTotal) = lfm.chart("user.gettoptracks", "toptracks", "track", p)
+        return lastFmView(artists, albums, tracks, lfm.scrobbles(), trackTotal, artistTotal, index)
     }
-    return lastFmView(artists, albums, tracks, plays, trackTotal, artistTotal, index)
+    val from = seconds(range.start, zone)
+    val to = minOf(seconds(range.end, zone), System.currentTimeMillis() / 1000)
+    val dates = mapOf("from" to "$from", "to" to "$to")
+    val (artists) = lfm.chart("user.getweeklyartistchart", "weeklyartistchart", "artist", dates)
+    val (albums) = lfm.chart("user.getweeklyalbumchart", "weeklyalbumchart", "album", dates)
+    val (tracks) = lfm.chart("user.getweeklytrackchart", "weeklytrackchart", "track", dates)
+    val bars = if (range.barWord == "month") {
+        range.bars.map { (label, start) ->
+            label to if (start > today) 0L else lfm.scrobbles(seconds(start, zone), minOf(seconds(start.plusMonths(1), zone), to))
+        }
+    } else {
+        val days = lfm.scrobblesByDay(from, to, zone)
+        range.bars.map { (label, day) -> label to (days[day] ?: 0L) }
+    }
+    return lastFmView(artists, albums, tracks, bars.sumOf { it.second }, tracks.size.toLong(), artists.size.toLong(), index).copy(bars = bars, barWord = range.barWord)
 }
 
 const val LAST_FM_CARD = "Last.fm (read only)"
@@ -169,7 +180,7 @@ fun LastFmCard() {
         SettingRow("Username", "Your Last.fm profile, for the Stats page's Last.fm view. Nothing is ever sent or scrobbled to Last.fm from here; Navidrome scrobbles.") {
             Box(Modifier.width(260.dp)) { GlassField(user, { user = it; Ter0Settings.lastFm(user = it) }, Modifier.fillMaxWidth(), placeholder = "username") }
         }
-        SettingRow("API key", "A free key from last.fm/api/account/create (only the key; the secret isn't needed). Kept on this computer.") {
+        SettingRow("API key", "A free key from last.fm/api/account/create (only the key; the secret isn't needed, and Last.fm Pro isn't either). Kept on this computer. Stretches longer ago can be slow the first time.") {
             Box(Modifier.width(260.dp)) { GlassField(key, { key = it; Ter0Settings.lastFm(key = it) }, Modifier.fillMaxWidth(), placeholder = "API key", password = true) }
         }
     }

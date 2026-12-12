@@ -54,7 +54,7 @@ class OneOneTest {
             server.enqueue(MockResponse.Builder().body("""{"topalbums":{"album":[]}}""").build())
             server.enqueue(MockResponse.Builder().body("""{"toptracks":{"track":[],"@attr":{"total":"3372"}}}""").build())
             server.enqueue(MockResponse.Builder().body("""{"user":{"playcount":"53500"}}""").build())
-            val view = lastFmStats(lfm, StatsPeriod.AllTime, index)
+            val view = lastFmStats(lfm, null, index)
             assertEquals(53500L, view.plays)
             assertEquals(259, view.artists)
             val first = server.takeRequest()
@@ -101,13 +101,23 @@ class OneOneTest {
     }
 
     @Test
-    fun yearInReviewCountsMonths() {
+    fun everyPeriodHasItsBars() {
         val zone = ZoneId.of("America/New_York")
         val today = LocalDate.of(2026, 3, 10)
-        fun at(month: Int) = LocalDate.of(2026, month, 5).atStartOfDay(zone).toInstant().toEpochMilli()
+        fun at(month: Int, day: Int = 5) = LocalDate.of(2026, month, day).atStartOfDay(zone).toInstant().toEpochMilli()
         val song = LoggedSong("s1", "BEBE")
-        val log = listOf(LoggedPlay(at(1), 1, song), LoggedPlay(at(3), 1, song), LoggedPlay(at(3), 1, song), LoggedPlay(LocalDate.of(2025, 12, 1).atStartOfDay(zone).toInstant().toEpochMilli(), 1, song))
-        assertEquals(listOf(1L, 0L, 2L), localMonths(log, today, zone))
-        assertTrue(StatsPeriod.Review.from(today, zone)!! > 0)
+        val log = listOf(LoggedPlay(at(1), 1, song), LoggedPlay(at(3), 1, song), LoggedPlay(at(3, 9), 1, song), LoggedPlay(LocalDate.of(2025, 12, 1).atStartOfDay(zone).toInstant().toEpochMilli(), 1, song))
+        val year = statsRange(StatsPeriod.Year, 0, today, java.util.Locale.US)!!
+        assertEquals(listOf(1L, 0L, 2L), localBars(log, year, zone).take(3).map { it.second })
+        assertEquals("2026", year.title)
+        val lastYear = statsRange(StatsPeriod.Year, 1, today, java.util.Locale.US)!!
+        assertEquals(1L, localBars(log, lastYear, zone)[11].second)
+        val february = statsRange(StatsPeriod.Month, 1, today, java.util.Locale.US)!!
+        assertEquals("February 2026", february.title)
+        assertEquals(28, february.bars.size)
+        val march = statsRange(StatsPeriod.Month, 0, today, java.util.Locale.US)!!
+        assertEquals(1L, localBars(log, march, zone).first { it.first == "9" }.second)
+        assertEquals(7, statsRange(StatsPeriod.Week, 0, today)!!.bars.size)
+        assertNull(statsRange(StatsPeriod.AllTime))
     }
 }

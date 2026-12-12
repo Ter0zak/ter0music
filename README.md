@@ -5,7 +5,7 @@ Wayland or X11). It looks like Spotify or Sonor (OLED black, Catppuccin
 pink) and is built on [Octo Player](https://github.com/winters27/octo-player)
 (GPL-3.0), keeping Octo's audio engine.
 
-**Version 1.0.0**: see [CHANGELOG.md](CHANGELOG.md) for what each version
+**Version 1.2.0**: see [CHANGELOG.md](CHANGELOG.md) for what each version
 changed, and [FORK.md](FORK.md) for every change to Octo's own files.
 
 ![Home](docs/screenshots/home.jpg)
@@ -46,12 +46,17 @@ are made-up test art.</sub>
   links.
 - **Playlists**: custom order, folders kept by the app (with backups),
   uploaded covers, and live lists saved to Navidrome as smart playlists.
-- **Stats**: your plays, hours, and top artists, albums and songs, all time
-  or per year, month or week.
+- **Stats, as reviews**: the last 7 days, any month, any year or all time,
+  each with its top artist, album and song and a bar per day or month,
+  from Navidrome and this computer, or from your Last.fm profile (read
+  only, with your own free API key).
 - **Lyrics**: synced word by word, with a romanized line under Korean,
   Japanese (kanji included) and Chinese (pinyin) lyrics.
-- **AudioMuse-AI** (through its Navidrome plugin): Sonic mix, song paths
-  between two songs, and "Sounds like" in the Info panel.
+- **AudioMuse-AI** (through its Navidrome plugin): Your mixes on Home (a
+  Daily mix and one per favourite artist), Sonic mix, song paths between
+  two songs, and "Sounds like" in the Info panel.
+- **Downloads**: keep songs, albums and playlists on the computer; they
+  play without a connection (the Downloaded page lists them).
 - **Ratings and favorites**: click the stars in any song list; a pink heart
   for liked songs.
 - **Discord status**, MPRIS media controls (KDE's media widget), a tray
@@ -76,7 +81,9 @@ Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
 3. Start **ter0music** from the app menu (if the icon doesn't show at
    first, log out and back in, or run `kbuildsycoca6`).
 
-To update, quit ter0music and do the same with a newer release. The app
+To update, use the **Update** button that appears in the title bar when a
+new version is out (it needs the GitHub app, `gh`, signed in, since the
+repo is private), or quit ter0music and do the same with a newer release. The app
 goes in `~/.local/opt/ter0music`, with a launcher in
 `~/.local/bin/ter0music` and the menu entry in
 `~/.local/share/applications/`. Settings live in `~/.config/ter0music`
