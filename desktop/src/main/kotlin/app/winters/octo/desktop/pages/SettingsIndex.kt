@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.BACKUP_CARD
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
 import app.winters.octo.desktop.ter0.Brand
@@ -283,6 +284,11 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         card("Across your devices", listed = false) {
             row("Tell the server what you play", listOf("scrobble", "report plays", "play counts", "history", "now playing"), "Keeps play counts and history right in every app")
             row("Carry the queue between devices", listOf("queue", "resume", "other device", "continue", "sync", "phone"), "Pick up on your phone where you left off here")
+        }
+        if (Brand.LOCAL_FOLDERS) {
+            card(BACKUP_CARD, keywords = listOf("backup", "back up", "export", "import", "restore", "folders"), summary = "Back up or restore your playlist folders and order")
+            row("Back up", listOf("backup", "export", "save", "folders", "order"), "Folders, custom order and settings to a file")
+            row("Restore", listOf("restore", "import", "folders", "order"), "Put them back from a backup")
         }
     }
     page(SettingsKey.Look) {

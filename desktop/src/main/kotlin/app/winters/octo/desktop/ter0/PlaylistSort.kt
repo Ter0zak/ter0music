@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ter0
 
+import kotlinx.serialization.json.JsonElement
 import app.winters.octo.design.Corner
 import app.winters.octo.desktop.ui.DropLit
 import androidx.compose.foundation.background
@@ -118,9 +119,24 @@ object Ter0Settings {
 
     private var saved: Saved by mutableStateOf(load())
 
+    // Set by the tests, which keep it in memory.
+    internal var keep: Boolean = true
+
+    // The whole file, for a backup (Backups.kt).
+    fun backup(): JsonElement = json.encodeToJsonElement(Saved.serializer(), saved)
+
+    // Put back from a backup, its playlist ids turned into this server's by
+    // `id` (dropped where it gives null); the look stays as it is here.
+    fun restore(from: JsonElement, id: (String) -> String?) {
+        val read = runCatching { json.decodeFromJsonElement(Saved.serializer(), from) }.getOrNull() ?: return
+        saved = read.copy(playlistOrder = read.playlistOrder.mapNotNull(id), look = saved.look)
+        save()
+    }
+
     private fun load(): Saved = runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrDefault(Saved())
 
     private fun save() {
+        if (!keep) return
         runCatching {
             file.parentFile?.mkdirs()
             val temp = File(file.parentFile, "ter0.json.tmp")

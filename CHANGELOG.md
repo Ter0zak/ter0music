@@ -17,6 +17,11 @@ features, the last one for fixes.
   for a picture button (choose a JPEG, PNG, WebP or GIF; it goes up to
   Navidrome, so Symfonium shows it too) and, once it has one, a bin to go
   back to the made cover. Right-click the cover for the same two.
+- **Backup of folders and order**: Settings › Across your devices ›
+  Folders and order: Export saves your folders, custom order and
+  ter0music's settings to a file; Import puts them back, finding playlists
+  by name if their ids changed. A copy is also kept each day, the last 14,
+  in ~/.config/ter0music/backups.
 
 ## 0.3.3
 

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.BackupCard
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
 import app.winters.octo.desktop.ter0.Ter0Settings
@@ -269,6 +270,7 @@ private fun ListeningCards(app: AppState, settings: AppSettings) {
             listening.syncQueue,
         ) { on -> app.settings.update { it.copy(listening = it.listening.copy(syncQueue = on)) } }
     }
+    BackupCard(app)
 }
 
 // Where lyrics come from and how they bloom, then their timing.

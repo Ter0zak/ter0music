@@ -117,6 +117,9 @@ object LocalFolders {
 
     fun answer(): PlaylistFolders = PlaylistFolders(folders = saved.folders, places = saved.places)
 
+    // Everything put back at once, from a backup.
+    fun restore(next: LocalFolderSave): PlaylistFolders = change(next)
+
     private fun change(next: LocalFolderSave): PlaylistFolders {
         saved = next
         write()
