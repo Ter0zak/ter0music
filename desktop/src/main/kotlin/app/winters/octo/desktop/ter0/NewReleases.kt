@@ -38,3 +38,11 @@ fun newReleases(index: LibraryIndex, count: Int = 20): Pair<String, List<Album>>
     val newest = albums.sortedWith(compareByDescending<Album> { releasedOn(it).first }.thenByDescending { releasedOn(it).second }.thenByDescending { releasedOn(it).third })
     return title to newest.take(count)
 }
+
+// A play count, small, for Home's Most played: "103 plays".
+fun playsText(plays: Long): String? = when {
+    plays <= 0 -> null
+    plays == 1L -> "1 play"
+    else -> "$plays plays"
+}
+

@@ -2,6 +2,7 @@ package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.releaseText
 import app.winters.octo.desktop.ter0.newReleases
+import app.winters.octo.desktop.ter0.playsText
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ui.StationPicture
 import app.winters.octo.desktop.ui.PlaylistPicture
@@ -202,7 +203,7 @@ fun HomePage(app: AppState, visit: Visit) {
                         HomeSection.Charts -> app.search?.charts?.let { chartsRow(app, it, store) }
                         HomeSection.RecentlyAdded -> albums(app, entry.section.title, home.recentlyAdded) { app.navigator.go(Page.RecentlyAdded) }
                         HomeSection.MostPlayed ->
-                            albums(app, entry.section.title, home.mostPlayed, whole = home.mostPlayed.size < SHELF_SIZE, seeAll = open(AlbumShelf.MostPlayed))
+                            albums(app, entry.section.title, home.mostPlayed, whole = home.mostPlayed.size < SHELF_SIZE, seeAll = open(AlbumShelf.MostPlayed), detail = if (Brand.NEW_RELEASES) ({ playsText(it.playCount) }) else null)
                         HomeSection.FavoriteAlbums -> {
                             albums(app, entry.section.title, home.favourites) {
                                 app.navigator.go(Page.Favourites)
@@ -240,9 +241,9 @@ fun HomePage(app: AppState, visit: Visit) {
 // A shelf of albums, left out when it has none. `whole` says the shelf
 // already holds every album its See all page would, so See all is left
 // out when they all fit.
-private fun LazyListScope.albums(app: AppState, title: String, albums: List<Album>, whole: Boolean = false, seeAll: (() -> Unit)?) {
+private fun LazyListScope.albums(app: AppState, title: String, albums: List<Album>, whole: Boolean = false, detail: ((Album) -> String?)? = null, seeAll: (() -> Unit)?) {
     if (albums.isEmpty()) return
-    moving(key = "shelf:$title") { ShelfRow(title, albums, { it.id }, seeAll, whole) { AlbumCard(app, it) } }
+    moving(key = "shelf:$title") { ShelfRow(title, albums, { it.id }, seeAll, whole) { AlbumCard(app, it, detail = detail?.invoke(it)) } }
 }
 
 // A part of Home that glides to its new place when the shelves are

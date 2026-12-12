@@ -145,3 +145,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.6
 - Romanized lyrics (ter0/Romanize.kt `romanizedLyrics`): `lyrics/LyricsView.kt` passes the found lyrics through it; the switch in `pages/SettingsPage.kt` LyricsCards and `pages/SettingsIndex.kt`.
 
+### 0.4.7
+- `pages/HomePage.kt`: the `albums` shelf helper takes a `detail` per album; Most played passes `playsText` (ter0/NewReleases.kt).
+

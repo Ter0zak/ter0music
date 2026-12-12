@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.7
+
+- **Most played on Home** says how many plays each album has ("103 plays")
+  in place of its year.
+
 ## 0.4.6
 
 - **Romanized lyrics**: under each Korean line, the same line in Latin
