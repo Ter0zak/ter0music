@@ -245,6 +245,9 @@ dependencies {
     // D-Bus on Linux: the media controls (MPRIS), notifications and sleep.
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.transport.unixsocket)
+    // ter0music: kanji readings and pinyin for romanized lyrics (ter0/Romanize.kt).
+    implementation(libs.kuromoji.ipadic)
+    implementation(libs.pinyin4j)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)

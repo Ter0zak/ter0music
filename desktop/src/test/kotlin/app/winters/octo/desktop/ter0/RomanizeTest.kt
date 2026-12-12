@@ -54,8 +54,27 @@ class RomanizeTest {
             source = app.winters.octo.lyrics.LyricsSource.entries.first(),
         )
         val shown = romanizedLyrics(lyrics, on = true).lines.map { it.romanization }
-        assertEquals(listOf("saranghae neoreul", "kimigasuki", null, null, "annyeong (given)"), shown)
+        assertEquals("saranghae neoreul", shown[0])
+        // Japanese through the dictionary: kanji read too, words apart.
+        assertTrue(shown[1].orEmpty(), shown[1].orEmpty().replace(" ", "") == "kimigasuki")
+        assertTrue(shown[2].orEmpty(), shown[2].orEmpty().replace(" ", "") == "kimigasuki")
+        assertEquals(listOf(null, "annyeong (given)"), shown.drop(3))
         assertEquals(lyrics, romanizedLyrics(lyrics, on = false))
+    }
+
+    // A song with no kana is Chinese: pinyin with tones.
+    @Test
+    fun chineseLyricsGetPinyin() {
+        assertEquals("nǐ zǒng shì", Readings.chinese("你總是"))
+        assertEquals("ài nǐ I know", Readings.chinese("愛你 I know"))
+        val lyrics = app.winters.octo.lyrics.Lyrics(true, listOf(app.winters.octo.lyrics.LyricLine(text = "你總是偶爾安靜看天空")), app.winters.octo.lyrics.LyricsSource.entries.first())
+        assertTrue(romanizedLyrics(lyrics, on = true).lines.first().romanization.orEmpty().startsWith("nǐ zǒng shì"))
+    }
+
+    @Test
+    fun japaneseParticlesAreReadAsSaid() {
+        val read = Readings.japanese(listOf("私は学校へ行く")).first()
+        assertTrue(read, read.contains("wa") && read.contains(" e ") && read.startsWith("watashi"))
     }
 }
 

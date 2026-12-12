@@ -1,5 +1,11 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.nav.Page
+import app.winters.octo.design.Txt
+import app.winters.octo.design.DesktopType
+import app.winters.octo.design.CutTxt
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -53,6 +59,25 @@ fun RatingStars(app: AppState, song: Song, rating: Int) {
                     lit -> OctoColors.TextSecondary
                     else -> OctoColors.TextMuted.copy(alpha = 0.35f)
                 },
+            )
+        }
+    }
+}
+
+// A song's artists in a table, each name opening its own page ("Justin
+// Bieber • Big Sean"); one artist, or names without ids, as Octo shows them.
+@Composable
+fun SongArtistLinks(app: AppState, song: Song, single: @Composable () -> Unit) {
+    val artists = song.artists.filter { it.id.isNotBlank() && it.name.isNotBlank() }
+    if (artists.size < 2) return single()
+    Row(Modifier.clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
+        artists.forEachIndexed { at, artist ->
+            if (at > 0) Txt(" • ", DesktopType.table, OctoColors.TextSecondary)
+            CutTxt(
+                artist.name,
+                DesktopType.table,
+                OctoColors.TextSecondary,
+                Modifier.weight(1f, fill = false).pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { app.navigator.go(Page.Artist(artist.id, artist.name)) },
             )
         }
     }

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.ui.MediaCard
+import app.winters.octo.desktop.pages.ArtistCard
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +13,6 @@ import app.winters.octo.subsonic.Artist
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.Txt
-import app.winters.octo.subsonic.artistsLikeEverywhere
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.draw.alpha
@@ -90,36 +91,14 @@ fun ArtistLinks(app: AppState, links: List<Pair<String, String>>) {
     }
 }
 
-// "Fans also like" that aren't in the library, after those that are:
-// dimmed, a click opens them on Last.fm (nothing to open here).
+// A "Fans also like" card: an artist in the library opens their page; one
+// that isn't (Navidrome sends them with no albums here) is dimmed and opens
+// on Last.fm, so the cards say plainly which ones you have.
 @Composable
-fun FansOutside(app: AppState, artistId: String, known: Set<String>) {
-    val client = app.connection?.client ?: return
-    val outside by produceState(emptyList<Artist>(), artistId) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { client.artistsLikeEverywhere(artistId, 20) }.getOrDefault(emptyList())
-                .filter { it.name.isNotBlank() && (it.id.isBlank() || it.id !in known) }
-                .distinctBy { it.name.lowercase() }
-                .take(10)
-        }
-    }
-    if (outside.isEmpty()) return
-    Column(Modifier.padding(bottom = Space.L)) {
-        Txt("Not in your library", DesktopType.meta, OctoColors.TextMuted, Modifier.padding(bottom = Space.S))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.S), verticalArrangement = Arrangement.spacedBy(Space.S)) {
-            outside.forEach { artist ->
-                val q = URLEncoder.encode(artist.name, Charsets.UTF_8)
-                Box(
-                    Modifier
-                        .alpha(0.6f)
-                        .background(OctoColors.SurfaceRaised, RoundedCornerShape(50))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { app.openUrl("https://www.last.fm/music/$q") }
-                        .padding(horizontal = Space.L, vertical = Space.S),
-                ) {
-                    Txt(artist.name, DesktopType.body, OctoColors.TextSecondary)
-                }
-            }
-        }
+fun FanCard(app: AppState, artist: Artist, known: Set<String>) {
+    if (artist.id.isNotBlank() && artist.id in known) return ArtistCard(app, artist)
+    val q = URLEncoder.encode(artist.name, Charsets.UTF_8)
+    Box(Modifier.alpha(0.45f)) {
+        MediaCard(artist.name, "Not in your library", artist.coverArt, onOpen = { app.openUrl("https://www.last.fm/music/$q") }, round = true)
     }
 }

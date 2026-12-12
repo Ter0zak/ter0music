@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.lyrics
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.romanizedLyrics
 import app.winters.octo.design.motionScale
@@ -80,7 +82,10 @@ fun LyricsView(app: AppState, modifier: Modifier = Modifier, textColor: Color = 
             answer is LyricsAnswer.Found -> {
                 // ter0music: Korean and kana lines romanized underneath (ter0/Romanize.kt).
                 val romanizing = Ter0Settings.romanizeLyrics
-                val lyrics = remember(answer.lyrics, romanizing) { romanizedLyrics(answer.lyrics) }
+                // Worked out off the window's thread (the Japanese dictionary takes a moment).
+                val lyrics by produceState(answer.lyrics, answer.lyrics, romanizing) {
+                    value = withContext(Dispatchers.Default) { romanizedLyrics(answer.lyrics) }
+                }
                 val screenLead = remember { screenLeadMs(screenRefreshHz()) }
                 val device = player.playingOn?.id
                 val outputOffset = outputTimingOf(device?.let { settings.lyrics.outputOffsets[it] }, bluetooth).ms + screenLead

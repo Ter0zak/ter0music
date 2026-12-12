@@ -174,3 +174,8 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `pages/ArtistPage.kt`: `FansOutside` after Fans also like (`subsonic/SonicSimilarity.kt` `artistsLikeEverywhere`, includeNotPresent).
 - `discord/DiscordMark.kt`: `DiscordMarkPink`, used in `pages/SettingsNav.kt`.
 
+### 0.6.9
+- Dependencies: `kuromoji-ipadic` and `pinyin4j` (gradle/libs.versions.toml, desktop/build.gradle.kts); `Readings` in ter0/Romanize.kt; `lyrics/LyricsView.kt` romanizes in `produceState` off the window's thread.
+- `ui/SongTable.kt` artist cell: `SongArtistLinks`. `pages/ArtistPage.kt` similar cards: `FanCard`. `pages/SettingsNav.kt`: the Discord mark tinted like the other icons in ter0's look (DiscordMarkPink removed).
+- `ui/Shell.kt`: `FollowPlayedPlaylists`; ter0/Greeting.kt tiles from albums and playlists.
+

@@ -41,6 +41,9 @@ moshi = "1.15.2"
 paging = "3.5.3"
 
 [libraries]
+# ter0music: readings for kanji (Japanese) and hanzi (Chinese) in lyrics.
+kuromoji-ipadic = { module = "com.atilika.kuromoji:kuromoji-ipadic", version = "0.9.0" }
+pinyin4j = { module = "com.belerweb:pinyin4j", version = "2.5.1" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }

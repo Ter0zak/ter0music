@@ -1,5 +1,13 @@
 package app.winters.octo.desktop.ter0
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import app.winters.octo.subsonic.Playlist
+import app.winters.octo.playback.QueueSource
+import app.winters.octo.desktop.ui.PlaylistPicture
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.GlassField
@@ -66,40 +73,63 @@ private val GreetingType = DesktopType.pageTitle.copy(fontSize = 40.sp, fontWeig
 
 @Composable
 fun GreetingTitle(app: AppState, trailing: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = Space.L), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalAlignment = Alignment.CenterVertically) {
         Txt(greeting(greetingName(app)), GreetingType, OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 1)
         trailing()
     }
 }
 
-// Eight albums played lately, four across, each a click from its page.
+// Notes the playlist playing (the queue names where its songs came from),
+// for the tiles; Navidrome keeps no "last played" for playlists.
+@Composable
+fun FollowPlayedPlaylists(app: AppState) {
+    val source by remember(app.player) { app.player.state.map { it.current?.source }.distinctUntilChanged() }.collectAsState(null)
+    LaunchedEffect(source, app.playlists) {
+        val name = (source as? QueueSource.Played)?.name ?: return@LaunchedEffect
+        app.playlists.firstOrNull { it.name == name || YearFolders.shown(it.name) == name }?.let { Ter0Settings.playedPlaylist(it.id) }
+    }
+}
+
+// The playlists for the tiles: played lately, then the latest changed.
+fun tilePlaylists(playlists: List<Playlist>, played: List<String>, count: Int = 4): List<Playlist> {
+    val byId = playlists.associateBy { it.id }
+    val recent = played.mapNotNull(byId::get)
+    return (recent + playlists.sortedByDescending { it.changed.orEmpty() }).distinctBy { it.id }.take(count)
+}
+
+// Four albums played lately on the first row, four playlists on the second.
 @Composable
 fun QuickTiles(app: AppState, albums: List<Album>) {
-    val shown = albums.take(8)
-    if (shown.isEmpty()) return
+    val lists = tilePlaylists(app.playlists, Ter0Settings.playedPlaylists)
+    val rows = listOf(albums.take(4).map { a -> Tile(a.name, { m, sh -> Cover(a.coverArt, m, shape = sh, placeholder = OctoIcons.Album) }) { app.navigator.go(Page.Album(a.id)) } },
+        lists.map { p -> Tile(YearFolders.shown(p.name), { m, sh -> PlaylistPicture(app, p, m, sh) }) { app.navigator.go(Page.Playlist(p.id)) } })
+        .filter { it.isNotEmpty() }
+    if (rows.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalArrangement = Arrangement.spacedBy(Space.M)) {
-        shown.chunked(4).forEach { row ->
+        rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-                row.forEach { album -> QuickTile(app, album, Modifier.weight(1f)) }
+                row.forEach { tile -> QuickTile(tile, Modifier.weight(1f)) }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+private class Tile(val title: String, val picture: @Composable (Modifier, Shape) -> Unit, val open: () -> Unit)
+
 @Composable
-private fun QuickTile(app: AppState, album: Album, modifier: Modifier) {
+private fun QuickTile(tile: Tile, modifier: Modifier) {
     Row(
         modifier
             .height(56.dp)
             .background(OctoColors.SurfaceRaised.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button) { app.navigator.go(Page.Album(album.id)) },
+            .clickable(role = Role.Button, onClick = tile.open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(album.coverArt, Modifier.size(56.dp), shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp), placeholder = OctoIcons.Album)
+        tile.picture(Modifier.size(56.dp), RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp))
         Spacer(Modifier.width(Space.M))
-        CutTxt(album.name, DesktopType.emphasis, OctoColors.TextPrimary, Modifier.weight(1f).padding(end = Space.M))
+        CutTxt(tile.title, DesktopType.emphasis, OctoColors.TextPrimary, Modifier.weight(1f).padding(end = Space.M))
     }
 }
 

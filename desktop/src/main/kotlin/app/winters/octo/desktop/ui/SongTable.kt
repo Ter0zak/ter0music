@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.SongArtistLinks
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ter0.PlayCounts
@@ -907,7 +908,12 @@ private fun SongCell(
                 OctoTooltip(upgradeHint(upgrade)) { ProgressRing(upgrade.fraction, size = IconSize.Inline - Space.Xxs) }
             }
         }
-        SongColumn.Artist -> LinkText(song.displayArtist ?: song.artist.orEmpty(), song.artistId) { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
+        SongColumn.Artist -> if (Brand.CLICK_STARS) {
+            // ter0music: each artist's own page (ter0/RatingStars.kt).
+            SongArtistLinks(app, song) { LinkText(song.displayArtist ?: song.artist.orEmpty(), song.artistId) { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) } }
+        } else {
+            LinkText(song.displayArtist ?: song.artist.orEmpty(), song.artistId) { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
+        }
         SongColumn.Album -> LinkText(song.album.orEmpty(), song.albumId) { app.navigator.go(Page.Album(it)) }
         SongColumn.Genre -> {
             val genre = (song.genres.firstOrNull() ?: song.genre).orEmpty()

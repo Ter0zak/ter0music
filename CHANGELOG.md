@@ -3,6 +3,21 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.6.9
+
+- **Kanji and Chinese in lyrics**: Japanese lines are read through a
+  Japanese dictionary, so kanji get romaji too ("kimi ga suki", with は read
+  "wa"); Chinese lines get pinyin with tones ("nǐ zǒng shì"). The
+  dictionary loads only while a song's lyrics are being worked out.
+- **Home tiles**: four albums played lately on top, four playlists below
+  (the ones you played lately; changed lately until there are four), with
+  more room under the greeting.
+- **Fans also like**: one row as before; the artists you don't have are
+  dimmed in it, say "Not in your library" and open on Last.fm. The separate
+  name list is gone.
+- **Songs with several artists**: each name opens its own artist.
+- The Discord icon in Settings follows the theme like the other icons.
+
 ## 0.6.8
 
 - **Home greets you**: "Good afternoon, ter0zak" (or "Up late…?" at night),

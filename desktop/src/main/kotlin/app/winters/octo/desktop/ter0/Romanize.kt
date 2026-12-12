@@ -1,5 +1,17 @@
 package app.winters.octo.desktop.ter0
 
+import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
+
+import net.sourceforge.pinyin4j.format.HanyuPinyinToneType
+
+import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat
+
+import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType
+
+import net.sourceforge.pinyin4j.PinyinHelper
+
+import com.atilika.kuromoji.ipadic.Tokenizer
+
 import app.winters.octo.catalog.searchKey
 import app.winters.octo.desktop.search.LibraryResults
 import app.winters.octo.lyrics.Lyrics
@@ -129,14 +141,89 @@ const val ROMANIZE_LYRICS = "Romanize Korean and Japanese lyrics"
 // Kanji and hanzi, which need a dictionary to be read aloud.
 private fun hasIdeographs(text: String) = text.any { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' }
 
-// Lyrics with a romanized line under each line in Hangul or kana, where
-// the source gave none: the Korean whole, Japanese only on lines without
-// kanji (half-read lines would mislead).
+// Lyrics with a romanized line under each line that needs one, where the
+// source gave none: Korean by its rules; Japanese (a song with any kana)
+// read through a dictionary, kanji included; Chinese (hanzi, no kana) in
+// pinyin with its tones. Heavy for Japanese the first time (the dictionary
+// loads), so it runs off the window's thread.
 fun romanizedLyrics(lyrics: Lyrics, on: Boolean = Brand.ROMANIZED_SEARCH && Ter0Settings.romanizeLyrics): Lyrics {
-    if (!on || lyrics.lines.none { romanizable(it.text) }) return lyrics
+    if (!on) return lyrics
+    fun needs(text: String) = romanizable(text) || hasIdeographs(text)
+    val targets = lyrics.lines.filter { it.romanization.isNullOrBlank() && needs(it.text) }.map { it.text }.distinct()
+    if (targets.isEmpty()) return lyrics
+    val japanese = lyrics.lines.any { line -> line.text.any(::isKana) }
+    val (korean, rest) = targets.partition { line -> line.any(::isHangul) }
+    val readings = korean.associateWith(::romanize) + when {
+        rest.isEmpty() -> emptyMap()
+        japanese -> rest.zip(Readings.japanese(rest)).toMap()
+        else -> rest.associateWith { if (hasIdeographs(it)) Readings.chinese(it) else romanize(it) }
+    }
     return lyrics.copy(
         lines = lyrics.lines.map { line ->
-            if (line.romanization.isNullOrBlank() && romanizable(line.text) && !hasIdeographs(line.text)) line.copy(romanization = romanize(line.text)) else line
+            val reading = readings[line.text]?.trim()?.takeIf { it.isNotEmpty() && it != line.text }
+            if (line.romanization.isNullOrBlank() && reading != null) line.copy(romanization = reading) else line
         },
     )
+}
+
+// Readings from dictionaries: Japanese through Kuromoji (IPADIC), loaded
+// for one song's lyrics and dropped after; Chinese through pinyin4j.
+object Readings {
+    // Words that end on the one before: auxiliaries, suffixes.
+    private val Joined = setOf("助動詞")
+
+    @Synchronized
+    fun japanese(lines: List<String>): List<String> {
+        val tokenizer = runCatching { Tokenizer() }.getOrNull() ?: return lines.map(::romanize)
+        return lines.map { line ->
+            val out = StringBuilder()
+            tokenizer.tokenize(line).forEach { token ->
+                val surface = token.surface
+                val reading = token.reading?.takeIf { it != "*" && it.isNotBlank() }
+                val particle = token.partOfSpeechLevel1 == "助詞"
+                val sound = when {
+                    particle && surface == "は" -> "wa"
+                    particle && surface == "へ" -> "e"
+                    reading != null -> romanize(reading)
+                    else -> romanize(surface)
+                }
+                val glued = token.partOfSpeechLevel1 in Joined || token.partOfSpeechLevel2 == "接尾" || sound.isBlank() || !sound.first().isLetterOrDigit()
+                if (out.isNotEmpty() && !glued && !out.last().isWhitespace()) out.append(' ')
+                out.append(if (surface.isBlank()) " " else sound)
+            }
+            out.toString().replace(Regex("\\s+"), " ").trim()
+        }
+    }
+
+    private val ThirdTone = mapOf('ă' to 'ǎ', 'ĕ' to 'ě', 'ĭ' to 'ǐ', 'ŏ' to 'ǒ', 'ŭ' to 'ǔ')
+
+    private val format = HanyuPinyinOutputFormat().apply {
+        caseType = HanyuPinyinCaseType.LOWERCASE
+        toneType = HanyuPinyinToneType.WITH_TONE_MARK
+        vCharType = HanyuPinyinVCharType.WITH_U_UNICODE
+    }
+
+    fun chinese(text: String): String {
+        val out = StringBuilder()
+        var lastWasHan = false
+        text.forEach { c ->
+            val pinyin = if (c in '\u4E00'..'\u9FFF' || c in '\u3400'..'\u4DBF') {
+                // pinyin4j marks the third tone with a breve (ĭ); pinyin uses a caron (ǐ).
+                runCatching { PinyinHelper.toHanyuPinyinStringArray(c, format)?.firstOrNull() }.getOrNull()
+                    ?.map { ch -> ThirdTone[ch] ?: ch }?.joinToString("")
+            } else {
+                null
+            }
+            if (pinyin != null) {
+                if (out.isNotEmpty() && !out.last().isWhitespace()) out.append(' ')
+                out.append(pinyin)
+                lastWasHan = true
+            } else {
+                if (lastWasHan && c.isLetterOrDigit()) out.append(' ')
+                out.append(c)
+                lastWasHan = false
+            }
+        }
+        return out.toString().replace(Regex("\\s+"), " ").trim()
+    }
 }

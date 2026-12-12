@@ -1,7 +1,6 @@
 package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.Brand
-import app.winters.octo.desktop.discord.DiscordMarkPink
 import app.winters.octo.diagnostics.crash.CrashRules
 
 import androidx.compose.foundation.Image
@@ -152,7 +151,7 @@ internal fun settingsPageIcon(key: String): ImageVector = when (key) {
     SettingsKey.Home -> OctoIcons.Home
     SettingsKey.System -> OctoIcons.System
     SettingsKey.Keys -> OctoIcons.Keyboard
-    SettingsKey.Discord -> if (Brand.CLICK_STARS) DiscordMarkPink else DiscordMark
+    SettingsKey.Discord -> DiscordMark
     else -> OctoIcons.Info
 }
 
@@ -532,7 +531,7 @@ private fun SettingsResult(hit: SettingsHit, marked: Boolean, onOpen: () -> Unit
             val icon = settingsPageIcon(hit.entry.page)
             val size = if (biggerIcons()) IconSize.Transport else IconSize.Toolbar
             Box(Modifier.height(firstLine(DesktopType.body)), contentAlignment = Alignment.Center) {
-                if (hit.entry.page == SettingsKey.Discord) Image(exactPainter(icon), null, Modifier.size(size))
+                if (hit.entry.page == SettingsKey.Discord && !Brand.CLICK_STARS) Image(exactPainter(icon), null, Modifier.size(size))
                 else Glyph(icon, size = size, tint = if (marked) OctoColors.AccentHover else accent)
             }
             Column(Modifier.weight(1f)) {
@@ -596,7 +595,7 @@ private fun SettingsItem(
             val size = if (biggerIcons()) IconSize.Transport else IconSize.Toolbar
             Box(Modifier.height(line).testTag(itemIconTag(page.key)), contentAlignment = Alignment.Center) {
                 // A brand's mark keeps its own shape and colors.
-                if (page.key == SettingsKey.Discord) Image(exactPainter(icon), null, Modifier.size(size))
+                if (page.key == SettingsKey.Discord && !Brand.CLICK_STARS) Image(exactPainter(icon), null, Modifier.size(size))
                 else Glyph(icon, size = size, tint = if (shown) OctoColors.AccentHover else accent)
             }
             if (detail == null) Txt(page.name, DesktopType.body, words, Modifier.weight(1f), maxLines = 3)
