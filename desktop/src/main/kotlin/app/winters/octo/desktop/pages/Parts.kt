@@ -94,11 +94,11 @@ fun <T> Shelf(title: String, items: List<T>, key: (T) -> Any, card: @Composable 
 
 // An album as a card, opening its page, with the album menu on a right click.
 @Composable
-fun AlbumCard(app: AppState, album: Album, modifier: Modifier = Modifier, outside: Boolean = false, badge: @Composable (() -> Unit)? = null) {
+fun AlbumCard(app: AppState, album: Album, modifier: Modifier = Modifier, outside: Boolean = false, badge: @Composable (() -> Unit)? = null, detail: String? = null) {
     val pointer = LocalPointer.current
     MediaCard(
         album.name,
-        listOfNotNull(album.displayArtist ?: album.artist.takeIf(String::isNotEmpty), album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ").ifEmpty { null },
+        listOfNotNull(album.displayArtist ?: album.artist.takeIf(String::isNotEmpty), detail ?: album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ").ifEmpty { null },
         album.coverArt,
         onOpen = { app.navigator.go(Page.Album(album.id)) },
         modifier = modifier,

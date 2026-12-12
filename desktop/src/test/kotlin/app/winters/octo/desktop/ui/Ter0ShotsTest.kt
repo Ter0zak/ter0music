@@ -54,6 +54,9 @@ class Ter0ShotsTest {
                         SwingUtilities.invokeAndWait { rig.app.openSearch() }
                         rig.shot(scene, "ter0/${size.label}-search-empty", 1_500)
                         rig.reset(scene)
+                        SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Home) }
+                        rig.shot(scene, "ter0/${size.label}-home-new", 2_000)
+                        rig.reset(scene)
                         SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Stats) }
                         rig.shot(scene, "ter0/${size.label}-stats", 2_000)
                         rig.reset(scene)

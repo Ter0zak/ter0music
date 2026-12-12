@@ -89,6 +89,9 @@ object Brand {
     // Latin letters find names in Hangul and kana (Romanize.kt).
     val ROMANIZED_SEARCH: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // Home's New releases shelf, by full release date (NewReleases.kt).
+    val NEW_RELEASES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.2
+
+- **New releases on Home**, at the top: the newest albums of the artists
+  you hearted (or of the whole library while you've hearted none), by
+  their **full release date**, shown on each card ("May 27, 2024"; "Apr
+  2021" or "2021" when the tags only say that much). Navidrome reads the
+  whole date from your files' DATE tag; Octo only showed the year.
+
 ## 0.4.1
 
 - **Stats page** (sidebar › Your music › Stats): your plays, hours listened,

@@ -130,3 +130,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - Stats (ter0/Stats.kt, `Brand.STATS_PAGE`): `Page.Stats` in `nav/Navigator.kt` (and its sidebar item), `StatsPage` in `ui/Shell.kt`'s page host, its queue name in `queue/QueueNames.kt`, its sidebar place in `ui/Sidebar.kt`.
 - Romanized search (ter0/Romanize.kt, `Brand.ROMANIZED_SEARCH`): `search/SearchModel.kt` `localResults` also takes `romanMatches`, and the server's answer gets `withRomanized` extras.
 
+### 0.4.2
+- New releases (ter0/NewReleases.kt, `Brand.NEW_RELEASES`): `pages/HomePage.kt` works out `newReleases(index)` and shows its shelf before the saved sections; `pages/Parts.kt` `AlbumCard` takes a `detail` in place of the year.
+
