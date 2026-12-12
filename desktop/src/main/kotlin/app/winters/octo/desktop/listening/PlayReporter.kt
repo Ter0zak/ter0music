@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.listening
 
+import app.winters.octo.desktop.ter0.PlayCounts
 import app.winters.octo.desktop.player.DesktopPlayer
 import app.winters.octo.desktop.server.Connection
 import app.winters.octo.desktop.settings.SettingsStore
@@ -125,6 +126,7 @@ class PlayReporter(
     private fun counted(play: HeardPlay) {
         val folder = folder() ?: return
         val send = reports() && !isOpenedFile(play.song.id)
+        if (send) PlayCounts.heard(play.song)
         // The log and the waiting file each go in on their own, so trouble
         // with one never keeps the play out of the other.
         val write = {

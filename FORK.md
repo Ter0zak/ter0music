@@ -17,6 +17,7 @@ updates from upstream can be reviewed and merged with care.
 | `desktop/.../desktop/ter0/Ter0Icon.kt` | Draws ter0music's icon in place of the octopus |
 | `desktop/.../desktop/ter0/Ter0Tray.kt` | Native KDE tray (StatusNotifierItem + dbusmenu): right-click menu with Restart, transparent icon, left-click shows/hides, middle-click play/pause, wheel = volume |
 | `desktop/.../desktop/ter0/PlaylistSort.kt` | Playlist sort button and menu on the sidebar, custom order by drag and drop; `Ter0Settings` (our own `ter0.json` beside Octo's settings) |
+| `desktop/.../desktop/ter0/PlayCounts.kt` | Play counts that go up as songs are heard (Octo showed the count from when the page loaded) |
 | `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager) |
 | `desktop-design/.../design/ter0/Ter0Words.kt` | Shows "ter0music" for the word "Octo" in on-screen text |
 | `desktop/icons/ter0music.svg`, `.png`; `desktop/src/main/resources/ter0music-*.svg` | Icon artwork (original) |
@@ -35,6 +36,8 @@ updates from upstream can be reviewed and merged with care.
 | `pages/HomePage.kt` | Live radio shelf behind `Brand.LIVE_RADIO` |
 | `pages/RadioStationsSection.kt` | Settings > Radio: live radio cards behind `Brand.LIVE_RADIO` |
 | `pages/CrashReportsPage.kt` | "Report on GitHub" goes to `Brand.ISSUES_REPO` (`ter0Issue`) |
+| `listening/PlayReporter.kt` | A counted play raises `PlayCounts` |
+| `ui/SongTable.kt`, `library/SongFacts.kt`, `library/SongFilters.kt` | Plays column, Info panel, and plays sort/filter read `PlayCounts.of` |
 | `system/SystemPrefs.kt` | Close to tray on by default (`Brand.CLOSE_TO_TRAY`) |
 | `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |
 | `settings/Places.kt` | Linux folders `~/.config/ter0music`, `~/.cache/ter0music` |
@@ -53,7 +56,7 @@ updates from upstream can be reviewed and merged with care.
   MprisObjectTest, PackagingGuardsTest, SettingsWindowsTest, FamilyWebTest (subsonic),
   SystemFilesTest (close to tray on by default).
 - `Brand.LIVE_RADIO` is on under `ter0.upstreamLook`, so Octo's live radio tests still run.
-- Ours: `ter0/PlaylistSortTest`, `ter0/Ter0TrayTest` (menu, tooltip, and a live D-Bus check, skipped without a tray host).
+- Ours: `ter0/PlayCountsTest`, `ter0/PlaylistSortTest`, `ter0/Ter0TrayTest` (menu, tooltip, and a live D-Bus check, skipped without a tray host).
 - Skipped with a reason: three DesktopUpdatesTest cases (no self-updates).
 - **Known to fail on this machine on untouched Octo too** (fonts and graphics
   differ from upstream's machines; not caused by ter0music):

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.PlayCounts
 import androidx.compose.ui.unit.dp
 import app.winters.octo.design.LocalReduceMotion
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -914,7 +915,7 @@ private fun SongCell(
         SongColumn.Year -> Txt(song.year?.takeIf { it > 0 }?.toString().orEmpty(), numbers, muted, align = TextAlign.End)
         SongColumn.Added -> Txt(dateText(song.created), numbers, muted)
         SongColumn.Played -> Txt(dateText(song.played), numbers, muted)
-        SongColumn.Plays -> if (!outside) Txt(song.playCount?.takeIf { it > 0 }?.toString().orEmpty(), numbers, muted, align = TextAlign.End)
+        SongColumn.Plays -> if (!outside) Txt(PlayCounts.of(song)?.takeIf { it > 0 }?.toString().orEmpty(), numbers, muted, align = TextAlign.End)
         // Shown only: rating is in the menu, where a stray click cannot set
         // it (on an Octo server one star can take a song out of the library).
         SongColumn.Rating -> if (!outside) Stars(app.ratingOf(song))

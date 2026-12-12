@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.library
 
+import app.winters.octo.desktop.ter0.PlayCounts
 import app.winters.octo.desktop.player.SongFormat
 import app.winters.octo.desktop.player.codecName
 import app.winters.octo.desktop.player.libraryFormat
@@ -75,7 +76,7 @@ fun songFacts(
 
     val dates = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).withZone(zone)
     if (!outside) add("Added", serverTime(song.created)?.let { dates.format(Instant.ofEpochMilli(it)) })
-    val plays = song.playCount ?: 0
+    val plays = PlayCounts.of(song) ?: 0
     if (!outside || plays > 0) add("Plays", "%,d".format(locale, plays))
     add("Last played", serverTime(song.played)?.let { dates.format(Instant.ofEpochMilli(it)) })
     if (!outside) add("Rating", song.userRating?.takeIf { it > 0 }?.let { if (it == 1) "1 star" else "$it stars" })

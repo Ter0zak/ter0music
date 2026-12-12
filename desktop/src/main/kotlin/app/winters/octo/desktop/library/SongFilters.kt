@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.library
 
+import app.winters.octo.desktop.ter0.PlayCounts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -63,6 +64,7 @@ class ShownSongFields(
 ) : SubsonicSongFields() {
     override fun favourite(song: Song) = starred(song)
     override fun rating(song: Song) = rated(song)
+    override fun plays(song: Song) = PlayCounts.of(song) ?: 0
 }
 
 // "120 of 2,835 songs" while filtered, else "2,835 songs".
