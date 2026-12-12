@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SIDEBAR_CARD
 import app.winters.octo.desktop.ter0.BACKUP_CARD
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
@@ -235,6 +236,7 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         card("Lyrics", listed = false) {
             row("Find lyrics online", listOf("internet", "lookup", "synced", "words", "lrclib"), "Look lyrics up when your music has none")
             row("Bloom fast singing", listOf("glow", "bloom", "rap", "fast", "swell", "emphasis"), "A word held long for its line swells and glows too")
+            if (Brand.ROMANIZED_SEARCH) row(ROMANIZE_LYRICS, listOf("romanization", "romaji", "korean", "japanese", "hangul", "kana", "latin"), "A line in Latin letters under Korean and kana lyrics")
         }
         card("Timing", listed = false) {
             row("Lyrics timing", listOf("sync", "delay", "latency", "bluetooth", "earbuds", "offset", "late", "early", "behind", "output"), "Words earlier or later on this speaker or headphones")

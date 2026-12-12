@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.6
+
+- **Romanized lyrics**: under each Korean line, the same line in Latin
+  letters ("사랑해 너를" → "saranghae neoreul"); Japanese lines too when
+  they're written in kana only (lines with kanji would need a dictionary,
+  so they're left alone). Lyrics that come with their own romanization keep
+  it. Switch: Settings › Lyrics › "Romanize Korean and Japanese lyrics".
+
 ## 0.4.5
 
 - **Header fade**: the top of an album's, artist's or playlist's page is

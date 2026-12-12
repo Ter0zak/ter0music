@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.lyrics
 
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.romanizedLyrics
 import app.winters.octo.design.motionScale
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.winters.octo.design.scrollbar
@@ -76,7 +78,9 @@ fun LyricsView(app: AppState, modifier: Modifier = Modifier, textColor: Color = 
             song == null -> Quiet("Play a song to see its lyrics here.", textColor)
             answer == null -> Box(Modifier.fillMaxSize())
             answer is LyricsAnswer.Found -> {
-                val lyrics = answer.lyrics
+                // ter0music: Korean and kana lines romanized underneath (ter0/Romanize.kt).
+                val romanizing = Ter0Settings.romanizeLyrics
+                val lyrics = remember(answer.lyrics, romanizing) { romanizedLyrics(answer.lyrics) }
                 val screenLead = remember { screenLeadMs(screenRefreshHz()) }
                 val device = player.playingOn?.id
                 val outputOffset = outputTimingOf(device?.let { settings.lyrics.outputOffsets[it] }, bluetooth).ms + screenLead

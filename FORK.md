@@ -142,3 +142,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.5
 - Header fade (ter0/HeaderFade.kt, `Brand.HEADER_FADE`): `pages/EntityParts.kt` `EntityHeader(tint)` draws `headerFade`; `pages/Parts.kt` `ListHeader(tint)`; `pages/AlbumPage.kt`, `pages/ArtistPage.kt`, `pages/DetailPages.kt` pass `rememberCoverTint(...)`; `CoverTints.Follow(app)` in `ui/Shell.kt`'s title bar.
 
+### 0.4.6
+- Romanized lyrics (ter0/Romanize.kt `romanizedLyrics`): `lyrics/LyricsView.kt` passes the found lyrics through it; the switch in `pages/SettingsPage.kt` LyricsCards and `pages/SettingsIndex.kt`.
+

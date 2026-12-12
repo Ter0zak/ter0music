@@ -2,6 +2,7 @@ package app.winters.octo.desktop.ter0
 
 import app.winters.octo.catalog.searchKey
 import app.winters.octo.desktop.search.LibraryResults
+import app.winters.octo.lyrics.Lyrics
 
 // Search in Latin letters for names in Hangul or kana: "jeon somi" finds
 // 전소미, "yorushika" finds ヨルシカ. Hangul in the Revised Romanization,
@@ -120,5 +121,22 @@ fun withRomanized(server: LibraryResults, local: LibraryResults?, query: String)
         artists = more(server.artists, local.artists, { it.id }) { romanMatches(query, it.name) },
         albums = more(server.albums, local.albums, { it.id }) { romanMatches(query, it.name, it.artist) },
         songs = more(server.songs, local.songs, { it.id }) { romanMatches(query, it.title, it.artist, it.album) },
+    )
+}
+
+const val ROMANIZE_LYRICS = "Romanize Korean and Japanese lyrics"
+
+// Kanji and hanzi, which need a dictionary to be read aloud.
+private fun hasIdeographs(text: String) = text.any { it in '\u4E00'..'\u9FFF' || it in '\u3400'..'\u4DBF' }
+
+// Lyrics with a romanized line under each line in Hangul or kana, where
+// the source gave none: the Korean whole, Japanese only on lines without
+// kanji (half-read lines would mislead).
+fun romanizedLyrics(lyrics: Lyrics, on: Boolean = Brand.ROMANIZED_SEARCH && Ter0Settings.romanizeLyrics): Lyrics {
+    if (!on || lyrics.lines.none { romanizable(it.text) }) return lyrics
+    return lyrics.copy(
+        lines = lyrics.lines.map { line ->
+            if (line.romanization.isNullOrBlank() && romanizable(line.text) && !hasIdeographs(line.text)) line.copy(romanization = romanize(line.text)) else line
+        },
     )
 }

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SidebarCard
 import app.winters.octo.desktop.ter0.BackupCard
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
@@ -292,6 +293,7 @@ private fun LyricsCards(app: AppState, settings: AppSettings) {
             "Words held long for their line glow too. Off, only notes held a second or more.",
             settings.lyrics.bloomFast,
         ) { on -> app.settings.update { it.copy(lyrics = it.lyrics.copy(bloomFast = on)) } }
+        if (Brand.ROMANIZED_SEARCH) SwitchRow(ROMANIZE_LYRICS, "A line in Latin letters under each Korean line, and Japanese lines written in kana.", Ter0Settings.romanizeLyrics) { Ter0Settings.romanizeLyrics(it) }
     }
     SettingsCard("Timing", OctoIcons.Timer) { OutputTimingRow(app, settings) }
 }

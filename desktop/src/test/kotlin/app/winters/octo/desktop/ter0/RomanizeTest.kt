@@ -37,4 +37,25 @@ class RomanizeTest {
         assertFalse(romanMatches("전소미", "전소미"))
         assertFalse(romanMatches("somi", "SOMI"))
     }
+
+    // Korean lines get a romanized line; Japanese only without kanji; a
+    // line the source already romanized keeps its own.
+    @Test
+    fun lyricsGetALineInLatinLetters() {
+        val lyrics = app.winters.octo.lyrics.Lyrics(
+            synced = true,
+            lines = listOf(
+                app.winters.octo.lyrics.LyricLine(text = "사랑해 너를"),
+                app.winters.octo.lyrics.LyricLine(text = "きみがすき"),
+                app.winters.octo.lyrics.LyricLine(text = "君が好き"),
+                app.winters.octo.lyrics.LyricLine(text = "Hello"),
+                app.winters.octo.lyrics.LyricLine(text = "안녕", romanization = "annyeong (given)"),
+            ),
+            source = app.winters.octo.lyrics.LyricsSource.entries.first(),
+        )
+        val shown = romanizedLyrics(lyrics, on = true).lines.map { it.romanization }
+        assertEquals(listOf("saranghae neoreul", "kimigasuki", null, null, "annyeong (given)"), shown)
+        assertEquals(lyrics, romanizedLyrics(lyrics, on = false))
+    }
 }
+
