@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import androidx.compose.ui.graphics.Color
+import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.design.WholeTxt
 import app.winters.octo.design.LocalReduceMotion
@@ -133,9 +135,13 @@ fun ListHeader(
     titleContent: (@Composable () -> Unit)? = null,
     // Draws the picture instead of the cover, like a playlist's designed one.
     picture: (@Composable (Modifier) -> Unit)? = null,
+    // ter0music: the header's wash; the cover's own colour unless a picture is drawn instead.
+    tint: Color? = null,
 ) {
+    val coverTint = rememberCoverTint(coverId.takeIf { picture == null })
     EntityHeader(
         title,
+        tint = tint ?: coverTint,
         picture = { modifier ->
             if (picture != null) {
                 picture(modifier)

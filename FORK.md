@@ -139,3 +139,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.4
 - `ui/InfoPanel.kt`: `AboutArtistCard` (ter0/AboutArtist.kt, `Brand.ABOUT_ARTIST`) after the facts.
 
+### 0.4.5
+- Header fade (ter0/HeaderFade.kt, `Brand.HEADER_FADE`): `pages/EntityParts.kt` `EntityHeader(tint)` draws `headerFade`; `pages/Parts.kt` `ListHeader(tint)`; `pages/AlbumPage.kt`, `pages/ArtistPage.kt`, `pages/DetailPages.kt` pass `rememberCoverTint(...)`; `CoverTints.Follow(app)` in `ui/Shell.kt`'s title bar.
+

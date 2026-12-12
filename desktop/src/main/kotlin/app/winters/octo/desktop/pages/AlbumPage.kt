@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.rememberCoverTint
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -138,6 +139,7 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                 item(key = "head") {
                     EntityHeader(
                         album.name,
+                        tint = rememberCoverTint(album.coverArt),
                         picture = { modifier -> AlbumArt(app, album, modifier, online = !inLibrary) },
                         // No line at all for an album with no artist, rather than an empty one.
                         subtitle = artistName?.takeIf(String::isNotBlank)?.let { name -> { LinkText(name, album.artistId) { app.navigator.go(Page.Artist(it, album.artist)) } } },

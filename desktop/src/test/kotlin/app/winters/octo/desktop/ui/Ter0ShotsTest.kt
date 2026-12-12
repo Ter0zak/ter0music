@@ -54,6 +54,15 @@ class Ter0ShotsTest {
                         SwingUtilities.invokeAndWait { rig.app.openSearch() }
                         rig.shot(scene, "ter0/${size.label}-search-empty", 1_500)
                         rig.reset(scene)
+                        val firstAlbum = rig.app.library?.index?.albums?.firstOrNull { it.name.startsWith("OK") }?.id
+                        if (firstAlbum != null) {
+                            SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Album(firstAlbum)) }
+                            rig.shot(scene, "ter0/${size.label}-album", 2_500)
+                            rig.reset(scene)
+                        }
+                        SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Playlist(PolishData.SMALL_PLAYLIST)) }
+                        rig.shot(scene, "ter0/${size.label}-playlist", 2_500)
+                        rig.reset(scene)
                         SwingUtilities.invokeAndWait { rig.app.showSidePanel(SidePanel.Info) }
                         rig.shot(scene, "ter0/${size.label}-info", 2_500)
                         rig.reset(scene)

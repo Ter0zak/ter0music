@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.PopularMix
 import app.winters.octo.desktop.ter0.artistLinks
 import app.winters.octo.desktop.ter0.ArtistLinks
@@ -245,6 +246,7 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
                 EntityHeader(
                     name,
                     picture = { ArtistPicture(name, artist.coverArt, artist.picture, it) },
+                    tint = rememberCoverTint(artist.coverArt ?: playAlbums.firstOrNull()?.coverArt),
                     facts = artistFacts(artist.albums, settings.libraryOnly, known),
                     control = {
                         JumpLinks(

@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ui.playlistCoverStyle
+import app.winters.octo.covers.PlaylistCoverStyle
+import app.winters.octo.desktop.ter0.OwnCovers
+import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.EditableCover
 import app.winters.octo.desktop.ter0.PlaylistFacts
 import app.winters.octo.desktop.ter0.YearFolders
@@ -141,6 +145,8 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     { app.play(songs, shuffle = true) },
                     playable = songs.isNotEmpty(),
                     picture = { modifier -> EditableCover(app, id, access.rename, modifier) { m -> PlaylistPicture(app, playlist.summary(), m, Corner.ArtLShape) } },
+                    // The wash only where the picture shown is the server's (designed covers have their own colours).
+                    tint = rememberCoverTint(playlist.coverArt.takeIf { playlistCoverStyle(app) == PlaylistCoverStyle.Mosaic || OwnCovers.has(id) }),
                     titleContent = {
                         EditInPlace(playlist.name, "Playlist name", access.rename || access.mayRename, "Rename", TitleFieldWidth, { app.renamePlaylist(id, it) }) { modifier ->
                             WholeTxt(YearFolders.shown(playlist.name), DesktopType.pageTitle, modifier = modifier)

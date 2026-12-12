@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.5
+
+- **Header fade**: the top of an album's, artist's or playlist's page is
+  washed in the main colour of its cover (the artist's picture, or their
+  first album's), fading into the black, as in Spotify and Sonor. A
+  playlist with the designed cover keeps the plain page (its colours are
+  its own); one with an uploaded picture gets the wash.
+
 ## 0.4.4
 
 - **About the artist** at the foot of the Info panel (Sonor's Now Playing

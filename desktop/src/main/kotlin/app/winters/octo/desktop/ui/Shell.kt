@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.CoverTints
 import app.winters.octo.desktop.ter0.StatsPage
 import app.winters.octo.desktop.ter0.TitleSearch
 import app.winters.octo.desktop.ter0.searchListShown
@@ -712,6 +713,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
         OwnCovers.Follow(app)
         YearFolders.Follow(app)
         Backups.Follow(app)
+        CoverTints.Follow(app)
         if (app.connection != null) {
             // In Settings it is always the way out, to Home when Settings
             // was the first page shown.

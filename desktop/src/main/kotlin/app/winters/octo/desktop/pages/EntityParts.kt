@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import androidx.compose.ui.graphics.Color
+import app.winters.octo.desktop.ter0.headerFade
 import app.winters.octo.desktop.ter0.ActionsThenControl
 import app.winters.octo.desktop.ter0.ter0HeaderArt
 import app.winters.octo.desktop.ter0.Brand
@@ -96,9 +98,11 @@ fun EntityHeader(
     control: @Composable (() -> Unit)? = null,
     aside: @Composable (() -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
+    // ter0music: the cover's colour washed over the top (ter0/HeaderFade.kt).
+    tint: Color? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth().headerFade(tint, PageSide, Space.Page * 2)) {
         val art = if (Brand.ACTIONS_UNDER_NAME) ter0HeaderArt(maxWidth) else headerArt(maxWidth)
         Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.Page)) {
             picture(Modifier.size(art))
