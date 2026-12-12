@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.search
 
+import app.winters.octo.desktop.ter0.performs
 import app.winters.octo.desktop.ter0.withRomanized
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.romanMatches
@@ -115,7 +116,7 @@ fun localResults(index: LibraryIndex, query: String, filter: SearchFilter, playl
         // ter0music: "jeon somi" finds 전소미 too (ter0/Romanize.kt).
         return words.all(all::contains) || Brand.ROMANIZED_SEARCH && romanMatches(query, *texts)
     }
-    val artists = if (caps.artists > 0) index.artists.filter { matches(it.name) } else emptyList()
+    val artists = if (caps.artists > 0) index.artists.filter { matches(it.name) && (!Brand.SEARCH_IN_TITLE_BAR || performs(it)) } else emptyList()
     val albums = if (caps.albums > 0) index.albums.filter { matches(it.name, it.artist) } else emptyList()
     val songs = if (caps.songs > 0) index.songs.filter { matches(it.title, it.artist, it.album) } else emptyList()
     val key = searchKey(query)
@@ -323,7 +324,7 @@ class SearchModel(
                 artists = if (caps.artists > 0) caps.artists + 1 else 0,
                 albums = if (caps.albums > 0) caps.albums + 1 else 0,
                 songs = if (caps.songs > 0) maxOf(caps.songs + 1, MIN_SONGS) else 0,
-            )
+            ).let { found -> if (Brand.SEARCH_IN_TITLE_BAR) found.copy(artist = found.artist.filter(::performs)) else found }
         }
     }
 

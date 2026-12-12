@@ -205,6 +205,9 @@ data class Artist(
     // OpenSubsonic extras: the artist's MusicBrainz id and how the name is filed.
     val musicBrainzId: String? = null,
     val sortName: String? = null,
+    // ter0music: OpenSubsonic's credits for the artist ("artist",
+    // "albumartist", "composer", …), to leave credit-only names out.
+    val roles: List<String> = emptyList(),
 )
 
 @Serializable

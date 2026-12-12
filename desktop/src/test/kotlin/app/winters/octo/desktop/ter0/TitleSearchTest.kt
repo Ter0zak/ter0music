@@ -4,6 +4,7 @@ import app.winters.octo.subsonic.Artist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TitleSearchTest {
@@ -24,4 +25,14 @@ class TitleSearchTest {
         assertEquals(true, searchListShown("> theme", on = true))
         assertFalse(searchListShown("radiohead", on = true))
     }
+
+    // Composers and other credit-only names stay out of search.
+    @Test
+    fun creditOnlyArtistsAreLeftOut() {
+        assertTrue(performs(app.winters.octo.subsonic.Artist("a", "Justin Bieber", roles = listOf("albumartist", "artist", "composer"))))
+        assertTrue(performs(app.winters.octo.subsonic.Artist("b", "2 Chainz", roles = listOf("artist"))))
+        assertTrue(performs(app.winters.octo.subsonic.Artist("c", "No roles")))
+        assertFalse(performs(app.winters.octo.subsonic.Artist("d", "Justin Reinstein", roles = listOf("composer", "lyricist"))))
+    }
 }
+

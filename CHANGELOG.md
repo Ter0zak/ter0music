@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.7.0
+
+- **No composers in search**: names that only wrote, produced or
+  arranged songs (Navidrome lists them as artists too) are left out of
+  search's artists; the people who sing or play stay.
+- The theme is called **0LEDpuccin** (your choice of it is kept).
+
 ## 0.6.9
 
 - **Kanji and Chinese in lyrics**: Japanese lines are read through a

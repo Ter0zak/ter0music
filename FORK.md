@@ -179,3 +179,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ui/SongTable.kt` artist cell: `SongArtistLinks`. `pages/ArtistPage.kt` similar cards: `FanCard`. `pages/SettingsNav.kt`: the Discord mark tinted like the other icons in ter0's look (DiscordMarkPink removed).
 - `ui/Shell.kt`: `FollowPlayedPlaylists`; ter0/Greeting.kt tiles from albums and playlists.
 
+### 0.7.0
+- `subsonic/Models.kt` Artist: `roles` (OpenSubsonic). `search/SearchModel.kt`: local and server artists filtered by `performs` (ter0/TitleSearch.kt).
+- `shared/core/.../theme/Themes.kt`: Ter0's label "0LEDpuccin" (stored name unchanged).
+

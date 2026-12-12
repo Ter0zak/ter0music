@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ThemeChoice(val label: String, val light: Boolean) {
     // ter0music's own: OLED black, white words, Catppuccin's pink (ter0music fork).
-    Ter0("ter0music", false),
+    Ter0("0LEDpuccin", false),
     Octo("Octo", false),
     Moss("Moss", false),
     Dusk("Dusk", false),

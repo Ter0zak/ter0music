@@ -89,3 +89,11 @@ fun TopResult(app: AppState, artist: Artist) {
         }
     }
 }
+
+// Whether an artist sings or plays on something here, not only wrote it:
+// composers, lyricists, producers and the like (Navidrome lists them as
+// artists too) are left out of search. No roles given: kept.
+private val Performs = setOf("artist", "albumartist", "maincredit", "performer")
+
+fun performs(artist: Artist): Boolean = artist.roles.isEmpty() || artist.roles.any { it.lowercase() in Performs }
+
