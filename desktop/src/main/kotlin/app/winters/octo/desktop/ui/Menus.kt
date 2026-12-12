@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.SonicRows
 import app.winters.octo.ui.family.offersRemoveOn
 import app.winters.octo.desktop.removeFromMyLibrary
 import app.winters.octo.design.LocalPopups
@@ -164,7 +165,11 @@ fun ColumnScope.SongMenu(
                         SongAction.Play -> MenuRow(label, { app.play(songs); close() }, OctoIcons.Play)
                         SongAction.PlayNext -> MenuRow(label, { app.playNext(songs); close() }, OctoIcons.PlayNext)
                         SongAction.AddToQueue -> MenuRow(label, { app.addToQueue(songs); close() }, OctoIcons.AddToQueue)
-                        SongAction.StartRadio -> MenuRow(label, { one?.let(app::startRadio); close() }, OctoIcons.Radio)
+                        SongAction.StartRadio -> {
+                            MenuRow(label, { one?.let(app::startRadio); close() }, OctoIcons.Radio)
+                            // ter0music: AudioMuse's sonic mix and song path (ter0/Sonic.kt).
+                            SonicRows(app, one, close)
+                        }
                         // Asks for the picked songs the library does not have,
                         // or for an account that saves, saves them (or takes
                         // them off Saved once every one is).

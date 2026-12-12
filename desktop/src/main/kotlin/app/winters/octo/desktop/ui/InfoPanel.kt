@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.SoundsLike
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.AboutArtistCard
 import androidx.compose.animation.AnimatedVisibility
@@ -104,6 +105,7 @@ fun InfoPanel(app: AppState, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (Brand.SONIC && !outside) item(key = "ter0:sonic") { SoundsLike(app, song) }
         if (Brand.ABOUT_ARTIST && !outside) item(key = "ter0:about") { AboutArtistCard(app, song) }
     }
 }

@@ -160,3 +160,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 0.4.9
 - `gradle.properties`: `octo.discordAppId` = ter0music's own Discord application. `discord/DiscordActivity.kt`: the icon asset is "ter0music" and the captions say `Brand.SHOWN_NAME`; `discord/DiscordArt.kt`: User-Agent `Brand.NAME`. The two pictures to upload to the Discord application are in notes/discord/.
 
+### 0.5.0
+- AudioMuse (ter0/Sonic.kt, `Brand.SONIC`; `subsonic/SonicSimilarity.kt`: `getSonicSimilarTracks`, `findSonicPath`): `ui/Menus.kt` song menu adds `SonicRows` after Start radio; `ui/InfoPanel.kt` adds `SoundsLike`; `Sonic.Follow` and `AlbumDates.Follow` in `ui/Shell.kt`'s title bar.
+- Album dates (`subsonic/NavidromeNative.kt` `albumDates`, ter0/NewReleases.kt `AlbumDates`): `releasedOn` falls back to Navidrome's own date.
+

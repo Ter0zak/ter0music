@@ -79,10 +79,9 @@ fun TopResultRow(app: AppState, artist: Artist) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(OctoColors.SurfaceRaised, RoundedCornerShape(12.dp))
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(role = Role.Button) { app.navigator.go(Page.Artist(artist.id, artist.name)) }
-                    .padding(Space.L),
+                    .padding(vertical = Space.M),
                 verticalArrangement = Arrangement.spacedBy(Space.M),
             ) {
                 Cover(artist.coverArt, Modifier.size(104.dp), shape = ArtistShapes.card, placeholder = OctoIcons.Artist)

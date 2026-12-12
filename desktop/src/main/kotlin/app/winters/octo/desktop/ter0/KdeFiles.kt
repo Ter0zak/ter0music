@@ -22,7 +22,11 @@ object KdeFilePicker : FilePicker {
         val tool = kdialog ?: return AwtFilePicker.choose(request)
         val answer = withContext(Dispatchers.IO) {
             runCatching {
-                val process = ProcessBuilder(kdialogCommand(tool, request)).start()
+                // With the listener's own settings folders (the run script points
+                // ter0music's elsewhere), so the window wears their Plasma theme.
+                val process = ProcessBuilder(kdialogCommand(tool, request)).apply {
+                    environment().keys.removeAll(setOf("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"))
+                }.start()
                 val path = process.inputStream.bufferedReader().readText().trim()
                 process.waitFor(30, TimeUnit.MINUTES)
                 when (process.exitValue()) {

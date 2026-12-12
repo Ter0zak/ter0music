@@ -107,6 +107,9 @@ object Brand {
     // Plasma's file window through kdialog (KdeFiles.kt).
     val KDE_FILES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    // AudioMuse-AI's sonic mix, song path and "Sounds like" (Sonic.kt).
+    val SONIC: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
 
     // Sound and Settings sit in the title bar at the top right, not at the

@@ -1,5 +1,9 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.subsonic.albumDates
+import app.winters.octo.desktop.library.LibraryState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import app.winters.octo.desktop.ui.ShelfCardWidth
 import app.winters.octo.desktop.ui.SectionTitle
 import app.winters.octo.desktop.pages.SwitchRow
@@ -35,7 +39,36 @@ import java.util.Locale
 // else its year; month and day 0 where the tags don't say.
 fun releasedOn(album: Album): Triple<Int, Int, Int> {
     val date = album.releaseDate?.takeIf { (it.year ?: 0) > 0 } ?: album.originalReleaseDate?.takeIf { (it.year ?: 0) > 0 }
-    return if (date != null) Triple(date.year ?: 0, date.month ?: 0, date.day ?: 0) else Triple(album.year ?: 0, 0, 0)
+    val fromApi = if (date != null) Triple(date.year ?: 0, date.month ?: 0, date.day ?: 0) else Triple(album.year ?: 0, 0, 0)
+    // Only the year: Navidrome's own record may know more (an album with just a DATE tag).
+    if (fromApi.second > 0) return fromApi
+    return AlbumDates.of(album.id)?.takeIf { it.first > 0 } ?: fromApi
+}
+
+// Navidrome's own dates for the albums (NavidromeNative.albumDates), read
+// once signed in and again when the library is read.
+object AlbumDates {
+    var dates by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    fun of(id: String): Triple<Int, Int, Int>? = dates[id]?.let(::parseDate)
+
+    @Composable
+    fun Follow(app: AppState) {
+        if (!Brand.NEW_RELEASES) return
+        val client = app.connection?.client ?: return
+        val ready = app.library?.state?.collectAsState()?.value is LibraryState.Ready
+        LaunchedEffect(client, ready) {
+            client.albumDates()?.let { dates = it }
+        }
+    }
+}
+
+// "2026-12-08", "2021-04", "2021" (or with dots) as year, month, day (0 where unsaid).
+fun parseDate(text: String): Triple<Int, Int, Int>? {
+    val parts = text.trim().split('-', '.', '/').map { it.trim().toIntOrNull() ?: return null }
+    if (parts.isEmpty() || parts[0] <= 0) return null
+    return Triple(parts[0], parts.getOrElse(1) { 0 }, parts.getOrElse(2) { 0 })
 }
 
 // The date in words, as much as is known: "May 27, 2024", "Apr 2021", "2021".

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.NewReleasesShelf
 import app.winters.octo.desktop.ter0.releaseText
@@ -129,7 +130,7 @@ fun HomePage(app: AppState, visit: Visit) {
     val home = store.data
     // ter0music: the newest albums by full date (ter0/NewReleases.kt).
     val newOn = Brand.NEW_RELEASES && Ter0Settings.newReleases
-    val newOnes = remember(index, newOn) { if (newOn) index?.let { newReleases(it, count = 40) } else null }
+    val newOnes = remember(index, newOn, AlbumDates.dates) { if (newOn) index?.let { newReleases(it, count = 40) } else null }
     val failure = store.failure
     val found = store.rediscovered
     val list = rememberListState(app.navigator, visit)

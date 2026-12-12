@@ -134,3 +134,38 @@ suspend fun SubsonicClient.saveSmartPlaylist(id: String?, name: String, comment:
         null to PictureChange.Failed
     }
 }
+
+// Each album's fullest date as Navidrome's own records keep it (release,
+// original or recording date, "2026-12-08", "2021-04" or "2021"): the
+// Subsonic API gives only the year when an album has nothing but a DATE
+// tag. Null when it can't be read.
+suspend fun SubsonicClient.albumDates(): Map<String, String>? = withContext(Dispatchers.IO) {
+    runCatching {
+        val token = nativeToken() ?: return@runCatching null
+        val list = Request.Builder()
+            .url(baseUrl.newBuilder().addPathSegments("api/album").addQueryParameter("_start", "0").addQueryParameter("_end", "100000").build())
+            .header("x-nd-authorization", "Bearer $token")
+            .build()
+        ter0Http.newCall(list).execute().use { response ->
+            if (!response.isSuccessful) return@runCatching null
+            fullestDates(response.body.string())
+        }
+    }.getOrElse {
+        System.err.println("ter0music: Navidrome's album dates not read (${it.javaClass.simpleName})")
+        null
+    }
+}
+
+// The fullest of each record's releaseDate, originalDate and date.
+fun fullestDates(body: String): Map<String, String>? {
+    val records = NativeJson.parseToJsonElement(body) as? JsonArray ?: return null
+    return records.mapNotNull { it as? JsonObject }.mapNotNull { record ->
+        val id = record["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val best = listOf("releaseDate", "originalDate", "date")
+            .mapNotNull { record[it]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
+            .maxByOrNull { it.count { c -> c == '-' } }
+            ?: return@mapNotNull null
+        id to best
+    }.toMap()
+}
+

@@ -3,6 +3,23 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.5.0
+
+- **AudioMuse-AI** (through your Navidrome plugin): right-click a song ›
+  **Sonic mix** plays it, then the songs that *sound* most like it;
+  **Start a path here** on one song, then **Path to here** on another plays
+  the songs that bridge the two. The Info panel lists what it **Sounds
+  like**, with how close (a click plays from there). Only shown when
+  Navidrome says it can.
+- **Full release dates everywhere**: albums with only a DATE tag (no
+  ORIGINALDATE) now show and sort by their whole date too, read from
+  Navidrome's own album records.
+- **Stats**: a click on "Show top 50" beside Top artists / albums / songs
+  lists them all, in order.
+- **File windows** now wear your Plasma theme.
+- Search's Top result has no dark card; the queue's summary has a little
+  room above its buttons.
+
 ## 0.4.9
 
 - **Discord status**, as Feishin has it: Settings › System › Discord ›

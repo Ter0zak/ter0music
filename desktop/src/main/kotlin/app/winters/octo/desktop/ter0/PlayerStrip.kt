@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.layout.height
 import app.winters.octo.design.Txt
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
@@ -236,6 +237,7 @@ fun QueueButtons(app: AppState, state: PlayerState) {
 fun QueueHeaderLines(summary: String, edits: @Composable () -> Unit, rest: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = Space.L + Space.Xs, end = Space.S, top = Space.S)) {
         Txt(summary, app.winters.octo.design.OctoType.caption, OctoColors.TextMuted, maxLines = 2)
+        Spacer(Modifier.height(Space.S))
         Row(Modifier.fillMaxWidth().offset(x = -Space.S), verticalAlignment = Alignment.CenterVertically) {
             edits()
             Spacer(Modifier.weight(1f))

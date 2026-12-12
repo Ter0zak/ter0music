@@ -1,0 +1,135 @@
+package app.winters.octo.desktop.ter0
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.winters.octo.design.Corner
+import app.winters.octo.design.CutTxt
+import app.winters.octo.design.DesktopType
+import app.winters.octo.design.MenuRow
+import app.winters.octo.design.OctoColors
+import app.winters.octo.design.OctoIcons
+import app.winters.octo.design.Space
+import app.winters.octo.design.Txt
+import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.library.Cover
+import app.winters.octo.subsonic.SONIC_SIMILARITY_EXTENSION
+import app.winters.octo.subsonic.Song
+import app.winters.octo.subsonic.SonicMatch
+import app.winters.octo.subsonic.sonicPath
+import app.winters.octo.subsonic.sonicSimilar
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// AudioMuse-AI through Navidrome (OpenSubsonic's sonicSimilarity): songs
+// that sound like one, and a path of songs from one to another. Offered
+// only when the server says it can.
+object Sonic {
+    var offered by mutableStateOf(false)
+        private set
+
+    // The song a path starts from, picked with "Start a path here".
+    var pathStart by mutableStateOf<Song?>(null)
+
+    @Composable
+    fun Follow(app: AppState) {
+        val connection = app.connection
+        LaunchedEffect(connection) {
+            offered = Brand.SONIC && connection != null && runCatching { connection.client.supports(SONIC_SIMILARITY_EXTENSION) }.getOrDefault(false)
+        }
+    }
+}
+
+// The song, then the songs that sound most like it.
+fun AppState.sonicMix(seed: Song) {
+    val client = connection?.client ?: return
+    scope.launch {
+        val matches = runCatching { client.sonicSimilar(seed.id, 40) }.getOrDefault(emptyList())
+        if (matches.isEmpty()) {
+            notice = "AudioMuse found nothing that sounds like \"${seed.title}\"."
+            return@launch
+        }
+        play(listOf(seed) + matches.map { it.entry }.filter { it.id != seed.id }, source = "Sounds like ${seed.title}")
+    }
+}
+
+// The path from the song picked as its start to `end`.
+fun AppState.playSonicPath(end: Song) {
+    val client = connection?.client ?: return
+    val start = Sonic.pathStart ?: return
+    scope.launch {
+        val path = runCatching { client.sonicPath(start.id, end.id, 25) }.getOrDefault(emptyList())
+        if (path.isEmpty()) {
+            notice = "AudioMuse found no path from \"${start.title}\" to \"${end.title}\"."
+            return@launch
+        }
+        Sonic.pathStart = null
+        play(path.map { it.entry }, source = "${start.title} → ${end.title}")
+    }
+}
+
+// The song menu's AudioMuse rows, for one song.
+@Composable
+fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
+    if (!Sonic.offered || song == null) return
+    MenuRow("Sonic mix", { close(); app.sonicMix(song) }, OctoIcons.Wave, detail = "Songs that sound like it")
+    val start = Sonic.pathStart
+    if (start != null && start.id != song.id) {
+        MenuRow("Path to here", { close(); app.playSonicPath(song) }, OctoIcons.LeftRight, detail = "From \"${start.title}\"")
+    } else {
+        MenuRow("Start a path here", {
+            close()
+            Sonic.pathStart = song
+            app.notice = "Path starts at \"${song.title}\". Right-click another song › Path to here."
+        }, OctoIcons.LeftRight)
+    }
+}
+
+// The Info panel's "Sounds like": the closest five, how close, a click plays.
+@Composable
+fun SoundsLike(app: AppState, song: Song) {
+    if (!Sonic.offered) return
+    val client = app.connection?.client ?: return
+    val matches by produceState(emptyList<SonicMatch>(), song.id) {
+        value = withContext(Dispatchers.IO) { runCatching { client.sonicSimilar(song.id, 6) }.getOrDefault(emptyList()) }.filter { it.entry.id != song.id }.take(5)
+    }
+    if (matches.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = Space.L), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
+        Txt("Sounds like (AudioMuse)", DesktopType.meta, OctoColors.TextSecondary)
+        matches.forEachIndexed { at, match ->
+            Row(
+                Modifier.fillMaxWidth().pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(role = Role.Button) { app.play(listOf(song) + matches.drop(at).map { it.entry }, start = 1, source = "Sounds like ${song.title}") }
+                    .padding(vertical = Space.Xxs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.M),
+            ) {
+                Cover(match.entry.coverArt, Modifier.size(36.dp), shape = Corner.ArtSShape, placeholder = OctoIcons.Songs)
+                Column(Modifier.weight(1f)) {
+                    CutTxt(match.entry.title, DesktopType.body, OctoColors.TextPrimary, Modifier)
+                    CutTxt(match.entry.displayArtist ?: match.entry.artist.orEmpty(), DesktopType.meta, OctoColors.TextSecondary, Modifier)
+                }
+                Txt("${(match.similarity * 100).roundToInt()}%", DesktopType.meta, OctoColors.TextMuted)
+            }
+        }
+    }
+}

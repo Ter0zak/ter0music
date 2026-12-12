@@ -101,5 +101,33 @@ class NavidromeNativeTest {
         assertEquals("PUT", changed.method)
         assertEquals("/api/playlist/pl-9", changed.url.encodedPath)
     }
+
+    // The fullest date each album record has.
+    @Test
+    fun albumsKeepTheirFullestDate() {
+        val body = """[
+            {"id":"a","date":"2026-12-08","releaseDate":"","originalDate":""},
+            {"id":"b","date":"2026","originalDate":"2026-10-07","releaseDate":"2026-10-08"},
+            {"id":"c","name":"no date"}
+        ]"""
+        assertEquals(mapOf("a" to "2026-12-08", "b" to "2026-10-08"), fullestDates(body))
+    }
+
+    // AudioMuse through Navidrome: sounds like, and a path.
+    @Test
+    fun sonicMatchesAreRead() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"subsonic-response":{"status":"ok","version":"1.16.1","sonicMatch":[{"entry":{"id":"s2","title":"Two"},"similarity":0.93}]}}""").build())
+        val matches = client().sonicSimilar("s1", 5)
+        assertEquals(listOf("s2"), matches.map { it.entry.id })
+        assertEquals(0.93, matches.first().similarity, 0.001)
+        val asked = server.takeRequest()
+        assertTrue(asked.url.encodedPath.endsWith("getSonicSimilarTracks") || asked.url.encodedPath.endsWith("getSonicSimilarTracks.view"))
+        assertEquals("s1", asked.url.queryParameter("id"))
+        server.enqueue(MockResponse.Builder().body("""{"subsonic-response":{"status":"ok","version":"1.16.1","sonicMatch":[{"entry":{"id":"a","title":"A"},"similarity":-1},{"entry":{"id":"b","title":"B"},"similarity":-1}]}}""").build())
+        assertEquals(listOf("a", "b"), client().sonicPath("a", "b").map { it.entry.id })
+        val path = server.takeRequest()
+        assertEquals("a", path.url.queryParameter("startSongId"))
+        assertEquals("b", path.url.queryParameter("endSongId"))
+    }
 }
 

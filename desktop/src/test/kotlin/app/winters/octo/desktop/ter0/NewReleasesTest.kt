@@ -36,4 +36,14 @@ class NewReleasesTest {
         assertEquals("New releases", all)
         assertEquals("4", every.first().id)
     }
+
+    @Test
+    fun datesAreReadAsMuchAsTheySay() {
+        assertEquals(Triple(2026, 12, 8), parseDate("2026-12-08"))
+        assertEquals(Triple(2021, 4, 0), parseDate("2021-04"))
+        assertEquals(Triple(2026, 5, 6), parseDate("2026.05.06"))
+        assertEquals(Triple(2021, 0, 0), parseDate("2021"))
+        assertNull(parseDate("soon"))
+    }
 }
+

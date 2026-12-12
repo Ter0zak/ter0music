@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -144,6 +146,9 @@ fun listenedText(ms: Long): String {
 fun StatsPage(app: AppState, visit: Visit) {
     val list = rememberListState(app.navigator, visit)
     val period = Ter0Settings.statsPeriod
+    // The lists shown whole (their top 50), by a click on their title.
+    var open by remember { mutableStateOf(emptySet<String>()) }
+    fun toggle(key: String) { open = if (key in open) open - key else open + key }
     WithLibrary(app) { index ->
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
@@ -154,9 +159,9 @@ fun StatsPage(app: AppState, visit: Visit) {
                 val pictures = index.artists.filter { !it.coverArt.isNullOrBlank() }.associate { it.id to it.coverArt }
                 val from = period.from()
                 if (from == null) {
-                    allTimeStats(index.songs, names::get, artistPicture = pictures::get)
+                    allTimeStats(index.songs, names::get, count = 50, artistPicture = pictures::get)
                 } else {
-                    periodStats(app.plays.log()?.read().orEmpty(), from, index.songs.associateBy { it.id }, names::get, artistPicture = pictures::get)
+                    periodStats(app.plays.log()?.read().orEmpty(), from, index.songs.associateBy { it.id }, names::get, count = 50, artistPicture = pictures::get)
                 }
             }
         }
@@ -186,9 +191,9 @@ fun StatsPage(app: AppState, visit: Visit) {
                     Fact("%,d".format(shown.artists), "artists")
                 }
             }
-            section("artists", "Top artists", shown.topArtists, ArtistShapes.small) { item -> item.open?.let(app.navigator::go) }
-            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape) { item -> item.open?.let(app.navigator::go) }
-            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape) { item ->
+            section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> item.open?.let(app.navigator::go) }
+            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }) { item -> item.open?.let(app.navigator::go) }
+            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }) { item ->
                 val songs = shown.topSongs.mapNotNull { it.song }
                 item.song?.let { song -> app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") }
             }
@@ -205,9 +210,16 @@ private fun Fact(value: String, label: String) {
 }
 
 // A top list in two columns, read down: its rank, picture, name and plays.
-private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, title: String, items: List<StatItem>, shape: Shape, onClick: (StatItem) -> Unit) {
-    if (items.isEmpty()) return
-    item(key = "$key-title") { SectionTitle(title) }
+private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, title: String, all: List<StatItem>, shape: Shape, whole: Boolean, onWhole: () -> Unit, onClick: (StatItem) -> Unit) {
+    if (all.isEmpty()) return
+    val items = if (whole) all else all.take(10)
+    item(key = "$key-title") {
+        SectionTitle(title, action = when {
+            all.size <= 10 -> null
+            whole -> "Show top 10"
+            else -> "Show top ${all.size}"
+        }, onAction = onWhole)
+    }
     // Down the left column, then the right: 1 to 5, then 6 to 10.
     val rows = (items.size + 1) / 2
     for (row in 0 until rows) {
