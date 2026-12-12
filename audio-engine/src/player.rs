@@ -398,6 +398,9 @@ struct Player {
     block: Vec<f32>,
     markers: Vec<Marker>,
     crossed: Vec<Marker>,
+    // ter0music: the song and rate the device was last reopened for, so a
+    // rate the device would not take is not tried again and again.
+    rate_tried: Option<(u64, u32)>,
 }
 
 /// Runs the player until it is told to shut down.
@@ -450,6 +453,7 @@ pub fn run(driven: Driven) {
         block: vec![0.0; 2048],
         markers: Vec::new(),
         crossed: Vec::new(),
+        rate_tried: None,
     };
     loop {
         loop {
@@ -466,6 +470,7 @@ pub fn run(driven: Driven) {
         p.manage_queue();
         p.produce();
         p.follow_heard();
+        p.follow_song_rate();
         p.publish();
         let wait = if p.playing { Duration::from_millis(10) } else { Duration::from_millis(50) };
         thread::park_timeout(wait);
@@ -1761,6 +1766,39 @@ impl Player {
         }
     }
 
+    // ter0music: plays each song at its own sample rate. When the song being
+    // heard has another rate than the device, the device is opened again at
+    // that rate and the song carries on where it was (a short gap, only when
+    // the rate changes). Not during a blend, nor for live streams. Off with
+    // TER0_NATIVE_RATE=0.
+    fn follow_song_rate(&mut self) {
+        if !native_rate_on() || !self.playing || self.ended {
+            return;
+        }
+        let Some(out) = &self.out else { return };
+        let Some(mixer) = &self.mixer else { return };
+        if mixer.is_fading() {
+            return;
+        }
+        let Some(lane) = mixer.lane() else { return };
+        let deck = lane.current();
+        if deck.is_live() {
+            return;
+        }
+        let heard = self.shared.timeline.at(self.shared.heard_frame()).map(|m| m.key);
+        if heard != Some(deck.key()) {
+            return;
+        }
+        let Some(want) = deck.info().map(|i| i.sample_rate).filter(|r| *r > 0) else { return };
+        if want == out.opened.rate() || self.rate_tried == Some((deck.key(), want)) {
+            return;
+        }
+        self.rate_tried = Some((deck.key(), want));
+        log::info!("the song is {want} Hz and the device runs at {}; opening it at {want}", out.opened.rate());
+        self.driver.prefer_rate(Some(want));
+        self.reopen_output(true);
+    }
+
     // With no device open: keeps where the song is, to carry on from there
     // once one opens, and shows it as the position meanwhile.
     fn hold_place(&mut self, moment: Option<Moment>) {
@@ -1883,6 +1921,16 @@ impl Player {
         self.out = None;
         *self.shared.output.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
+}
+
+// ter0music: whether songs play at their own rate (on unless TER0_NATIVE_RATE=0).
+fn native_rate_on() -> bool {
+    // Octo's own engine tests check its playback as it was.
+    if cfg!(test) {
+        return false;
+    }
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("TER0_NATIVE_RATE").map(|v| v != "0").unwrap_or(true))
 }
 
 #[cfg(test)]

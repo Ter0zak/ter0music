@@ -89,6 +89,9 @@ pub trait Driver {
         make: &mut dyn FnMut(u32, u16) -> Renderer,
     ) -> Result<OpenedOutput, Failure>;
     fn close(&mut self);
+    /// ter0music: the rate the next `open` should run at when the device can
+    /// (the song's own rate), or `None` for the device's default.
+    fn prefer_rate(&mut self, _rate: Option<u32>) {}
     /// Stops or restarts the device stream, to let the device sleep during
     /// a long pause.
     fn set_running(&mut self, running: bool);

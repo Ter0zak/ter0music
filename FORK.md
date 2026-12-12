@@ -49,6 +49,16 @@ updates from upstream can be reviewed and merged with care.
 | `gradle.properties` | Octo's Discord app id removed |
 | `desktop/build.gradle.kts` | `brandName`; Linux package/folder/icon names; `--add-opens` for the window class; tests run with `ter0.upstreamLook=true` |
 
+## Audio engine (Rust, `audio-engine/`)
+| File | Change |
+|---|---|
+| `src/output/mod.rs` | `Driver::prefer_rate` (default: nothing) |
+| `src/output/cpal_driver.rs` | `prefer` field; `at_preferred_rate` / `pick_rate` open the device at the song's rate when it takes it |
+| `src/player.rs` | `follow_song_rate` in the loop: reopens the device at the heard song's rate (`rate_tried`, `native_rate_on`; off in Octo's engine tests, off with `TER0_NATIVE_RATE=0`) |
+
+Needs PipeWire's `default.clock.allowed-rates` to include the rates (the user's
+`~/.config/pipewire/pipewire.conf.d/10-ter0music-rates.conf`).
+
 ## Tests
 - Tests run with `ter0.upstreamLook=true`, which turns off the word swap and the
   icon, so Octo's tests keep checking Octo's own look.

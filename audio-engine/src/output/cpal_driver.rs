@@ -16,6 +16,8 @@ pub struct CpalDriver {
     stream: Option<cpal::Stream>,
     events: Arc<Mutex<Vec<DeviceEvent>>>,
     running: bool,
+    // ter0music: the rate to open at when the device takes it.
+    prefer: Option<u32>,
 }
 
 impl Default for CpalDriver {
@@ -31,6 +33,7 @@ impl CpalDriver {
             stream: None,
             events: Arc::new(Mutex::new(Vec::new())),
             running: false,
+            prefer: None,
         }
     }
 
@@ -102,6 +105,7 @@ impl Driver for CpalDriver {
         });
         // The device's own rate and format, so the system does not convert again.
         let supported = device.default_output_config().map_err(device_failure)?;
+        let supported = at_preferred_rate(&device, supported, self.prefer);
         let config = supported.config();
         let (rate, channels) = (config.sample_rate, config.channels);
         let renderer = make(rate, channels);
@@ -138,6 +142,10 @@ impl Driver for CpalDriver {
         self.running = false;
     }
 
+    fn prefer_rate(&mut self, rate: Option<u32>) {
+        self.prefer = rate;
+    }
+
     fn set_running(&mut self, running: bool) {
         if running == self.running {
             return;
@@ -155,6 +163,48 @@ impl Driver for CpalDriver {
     fn take_events(&mut self) -> Vec<DeviceEvent> {
         self.events.lock().map(|mut list| std::mem::take(&mut *list)).unwrap_or_default()
     }
+}
+
+// ter0music: the default config moved to `prefer`, keeping its channels and
+// sample format, when the device lists a config that takes that rate.
+// PipeWire's ALSA device takes any rate; PipeWire then runs its graph at it
+// when its allowed rates include it and nothing else is playing.
+fn at_preferred_rate(
+    device: &cpal::Device,
+    default: cpal::SupportedStreamConfig,
+    prefer: Option<u32>,
+) -> cpal::SupportedStreamConfig {
+    let Some(want) = prefer else { return default };
+    if want == default.sample_rate() {
+        return default;
+    }
+    let Ok(ranges) = device.supported_output_configs() else { return default };
+    let found = pick_rate(
+        ranges.map(|r| (r.channels(), r.sample_format(), r.min_sample_rate(), r.max_sample_rate(), r)),
+        default.channels(),
+        default.sample_format(),
+        want,
+    );
+    match found.and_then(|r| r.try_with_sample_rate(want)) {
+        Some(config) => config,
+        None => {
+            log::info!("the device does not take {want} Hz; staying at {}", default.sample_rate());
+            default
+        }
+    }
+}
+
+// The first range with these channels and this format that takes `want`.
+fn pick_rate<R>(
+    ranges: impl Iterator<Item = (u16, cpal::SampleFormat, u32, u32, R)>,
+    channels: u16,
+    format: cpal::SampleFormat,
+    want: u32,
+) -> Option<R> {
+    let mut ranges = ranges;
+    ranges
+        .find(|(c, f, min, max, _)| *c == channels && *f == format && (*min..=*max).contains(&want))
+        .map(|(_, _, _, _, r)| r)
 }
 
 fn build<T>(
@@ -269,6 +319,17 @@ fn device_event(kind: cpal::ErrorKind, why: impl FnOnce() -> String) -> Option<D
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ter0music: a range must match the default's channels and format and take the rate.
+    #[test]
+    fn a_preferred_rate_needs_a_range_that_takes_it() {
+        use cpal::SampleFormat::{F32, I16};
+        let ranges = || vec![(2u16, I16, 8_000u32, 384_000u32, "i16"), (2, F32, 44_100, 48_000, "f32 low"), (2, F32, 8_000, 384_000, "f32 any")].into_iter();
+        assert_eq!(pick_rate(ranges(), 2, F32, 96_000), Some("f32 any"));
+        assert_eq!(pick_rate(ranges(), 2, F32, 48_000), Some("f32 low"));
+        assert_eq!(pick_rate(ranges(), 1, F32, 96_000), None);
+        assert_eq!(pick_rate(ranges(), 2, F32, 768_000), None);
+    }
     use std::path::{Path, PathBuf};
 
     #[test]
