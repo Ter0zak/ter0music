@@ -103,3 +103,34 @@ fun ownPictures(body: String): Set<String>? {
         listOf("uploadedImage", "externalImageUrl").any { !record[it]?.jsonPrimitive?.contentOrNull.isNullOrBlank() }
     }.mapNotNull { it["id"]?.jsonPrimitive?.contentOrNull }.toSet()
 }
+
+// Makes a smart playlist on Navidrome (`id` null), or changes one this app
+// made, from Navidrome's own rules (all/any, sort, order, limit), as
+// Navidrome's .nsp files hold them: POST /api/playlist, PUT
+// /api/playlist/{id}. The playlist's id, or null with the reason.
+suspend fun SubsonicClient.saveSmartPlaylist(id: String?, name: String, comment: String, rules: JsonObject): Pair<String?, PictureChange> = withContext(Dispatchers.IO) {
+    runCatching {
+        val token = nativeToken() ?: return@runCatching null to PictureChange.Failed
+        val body = buildJsonObject {
+            put("name", name)
+            put("comment", comment)
+            put("public", false)
+            put("rules", rules)
+        }.toString().toByteArray().toRequestBody("application/json".toMediaType())
+        val url = baseUrl.newBuilder().addPathSegments("api/playlist").apply { if (id != null) addPathSegment(id) }.build()
+        val request = Request.Builder().url(url).header("x-nd-authorization", "Bearer $token").apply { if (id != null) put(body) else post(body) }.build()
+        ter0Http.newCall(request).execute().use { response ->
+            when {
+                response.isSuccessful -> {
+                    val made = runCatching { (NativeJson.parseToJsonElement(response.body.string()) as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull }.getOrNull()
+                    (made ?: id) to PictureChange.Done
+                }
+                response.code == 403 -> null to PictureChange.Refused
+                else -> null to PictureChange.Failed
+            }
+        }
+    }.getOrElse {
+        System.err.println("ter0music: the smart playlist not saved (${it.javaClass.simpleName})")
+        null to PictureChange.Failed
+    }
+}

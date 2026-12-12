@@ -119,6 +119,8 @@ object Ter0Settings {
         val popularMix: PopularMix = PopularMix.Mixed,
         // The Stats page's stretch (Stats.kt).
         val statsPeriod: StatsPeriod = StatsPeriod.AllTime,
+        // Live lists saved on Navidrome as smart playlists: list id to playlist id.
+        val smartPlaylists: Map<String, String> = emptyMap(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -180,6 +182,13 @@ object Ter0Settings {
     val popularMix: PopularMix get() = saved.popularMix
 
     val statsPeriod: StatsPeriod get() = saved.statsPeriod
+
+    val smartPlaylists: Map<String, String> get() = saved.smartPlaylists
+
+    fun smartPlaylist(list: String, playlist: String) {
+        saved = saved.copy(smartPlaylists = saved.smartPlaylists + (list to playlist))
+        save()
+    }
 
     fun statsPeriod(period: StatsPeriod) {
         saved = saved.copy(statsPeriod = period)

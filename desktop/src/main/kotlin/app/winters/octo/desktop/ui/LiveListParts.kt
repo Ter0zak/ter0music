@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.saveAsSmartPlaylist
+import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.focus.onFocusChanged
 import app.winters.octo.design.LocalFocusVisibility
@@ -157,6 +160,9 @@ fun ColumnScope.LiveListMenu(app: AppState, list: LiveList, close: () -> Unit, o
         MenuRow("Rename", { renaming = true }, OctoIcons.Rename)
     }
     MenuRow("Duplicate", { app.duplicateLiveList(list); close() }, OctoIcons.AddToPlaylist)
+    if (Brand.SMART_PLAYLISTS && app.connection != null) {
+        MenuRow(if (Ter0Settings.smartPlaylists[list.id] in app.playlists.map { it.id }) "Update on Navidrome" else "Save to Navidrome", { close(); app.saveAsSmartPlaylist(list) }, OctoIcons.Cloud)
+    }
     MenuSeparator()
     // A snapshot on the server: an ordinary playlist of the songs it holds now.
     MenuRow("Save a copy as a playlist", { app.saveLiveListToServer(list); close() }, OctoIcons.Cloud)

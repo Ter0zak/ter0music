@@ -3,6 +3,17 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.4.3
+
+- **Smart playlists on Navidrome**: right-click a live list (New → Live
+  list, or Save as live list from a filter) › **Save to Navidrome**. Its
+  rules become a Navidrome smart playlist, which Navidrome keeps filled and
+  every app sees (Symfonium too). Edit the rules here, then **Update on
+  Navidrome**. Favorite, rating, plays, year, genre, artist, album, title,
+  format, length, bitrate, BPM, date added and last played carry over, with
+  the order and the limit; what can't (typed words, "lossless", "never
+  played") is named in the message.
+
 ## 0.4.2
 
 - **New releases on Home**, at the top: the newest albums of the artists

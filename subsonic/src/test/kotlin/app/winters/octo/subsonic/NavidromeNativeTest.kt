@@ -1,6 +1,7 @@
 package app.winters.octo.subsonic
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -76,6 +77,29 @@ class NavidromeNativeTest {
         val delete = server.takeRequest()
         assertEquals("DELETE", delete.method)
         assertEquals("/api/playlist/p1/image", delete.url.encodedPath)
+    }
+
+    // A smart playlist is made with POST and its rules, then changed with PUT.
+    @Test
+    fun aSmartPlaylistIsMadeThenChanged() = runTest {
+        val rules = kotlinx.serialization.json.buildJsonObject { put("all", kotlinx.serialization.json.JsonArray(emptyList())) }
+        server.enqueue(MockResponse.Builder().body("""{"token":"jwt-4"}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"id":"pl-9"}""").build())
+        assertEquals("pl-9" to PictureChange.Done, client().saveSmartPlaylist(null, "Top rated", "note", rules))
+        server.takeRequest()
+        val made = server.takeRequest()
+        assertEquals("POST", made.method)
+        assertEquals("/api/playlist", made.url.encodedPath)
+        val sent = made.body!!.utf8()
+        assertTrue(sent.contains("\"name\":\"Top rated\"") && sent.contains("\"rules\":{\"all\":[]}"))
+
+        server.enqueue(MockResponse.Builder().body("""{"token":"jwt-5"}""").build())
+        server.enqueue(MockResponse.Builder().body("""{}""").build())
+        assertEquals("pl-9" to PictureChange.Done, client().saveSmartPlaylist("pl-9", "Top rated", "note", rules))
+        server.takeRequest()
+        val changed = server.takeRequest()
+        assertEquals("PUT", changed.method)
+        assertEquals("/api/playlist/pl-9", changed.url.encodedPath)
     }
 }
 
