@@ -164,3 +164,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - AudioMuse (ter0/Sonic.kt, `Brand.SONIC`; `subsonic/SonicSimilarity.kt`: `getSonicSimilarTracks`, `findSonicPath`): `ui/Menus.kt` song menu adds `SonicRows` after Start radio; `ui/InfoPanel.kt` adds `SoundsLike`; `Sonic.Follow` and `AlbumDates.Follow` in `ui/Shell.kt`'s title bar.
 - Album dates (`subsonic/NavidromeNative.kt` `albumDates`, ter0/NewReleases.kt `AlbumDates`): `releasedOn` falls back to Navidrome's own date.
 
+### 0.6.7
+- `design/OctoColors.kt` Highlight: the accent in ter0music's theme (its colours listed in design/color-literals.txt). `ui/Common.kt` ShelfCardWidth scaled by `coverScale` (ter0/CoverSize.kt); its row in `pages/SettingsPage.kt`/`SettingsIndex.kt`.
+- `packaging/install.sh`: per-user install with a desktop entry.
+

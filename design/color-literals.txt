@@ -39,3 +39,6 @@ design/src/main/java/app/winters/octo/design/Sliders.kt | Color.Black | self-con
 design/src/main/java/app/winters/octo/design/Sliders.kt | Color.White | self-contained pill
 design/src/main/java/app/winters/octo/design/Sliders.kt | Color(0xFFE4E6E8) | self-contained pill
 design/src/main/java/app/winters/octo/design/Tooltip.kt | Color(0xFF09090B) | self-contained pill
+design/src/main/java/app/winters/octo/design/OctoColors.kt | Color(0xFF000000) | token
+design/src/main/java/app/winters/octo/design/OctoColors.kt | Color(0xFFF5C2E7) | token
+design/src/main/java/app/winters/octo/design/OctoColors.kt | Color(0xFFCBA6F7) | token

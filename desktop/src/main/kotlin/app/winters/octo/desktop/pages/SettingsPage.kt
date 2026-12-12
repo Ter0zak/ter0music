@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.CoverSizeRow
 import app.winters.octo.desktop.ter0.NewReleasesCard
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SidebarCard
@@ -222,6 +223,7 @@ private fun AppearanceCards(app: AppState, settings: AppSettings) {
             appearance { it.copy(playlistCovers = style) }
         }) { PlaylistCoverPicture(it) }
         if (Brand.SQUARE_ARTISTS) SwitchRow(ROUND_ARTISTS, "Circles, or rounded squares like the albums.", Ter0Settings.roundArtists) { Ter0Settings.roundArtists(it) }
+        if (Brand.SQUARE_ARTISTS) CoverSizeRow()
         if (Brand.SQUARE_ARTISTS) SwitchRow(PLAYLIST_OWNER, "On a playlist's page: by whom, and whether it's public or private.", Ter0Settings.playlistOwner) { Ter0Settings.playlistOwner(it) }
     }
     if (Brand.SIDEBAR_LAYOUT) SidebarCard()

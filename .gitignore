@@ -12,3 +12,10 @@ captures/
 .claude/worktrees/
 
 __pycache__/
+
+# ter0music
+*.log
+packaging/out/
+.sandbox/
+*.env
+.env

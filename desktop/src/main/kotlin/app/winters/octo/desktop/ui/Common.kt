@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.coverScale
 import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.design.TitleAndActions
 import app.winters.octo.desktop.AppState
@@ -424,7 +425,8 @@ fun MediaCard(
 }
 
 // A card's width in a shelf that scrolls sideways.
-val ShelfCardWidth = 176.dp
+// ter0music: scaled by Settings > Appearance > Covers > Cover size.
+val ShelfCardWidth: Dp get() = 176.dp * coverScale
 
 // A blank that swallows clicks and the wheel, so a click or scroll on empty
 // space does nothing, and nothing lying under it hears them.

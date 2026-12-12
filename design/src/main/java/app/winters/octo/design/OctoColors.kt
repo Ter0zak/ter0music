@@ -66,6 +66,9 @@ object OctoColors {
         @Composable @ReadOnlyComposable
         get() {
             val s = LocalOctoSurfaces.current
+            // ter0music: in its own theme (black, with its pink), the heart is the pink.
+            val accent = LocalOctoAccent.current.accent
+            if (s.page == Ter0Page && s.complement == Ter0Mauve && accent == Ter0Pink) return accent
             return if (s.page == OctoDarkSurfaces.page && s.card == OctoDarkSurfaces.card) s.text else s.complement
         }
 
@@ -134,3 +137,8 @@ object OctoColors {
     val SignalGreen = Color(0xFF28CD41)
     val SignalBlue = Color(0xFF007AFF)
 }
+
+// ter0music's theme: its page and its accent (Catppuccin Mocha's Pink).
+private val Ter0Page = Color(0xFF000000)
+private val Ter0Pink = Color(0xFFF5C2E7)
+private val Ter0Mauve = Color(0xFFCBA6F7)

@@ -63,9 +63,14 @@ object Sonic {
 fun AppState.sonicMix(seed: Song) {
     val client = connection?.client ?: return
     scope.launch {
-        val matches = runCatching { client.sonicSimilar(seed.id, 40) }.getOrDefault(emptyList())
+        val matches = try {
+            client.sonicSimilar(seed.id, 40)
+        } catch (e: Exception) {
+            notice = sonicTrouble(e)
+            return@launch
+        }
         if (matches.isEmpty()) {
-            notice = "AudioMuse found nothing that sounds like \"${seed.title}\"."
+            notice = "AudioMuse found nothing that sounds like \"${seed.title}\" (has it analysed this song?)."
             return@launch
         }
         play(listOf(seed) + matches.map { it.entry }.filter { it.id != seed.id }, source = "Sounds like ${seed.title}")
@@ -77,7 +82,12 @@ fun AppState.playSonicPath(end: Song) {
     val client = connection?.client ?: return
     val start = Sonic.pathStart ?: return
     scope.launch {
-        val path = runCatching { client.sonicPath(start.id, end.id, 25) }.getOrDefault(emptyList())
+        val path = try {
+            client.sonicPath(start.id, end.id, 25)
+        } catch (e: Exception) {
+            notice = sonicTrouble(e)
+            return@launch
+        }
         if (path.isEmpty()) {
             notice = "AudioMuse found no path from \"${start.title}\" to \"${end.title}\"."
             return@launch
@@ -91,10 +101,10 @@ fun AppState.playSonicPath(end: Song) {
 @Composable
 fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
     if (!Sonic.offered || song == null) return
-    MenuRow("Sonic mix", { close(); app.sonicMix(song) }, OctoIcons.Wave, detail = "Songs that sound like it")
+    MenuRow("Sonic mix", { close(); app.sonicMix(song) }, OctoIcons.Wave)
     val start = Sonic.pathStart
     if (start != null && start.id != song.id) {
-        MenuRow("Path to here", { close(); app.playSonicPath(song) }, OctoIcons.LeftRight, detail = "From \"${start.title}\"")
+        MenuRow("Path to here", { close(); app.playSonicPath(song) }, OctoIcons.LeftRight)
     } else {
         MenuRow("Start a path here", {
             close()
@@ -133,3 +143,8 @@ fun SoundsLike(app: AppState, song: Song) {
         }
     }
 }
+
+// Navidrome couldn't get an answer from AudioMuse: say so, and where to look.
+private fun sonicTrouble(e: Exception): String =
+    "Navidrome couldn't ask AudioMuse (${e.message ?: e.javaClass.simpleName}). Check the AudioMuse plugin's address and API token in Navidrome."
+

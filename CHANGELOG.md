@@ -3,6 +3,20 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 0.6.7
+
+(Numbers 0.5.1 to 0.6.6 skipped on purpose.)
+
+- **Cover size**: Settings › Appearance › Covers › Cover size: Small,
+  Medium or Large cards on Home, Search and artist pages.
+- **The liked heart is the accent pink** in the ter0music theme.
+- **AudioMuse menu rows fit** ("Sonic mix", "Path to here" without the
+  long notes), and when Navidrome can't reach AudioMuse the message says so
+  (and where to look) instead of "found nothing".
+- **Installable from GitHub**: each release carries the built app and
+  `install.sh` (app in ~/.local/opt, a launcher, the app-menu entry, which
+  also names it properly in the task manager and System Monitor).
+
 ## 0.5.0
 
 - **AudioMuse-AI** (through your Navidrome plugin): right-click a song ›

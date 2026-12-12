@@ -127,6 +127,8 @@ object Ter0Settings {
         val sidebarSize: SidebarSize = SidebarSize.Comfortable,
         // Home's New releases shelf (NewReleases.kt).
         val newReleases: Boolean = true,
+        // The cards' size (CoverSize.kt).
+        val coverSize: CoverSize = CoverSize.Medium,
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -201,6 +203,13 @@ object Ter0Settings {
     }
 
     val newReleases: Boolean get() = saved.newReleases
+
+    val coverSize: CoverSize get() = saved.coverSize
+
+    fun coverSize(size: CoverSize) {
+        saved = saved.copy(coverSize = size)
+        save()
+    }
 
     fun newReleases(on: Boolean) {
         saved = saved.copy(newReleases = on)
