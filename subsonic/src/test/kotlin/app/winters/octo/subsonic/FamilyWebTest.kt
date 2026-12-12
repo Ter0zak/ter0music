@@ -115,7 +115,7 @@ class FamilyWebTest {
         assertTrue(url.queryParameter("t")!!.isNotEmpty())
         assertTrue(url.queryParameter("s")!!.isNotEmpty())
         assertEquals(API_VERSION, url.queryParameter("v"))
-        assertEquals("Octo", url.queryParameter("c"))
+        assertEquals("ter0music", url.queryParameter("c"))
         // The password itself never travels.
         assertEquals(null, url.queryParameter("p"))
         assertFalse(url.toString().contains("pw"))

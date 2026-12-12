@@ -436,7 +436,7 @@ private suspend fun <T> openCall(
     params: List<Pair<String, String>>,
     key: String,
     serializer: kotlinx.serialization.KSerializer<T>,
-    clientName: String = "Octo",
+    clientName: String = "ter0music",
 ): T {
     val url = server.newBuilder()
         .addPathSegment("rest")

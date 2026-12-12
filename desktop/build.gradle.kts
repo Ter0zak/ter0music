@@ -13,6 +13,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// ter0music: the app's name on Linux (folder, launcher, package).
+val brandName = "ter0music"
+
 // Java 25 (LTS): the runtime the installers bundle and the one the app's
 // tests run on. The shared modules it builds on are built with 25 too but
 // keep Java 17 classes, which the Android app needs.
@@ -254,6 +257,9 @@ dependencies {
 // 16 GB build machine has to spare.
 tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("fixtures/gateway/certs"))
+    // ter0music: Octo's tests check Octo's own look (its words and its octopus), so
+    // ter0music's name swap and icon stay off in them (ter0/Ter0Words.kt, ter0/Ter0Icon.kt).
+    systemProperty("ter0.upstreamLook", "true")
     forkEvery = 150
 }
 
@@ -335,6 +341,8 @@ compose.desktop {
         // library through System.load; Java 24 and later warn about that on
         // every start and plan to block it unless the app says it may.
         jvmArgs("--enable-native-access=ALL-UNNAMED")
+        // ter0music: lets Ter0Window set the X11 window class (KDE task manager).
+        jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         // On a Mac, the app asks macOS to leave full screen through
         // com.apple.eawt (the title bar's Exit full screen, Control-Command-F),
         // which Java keeps to itself unless the app is given it.
@@ -352,13 +360,13 @@ compose.desktop {
             // Flatpak, AppImage and pacman package are made from the same
             // app image by the tasks at the end of this file.
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb, TargetFormat.Rpm)
-            packageName = "Octo"
+            packageName = brandName
             // Files beside the jars: the native libraries (shareAppNatives).
             appResourcesRootDir.set(layout.dir(shareAppNatives.map { it.destinationDir }))
             // The installers need a first number above 0 (macOS insists).
             packageVersion = packageNumbers
-            description = "A music player for Subsonic, Navidrome and Octo servers"
-            vendor = "Winters"
+            description = "ter0music: a Navidrome music player, based on Octo Player"
+            vendor = "ter0music"
             copyright = "Copyright Winters. Licensed under the GPL, version 3 or later."
             // The license page of the Windows installer and the Linux
             // packages. The Mac's disk image has none: jpackage would make it
@@ -428,8 +436,8 @@ compose.desktop {
                 }
             }
             linux {
-                iconFile = file("icons/octo.png")
-                packageName = "octo"
+                iconFile = file("icons/ter0music.png")
+                packageName = brandName
                 menuGroup = "AudioVideo;Audio;Player"
                 appCategory = "AudioVideo"
                 shortcut = true
@@ -598,7 +606,7 @@ if (putsSegmentHeap) {
 fun packedResources(image: File): File = when {
     hostOs.startsWith("windows") -> File(image, "Octo/app/resources")
     hostOs.startsWith("mac") -> File(image, "Octo.app/Contents/app/resources")
-    else -> File(image, "Octo/lib/app/resources")
+    else -> File(image, "$brandName/lib/app/resources")
 }
 
 fun checkPackedImage(image: File) {
@@ -739,8 +747,8 @@ val packagePortableZip by tasks.registering(Zip::class) {
     description = "Packs the app into a zip that runs without installing."
     dependsOn("createDistributable")
     from(layout.buildDirectory.dir("compose/binaries/main/app"))
-    from(file("portable/octo-portable")) { into(if (hostName.startsWith("windows")) "Octo/app" else "Octo/lib/app") }
-    archiveFileName = "Octo-$desktopVersion-$jnaFolder.zip"
+    from(file("portable/octo-portable")) { into(if (hostName.startsWith("windows")) "Octo/app" else "$brandName/lib/app") }
+    archiveFileName = "$brandName-$desktopVersion-$jnaFolder.zip"
     destinationDirectory = layout.buildDirectory.dir("compose/binaries/main/zip")
 }
 
@@ -752,7 +760,7 @@ val packageFlatpak by tasks.registering(Exec::class) {
     group = "compose desktop"
     description = "Packs the app into a Flatpak bundle (Linux x64, needs flatpak-builder)."
     dependsOn("createDistributable")
-    val image = layout.buildDirectory.dir("compose/binaries/main/app/Octo")
+    val image = layout.buildDirectory.dir("compose/binaries/main/app/$brandName")
     val out = layout.buildDirectory.dir("compose/binaries/main/flatpak")
     inputs.dir(file("packaging/linux/flatpak"))
     outputs.dir(out)
@@ -775,7 +783,7 @@ listOf("AppImage" to "appimage", "Pacman" to "pacman").forEach { (title, kind) -
         group = "compose desktop"
         description = "Packs the app into ${if (kind == "appimage") "an AppImage" else "an Arch Linux package"} (Linux x64)."
         dependsOn("createDistributable")
-        val image = layout.buildDirectory.dir("compose/binaries/main/app/Octo")
+        val image = layout.buildDirectory.dir("compose/binaries/main/app/$brandName")
         val out = layout.buildDirectory.dir("compose/binaries/main/$kind")
         inputs.dir(image)
         inputs.files(file("packaging/linux/packages.py"), file("packaging/linux/flatpak/app.winters.octo.desktop"))

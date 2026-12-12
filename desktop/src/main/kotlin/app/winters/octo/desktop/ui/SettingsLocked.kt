@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
@@ -91,7 +92,7 @@ fun waitForSettings(held: SettingsOpen.Held): SettingsStore? {
     application(exitProcessOnExit = false) {
       CrashWindowRoot {
         val state = rememberWindowState(size = DpSize(LockedWidth, Dp.Unspecified), position = WindowPosition(Alignment.Center))
-        Window(onCloseRequest = ::exitApplication, state = state, title = "Octo", resizable = false) {
+        Window(onCloseRequest = ::exitApplication, state = state, title = Brand.NAME, resizable = false) {
             LaunchedEffect(Unit) {
                 val icons = withContext(Dispatchers.IO) { runCatching { OctopusArt.windowIcons() }.getOrDefault(emptyList()) }
                 if (icons.isNotEmpty()) window.iconImages = icons

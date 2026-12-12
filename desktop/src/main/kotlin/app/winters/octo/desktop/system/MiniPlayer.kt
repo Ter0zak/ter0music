@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.window.appTextPixels
 import app.winters.octo.desktop.window.useTextPixels
 import app.winters.octo.desktop.ui.MarkedTitle
@@ -259,7 +260,7 @@ fun MiniPlayerWindow(
     Window(
         onCloseRequest = onClose,
         state = windowState,
-        title = "Octo mini player",
+        title = "${Brand.NAME} mini player",
         icon = icon,
         undecorated = true,
         // Windows 11 rounds the frameless window itself, with its own edge

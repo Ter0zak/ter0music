@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.player.RepeatMode
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
@@ -261,7 +262,7 @@ class LinuxNotifier(private val iconPath: String?) : Notifier {
                 val bus = connection ?: DBusConnectionBuilder.forSessionBus().build().also { connection = it }
                 val service = bus.getRemoteObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications", DesktopNotifications::class.java)
                 val hints = mapOf("category" to Variant("x-gnome.music"), "transient" to Variant(true), "desktop-entry" to Variant(linuxDesktopId()))
-                lastId = service.Notify("Octo", lastId, iconPath.orEmpty(), title, text, emptyList(), hints, 5000)
+                lastId = service.Notify(Brand.NAME, lastId, iconPath.orEmpty(), title, text, emptyList(), hints, 5000)
             }
         }
     }

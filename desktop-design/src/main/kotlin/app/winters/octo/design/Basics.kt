@@ -1,5 +1,6 @@
 package app.winters.octo.design
 
+import app.winters.octo.design.ter0.ter0Words
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Image
@@ -65,7 +66,7 @@ fun Txt(
 ) {
     val drawn = if (control) style else weighed(style, color)
     BasicText(
-        text,
+        ter0Words(text),
         modifier = if (isHeading(style)) modifier.semantics { heading() } else modifier,
         style = if (align != null) drawn.copy(color = color, textAlign = align) else drawn.copy(color = color),
         maxLines = maxLines,

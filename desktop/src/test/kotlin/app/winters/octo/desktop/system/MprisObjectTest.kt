@@ -68,7 +68,7 @@ class MprisObjectTest {
         assertEquals("file:///cache/cover.img", meta["mpris:artUrl"]?.value)
         position = 30_000
         assertEquals(30_000_000L, mpris.Get<Variant<*>>(Mpris.PLAYER, "Position").value)
-        assertEquals("Octo", mpris.GetAll(Mpris.ROOT)["Identity"]?.value)
+        assertEquals("ter0music", mpris.GetAll(Mpris.ROOT)["Identity"]?.value)
         assertNull(mpris.Get<Variant<*>?>(Mpris.PLAYER, "NoSuchThing"))
     }
 

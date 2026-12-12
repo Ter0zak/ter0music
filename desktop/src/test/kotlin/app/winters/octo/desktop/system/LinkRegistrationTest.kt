@@ -50,7 +50,7 @@ class LinkRegistrationTest {
         try {
             assertTrue(registerWithLinuxDesktop("/opt/octo/bin/Octo", folder, makeDefault = false))
             // Named as the package names its own, so it is read in its place.
-            val file = java.io.File(folder, "octo-Octo.desktop")
+            val file = java.io.File(folder, "ter0music.desktop")
             val entry = file.readText()
             assertTrue("Exec=\"/opt/octo/bin/Octo\" %U" in entry)
             assertTrue("Icon=/opt/octo/lib/Octo.png" in entry)
@@ -81,7 +81,7 @@ class LinkRegistrationTest {
         }
         assertTrue(inFlatpak(flatpak))
         assertEquals("app.winters.octo", linuxDesktopId(flatpak))
-        assertEquals("octo-Octo", linuxDesktopId { null })
+        assertEquals("ter0music", linuxDesktopId { null })
     }
 
     // An AppImage's files go when it quits: the entry starts the AppImage
@@ -98,7 +98,7 @@ class LinkRegistrationTest {
             val program = "${mount.path}/usr/bin/Octo"
             assertTrue(registerWithLinuxDesktop(program, applications, makeDefault = false, env = env))
             mount.deleteRecursively()
-            val entry = java.io.File(applications, "octo-Octo.desktop").readText()
+            val entry = java.io.File(applications, "ter0music.desktop").readText()
             assertTrue("Exec=\"${image.absoluteFile.path}\" %U" in entry, entry)
             assertFalse(mount.name in entry, "nothing points into the mounted files")
             val icon = java.io.File(entry.lineSequence().first { it.startsWith("Icon=") }.substringAfter('='))

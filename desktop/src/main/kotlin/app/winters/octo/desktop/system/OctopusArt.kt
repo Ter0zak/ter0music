@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Ter0Icon
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -69,6 +70,7 @@ object OctopusArt {
     // The octopus centred in the square from (0, 0) to `side`, its ink
     // reaching `share` of the side.
     fun drawOctopus(canvas: Canvas, side: Float, share: Float) {
+        if (Ter0Icon.drawMark(canvas, side, share)) return
         val scale = side * share / Reach
         canvas.save()
         canvas.translate(side / 2f, side / 2f)
@@ -80,6 +82,7 @@ object OctopusArt {
 
     // The tile and the octopus over it, filling the square from (0, 0) to `side`.
     fun drawSquare(canvas: Canvas, side: Float) {
+        if (Ter0Icon.drawTile(canvas, side)) return
         Paint().use { sky ->
             Shader.makeLinearGradient(Point(0f, 0f), Point(side, side), gradient(SkyTop, SkyBottom)).use { shader ->
                 sky.shader = shader

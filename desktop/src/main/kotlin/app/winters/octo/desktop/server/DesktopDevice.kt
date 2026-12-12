@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.server
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
 import app.winters.octo.desktop.settings.currentOs
@@ -47,7 +48,7 @@ fun familyPlatform(os: DesktopOs): FamilyPlatform = when (os) {
 // "Octo/1.6.0 (Windows)": what the app calls itself to every host, like the
 // phone's "Octo/<version> (Android)". A build with no version says "dev".
 fun desktopUserAgent(version: String? = System.getProperty("octo.version"), os: DesktopOs = currentOs()): String =
-    "Octo/${version?.trim()?.takeIf(String::isNotEmpty) ?: "dev"} (${osName(os)})"
+    "${Brand.NAME}/${version?.trim()?.takeIf(String::isNotEmpty) ?: "dev"} (${osName(os)})"
 
 // Sets the app's name on every request.
 fun userAgentOf(agent: String) = Interceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", agent).build()) }

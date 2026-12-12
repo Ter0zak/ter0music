@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.settings
 
+import app.winters.octo.desktop.ter0.Brand
 import java.io.File
 
 // The operating systems the app knows its way around.
@@ -45,7 +46,7 @@ class AppPlaces(val config: File, val cache: File) {
             DesktopOs.Linux -> {
                 val config = env("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "$home/.config"
                 val cache = env("XDG_CACHE_HOME")?.takeIf(String::isNotBlank) ?: "$home/.cache"
-                AppPlaces(File(config, "octo"), File(cache, "octo"))
+                AppPlaces(File(config, Brand.ID), File(cache, Brand.ID))
             }
         }
     }

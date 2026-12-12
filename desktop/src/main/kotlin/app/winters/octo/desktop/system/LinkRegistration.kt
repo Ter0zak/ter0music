@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.separateProfile
 
 // octo:// links open Octo. macOS learns this from the app's own details;
@@ -127,7 +128,7 @@ fun linuxApplicationsFolder(env: (String) -> String? = System::getenv, home: Str
 }
 
 // The package's entry name, which the media controls announce too.
-private const val LINUX_ENTRY = "octo-Octo.desktop"
+private const val LINUX_ENTRY = Brand.ID + ".desktop"
 
 // The icon jpackage keeps beside the program: /opt/octo/bin/Octo has
 // /opt/octo/lib/Octo.png.

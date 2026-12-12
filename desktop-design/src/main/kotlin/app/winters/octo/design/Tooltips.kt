@@ -1,5 +1,6 @@
 package app.winters.octo.design
 
+import app.winters.octo.design.ter0.ter0Words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -224,7 +225,7 @@ fun CutTxt(
     val here = LocalKeyboardHere.current
     Box(Modifier.tooltipTarget(state).then(modifier)) {
         BasicText(
-            text,
+            ter0Words(text),
             modifier = if (isHeading(style)) Modifier.semantics { heading() } else Modifier,
             style = weighed(style, color).copy(color = color),
             maxLines = maxLines,

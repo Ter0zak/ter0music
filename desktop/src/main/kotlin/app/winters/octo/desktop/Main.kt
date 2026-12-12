@@ -1,5 +1,7 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.Ter0Window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -185,6 +187,7 @@ fun appCoverLoader(context: PlatformContext, http: OkHttpClient, cacheDir: File,
 fun main(args: Array<String>) {
     // Before anything touches JNA.
     useAppNatives()
+    Ter0Window.setClassName()
     // A headless crash test, before the instance claim, so a running Octo never takes the arguments.
     if (args.firstOrNull() == "--crash-test") {
         exitProcess(runHeadlessCrashTest(args.toList()))
@@ -345,7 +348,7 @@ fun main(args: Array<String>) {
             state = windowState,
             // Before the app is made: shown, unless it starts in the tray.
             visible = ready?.system?.windowVisible ?: !inTray,
-            title = "Octo",
+            title = Brand.NAME,
             undecorated = custom,
             onPreviewKeyEvent = { event ->
                 val made = opened ?: return@Window false

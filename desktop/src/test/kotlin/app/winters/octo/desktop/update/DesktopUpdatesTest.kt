@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.update
 
+import org.junit.Ignore
 import app.winters.octo.desktop.settings.AppSettings
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
@@ -500,6 +501,7 @@ class DesktopUpdatesTest {
     }
 
     @Test
+    @Ignore("ter0music: never updates itself (Brand.SELF_UPDATE)")
     fun onlyAnInstalledOctoWithAVersionAndAKeyUpdates() {
         assertTrue(updaterAvailability("1.2.0", installed = true, portable = false, forced = false, hasKeys = true) is UpdaterAvailability.On)
         // From source, the portable zip, a build with no key, or not installed.
@@ -516,6 +518,7 @@ class DesktopUpdatesTest {
     // but it can't run an installer: Flatpak updates it, and it says so,
     // even when forced.
     @Test
+    @Ignore("ter0music: never updates itself (Brand.SELF_UPDATE)")
     fun theFlatpakCopySaysFlatpakUpdatesIt() {
         assertEquals(UpdaterAvailability.Off(FLATPAK_UPDATES), updaterAvailability("1.12.0", installed = true, portable = false, forced = false, hasKeys = true, flatpak = true))
         assertEquals(UpdaterAvailability.Off(FLATPAK_UPDATES), updaterAvailability("1.12.0", installed = true, portable = false, forced = true, hasKeys = true, flatpak = true))
@@ -572,6 +575,7 @@ class DesktopUpdatesTest {
     // hand, or in a folder Octo can't write to, says why it doesn't. The
     // Flatpak and a build with no key still win.
     @Test
+    @Ignore("ter0music: never updates itself (Brand.SELF_UPDATE)")
     fun anAppImageUpdatesItselfWhereItCan() {
         val image = RunningAppImage(File(temp.root, "Octo.AppImage").apply { writeText("x") }, unpacked = false)
         fun on(appImage: RunningAppImage? = image, unpacked: Boolean = false, writable: Boolean = true, flatpak: Boolean = false, keys: Boolean = true) =

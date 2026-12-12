@@ -1,0 +1,23 @@
+package app.winters.octo.desktop.ter0
+
+// ter0music: the app's own name and id, kept in one place.
+// ter0music is a personal build based on Octo Player (GPL-3.0). "Octo" and its
+// logo belong to their owner, so nothing the user sees carries them.
+object Brand {
+    // What the window, tray, MPRIS and notifications show.
+    const val NAME = "ter0music"
+
+    // The credit on the About page. GPL-3.0 keeps the original notices.
+    const val CREDIT = "Based on Octo Player by Brandon Winters. Licensed under the GPL, version 3 or later."
+
+    // Folder names, the desktop entry, the MPRIS bus name and the client name
+    // Navidrome sees.
+    const val ID = "ter0music"
+
+    // ter0music never updates itself: new versions come from its own repo.
+    const val SELF_UPDATE = false
+
+    // Octo registers itself as a launcher and as the octo:// link handler.
+    // ter0music's package installs its own launcher, and needs no links.
+    const val REGISTER_DESKTOP_ENTRY = false
+}

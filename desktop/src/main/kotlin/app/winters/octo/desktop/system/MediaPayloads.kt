@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.player.RepeatMode
 import app.winters.octo.playback.FASTEST_SPEED
 import app.winters.octo.playback.SLOWEST_SPEED
@@ -57,7 +58,7 @@ fun nativePlaybackOf(now: NowPlaying?, positionMs: Long) = NativePlayback(
 
 // Linux: the MPRIS player's properties. Times are in microseconds there.
 object Mpris {
-    const val BUS_NAME = "org.mpris.MediaPlayer2.octo"
+    const val BUS_NAME = "org.mpris.MediaPlayer2." + Brand.ID
     const val OBJECT_PATH = "/org/mpris/MediaPlayer2"
     const val ROOT = "org.mpris.MediaPlayer2"
     const val PLAYER = "org.mpris.MediaPlayer2.Player"
@@ -134,7 +135,7 @@ object Mpris {
         "CanQuit" to true,
         "CanRaise" to true,
         "HasTrackList" to false,
-        "Identity" to "Octo",
+        "Identity" to Brand.NAME,
         // The launcher file Octo runs from: the packages' (package name, then
         // app name), or the Flatpak's id.
         "DesktopEntry" to linuxDesktopId(),

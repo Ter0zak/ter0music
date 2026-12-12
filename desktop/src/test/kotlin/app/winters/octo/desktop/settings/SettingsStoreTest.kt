@@ -152,10 +152,10 @@ class SettingsStoreTest {
         val mac = AppPlaces.forSystem(DesktopOs.Mac, { null }, "/Users/b")
         assertEquals(File("/Users/b", "Library/Application Support/Octo"), mac.config)
         val linux = AppPlaces.forSystem(DesktopOs.Linux, { null }, "/home/b")
-        assertEquals(File("/home/b/.config", "octo"), linux.config)
-        assertEquals(File("/home/b/.cache", "octo"), linux.cache)
+        assertEquals(File("/home/b/.config", "ter0music"), linux.config)
+        assertEquals(File("/home/b/.cache", "ter0music"), linux.cache)
         val xdg = AppPlaces.forSystem(DesktopOs.Linux, mapOf("XDG_CONFIG_HOME" to "/x/conf")::get, "/home/b")
-        assertEquals(File("/x/conf", "octo"), xdg.config)
+        assertEquals(File("/x/conf", "ter0music"), xdg.config)
         // OCTO_PROFILE_DIR puts everything in one folder of its own.
         val separate = AppPlaces.forSystem(DesktopOs.Windows, (env + ("OCTO_PROFILE_DIR" to "D:/octo-test"))::get, "C:/Users/b")
         assertEquals(File("D:/octo-test", "config"), separate.config)

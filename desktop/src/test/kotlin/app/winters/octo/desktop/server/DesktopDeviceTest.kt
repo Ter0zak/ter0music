@@ -39,10 +39,10 @@ class DesktopDeviceTest {
 
     @Test
     fun theUserAgentNamesVersionAndSystem() {
-        assertEquals("Octo/1.6.0 (Windows)", desktopUserAgent("1.6.0", DesktopOs.Windows))
-        assertEquals("Octo/1.6.0 (macOS)", desktopUserAgent("1.6.0", DesktopOs.Mac))
-        assertEquals("Octo/dev (Linux)", desktopUserAgent(null, DesktopOs.Linux))
-        assertEquals("Octo/dev (Linux)", desktopUserAgent(" ", DesktopOs.Linux))
+        assertEquals("ter0music/1.6.0 (Windows)", desktopUserAgent("1.6.0", DesktopOs.Windows))
+        assertEquals("ter0music/1.6.0 (macOS)", desktopUserAgent("1.6.0", DesktopOs.Mac))
+        assertEquals("ter0music/dev (Linux)", desktopUserAgent(null, DesktopOs.Linux))
+        assertEquals("ter0music/dev (Linux)", desktopUserAgent(" ", DesktopOs.Linux))
     }
 
     @Test
@@ -60,7 +60,7 @@ class DesktopDeviceTest {
                 other.answer("ping")
                 val settings = SettingsStore(file)
                 val security = ServerSecurity(settings) { DeviceIdentity(deviceId(settings), "Studio PC") }
-                val http = security.install(OkHttpClient.Builder().addInterceptor(userAgentOf("Octo/1.6.0 (Windows)"))).build()
+                val http = security.install(OkHttpClient.Builder().addInterceptor(userAgentOf("ter0music/1.6.0 (Windows)"))).build()
                 val accounts = Accounts(settings, SessionOnlySecrets(), http, security)
                 val done = accounts.signIn(own.address, "winters", "pw") as SignInOutcome.Done
                 // Once signed in, every call names the computer.
@@ -70,14 +70,14 @@ class DesktopDeviceTest {
                 assertEquals(settings.current.deviceId, mine.headers[DEVICE_ID_HEADER])
                 // The name goes percent-encoded, as any name may.
                 assertEquals("Studio%20PC", mine.headers[DEVICE_NAME_HEADER])
-                assertEquals("Octo/1.6.0 (Windows)", mine.headers["User-Agent"])
+                assertEquals("ter0music/1.6.0 (Windows)", mine.headers["User-Agent"])
 
                 http.newCall(Request.Builder().url(other.address.toHttpUrl().resolve("rest/ping")!!).build()).execute().close()
                 val elsewhere = other.calls.last()
                 assertNull(elsewhere.headers[DEVICE_ID_HEADER])
                 assertNull(elsewhere.headers[DEVICE_NAME_HEADER])
                 // The app's own name goes everywhere, as on the phone.
-                assertEquals("Octo/1.6.0 (Windows)", elsewhere.headers["User-Agent"])
+                assertEquals("ter0music/1.6.0 (Windows)", elsewhere.headers["User-Agent"])
                 // And the engine is given them for its own requests.
                 assertEquals("Studio%20PC", security.deviceHeaders()[DEVICE_NAME_HEADER])
                 assertEquals("Studio PC", security.deviceName())

@@ -57,7 +57,7 @@ class SettingsWindowsTest {
                 }
             }
         }
-        fun locked(): Frame? = java.awt.Window.getWindows().firstOrNull { it is Frame && it.title == "Octo" && it.isShowing } as Frame?
+        fun locked(): Frame? = java.awt.Window.getWindows().firstOrNull { it is Frame && it.title == "ter0music" && it.isShowing } as Frame?
         fun waitFor(what: () -> Boolean) {
             val until = System.currentTimeMillis() + 15_000
             while (!what() && start.isAlive && System.currentTimeMillis() < until) Thread.sleep(50)

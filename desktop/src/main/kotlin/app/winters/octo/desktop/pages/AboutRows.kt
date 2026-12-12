@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.diagnostics.crash.CrashRules
 
 import app.winters.octo.desktop.system.OctopusPainter
@@ -120,10 +121,13 @@ private fun AboutCard() {
             horizontalArrangement = Arrangement.spacedBy(Space.Xl),
         ) {
             Image(octopus, contentDescription = null, modifier = Modifier.size(FrameSize.OpeningMark / 2))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-                Txt("Octo", DesktopType.section, modifier = Modifier.alignByBaseline())
-                val version = appVersion()
-                Txt(if (version.first().isDigit()) "Version $version" else version, DesktopType.meta, OctoColors.TextMuted, Modifier.alignByBaseline())
+            Column(verticalArrangement = Arrangement.spacedBy(Space.Xxs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+                    Txt(Brand.NAME, DesktopType.section, modifier = Modifier.alignByBaseline())
+                    val version = appVersion()
+                    Txt(if (version.first().isDigit()) "Version $version" else version, DesktopType.meta, OctoColors.TextMuted, Modifier.alignByBaseline())
+                }
+                Txt(Brand.CREDIT, DesktopType.meta, OctoColors.TextMuted, maxLines = 2)
             }
         }
     }

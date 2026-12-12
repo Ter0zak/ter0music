@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.update
 
+import app.winters.octo.desktop.ter0.Brand
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ fun updaterAvailability(
     unpackedAppImage: Boolean = inUnpackedAppImageFolder(),
     replaceable: (File) -> Boolean = ::canReplaceAppImage,
 ): UpdaterAvailability {
+    if (!Brand.SELF_UPDATE) return UpdaterAvailability.Off("ter0music doesn't update itself. New versions come from its own repository.")
     val running = PlayerVersion.parse(version) ?: return UpdaterAvailability.Off("This is a development build, so it doesn't update itself.")
     // A Flatpak can't run an installer, and Flatpak itself keeps it up to date.
     if (flatpak) return UpdaterAvailability.Off(FLATPAK_UPDATES)

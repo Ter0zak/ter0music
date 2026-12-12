@@ -1,0 +1,56 @@
+# ter0music fork notes
+
+ter0music is a personal build of [Octo Player](https://github.com/winters27/octo-player)
+(GPL-3.0-or-later). This file lists every place ter0music changes Octo's code, so
+updates from upstream can be reviewed and merged with care.
+
+- Upstream remote: `upstream` (push disabled). Base: `desktop-v1.15.1`.
+- Our own code lives in `ter0/` packages; Octo's files get one-line hooks only.
+- Kotlin packages stay `app.winters.octo.*` (internal, never shown). The name,
+  icon, app id and MPRIS name the user sees are ter0music's, as Octo's
+  TRADEMARK.md asks of other builds.
+
+## Our files
+| File | What |
+|---|---|
+| `desktop/.../desktop/ter0/Brand.kt` | Name, id, About credit, switches (no self-update, no desktop-entry registration) |
+| `desktop/.../desktop/ter0/Ter0Icon.kt` | Draws ter0music's icon in place of the octopus |
+| `desktop/.../desktop/ter0/Ter0Window.kt` | Sets the X11 window class to `ter0music` (KDE task manager) |
+| `desktop-design/.../design/ter0/Ter0Words.kt` | Shows "ter0music" for the word "Octo" in on-screen text |
+| `desktop/icons/ter0music.svg`, `.png`; `desktop/src/main/resources/ter0music-*.svg` | Icon artwork (original) |
+
+## Hooks in Octo's files (one line each unless noted)
+| File | Change |
+|---|---|
+| `Main.kt` | Window title `Brand.NAME`; `Ter0Window.setClassName()` first thing in `main()` |
+| `system/MediaPayloads.kt` | MPRIS bus name and Identity from `Brand` |
+| `system/MiniPlayer.kt`, `ui/SettingsLocked.kt` | Window titles |
+| `system/LinuxDesktop.kt` | Notification app name |
+| `system/LinkRegistration.kt` | Desktop entry name `ter0music.desktop` |
+| `system/SystemIntegration.kt` | Linux desktop-entry and `octo://` registration off (`Brand.REGISTER_DESKTOP_ENTRY`) |
+| `system/OctopusArt.kt` | `drawSquare` / `drawOctopus` call `Ter0Icon` first |
+| `settings/Places.kt` | Linux folders `~/.config/ter0music`, `~/.cache/ter0music` |
+| `server/DesktopDevice.kt` | User agent `ter0music/<version>` |
+| `update/DesktopUpdates.kt` | Self-updater always off (`Brand.SELF_UPDATE`) |
+| `pages/AboutRows.kt` | About card: ter0music name and the Octo Player credit (a few lines) |
+| `desktop-design/.../Basics.kt` (`Txt`), `Tooltips.kt` (`CutTxt`) | Text passes through `ter0Words` |
+| `subsonic/.../SubsonicClient.kt`, `Family.kt` | Client name Navidrome sees: `ter0music` |
+| `gradle.properties` | Octo's Discord app id removed |
+| `desktop/build.gradle.kts` | `brandName`; Linux package/folder/icon names; `--add-opens` for the window class; tests run with `ter0.upstreamLook=true` |
+
+## Tests
+- Tests run with `ter0.upstreamLook=true`, which turns off the word swap and the
+  icon, so Octo's tests keep checking Octo's own look.
+- Updated for our names: DesktopDeviceTest, SettingsStoreTest, LinkRegistrationTest,
+  MprisObjectTest, PackagingGuardsTest, SettingsWindowsTest, FamilyWebTest (subsonic).
+- Skipped with a reason: three DesktopUpdatesTest cases (no self-updates).
+- **Known to fail on this machine on untouched Octo too** (fonts and graphics
+  differ from upstream's machines; not caused by ter0music):
+  - `ContrastTest.theFullPlayerReadsOverAYellowWash`
+  - `SignInLayoutTest.anErrorNotesMarkSitsOnItsWordsAtEveryTextSize`
+  - `DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted`
+  - `TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals`
+
+## Merging from upstream
+Review the new `desktop-v*` tag, then merge or cherry-pick. Conflicts should only
+touch the hook lines above; re-apply them, then build and run the tests.

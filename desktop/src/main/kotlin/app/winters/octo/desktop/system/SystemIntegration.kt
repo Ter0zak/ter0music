@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.library.LibraryState
 import app.winters.octo.desktop.pages.openFamilyLink
 import app.winters.octo.server.READ_FAILED_TITLE
@@ -207,7 +208,7 @@ class SystemIntegration(
             app.scope.launch(Dispatchers.IO) {
                 when (os) {
                     DesktopOs.Windows -> registerLinksOnWindows(program)
-                    DesktopOs.Linux -> registerWithLinuxDesktop(program, linuxApplicationsFolder())
+                    DesktopOs.Linux -> if (Brand.REGISTER_DESKTOP_ENTRY) registerWithLinuxDesktop(program, linuxApplicationsFolder()) else false
                     DesktopOs.Mac -> Unit
                 }
             }
