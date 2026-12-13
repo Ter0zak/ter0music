@@ -3,6 +3,17 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.2
+
+- Stats shows each artist, album and song's own play count on Last.fm
+  and ListenBrainz. The overall total stays at the top.
+- Last.fm charts can find more music you own when MusicBrainz IDs
+  differ. They check names and credits after ID matching and ignore
+  composer-only duplicates when identifying a performer.
+- Playlist names show spaces in place of underscores throughout Home,
+  the sidebar, search and playlist pages. Monthly folders still use
+  the original dates. Names on your server stay unchanged.
+
 ## 1.3.1
 
 - Search Settings for “name” or “welcome” to change your Home greeting.

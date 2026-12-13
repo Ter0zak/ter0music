@@ -243,6 +243,11 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
+### 1.3.2
+- Existing hooks only. `ter0/Charts.kt` uses row counts and accepts
+  a Last.fm-only fallback from `ter0/LastFm.kt`. `YearFolders.shown`
+  formats separators after date handling.
+
 ### 1.3.1
 - `library/LibraryStore.kt` gives each `LibraryIndex` a lazy `ChartLibrary`
   shared by Home and Stats when remote listening history is enabled.
