@@ -49,6 +49,7 @@ import app.winters.octo.desktop.sound.SoundController
 import app.winters.octo.desktop.ui.ChoiceButton
 import app.winters.octo.desktop.ui.windowRect
 import app.winters.octo.playback.BetweenSongs
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.playback.FadeCurve
 import app.winters.octo.playback.LONGEST_CROSSFADE_SECONDS
 import app.winters.octo.playback.SHORTEST_CROSSFADE_SECONDS
@@ -209,7 +210,7 @@ internal enum class UnderBetweenSongs(val id: String, val choice: BetweenSongs) 
 // What each choice does, as the row under the choice says it.
 internal val BetweenSongs.choiceDetail: String
     get() = when (this) {
-        BetweenSongs.Gapless -> "Each song plays straight into the next."
+        BetweenSongs.Gapless -> if (Brand.PLAIN_PLAYBACK) "Gapless playback keeps the silence in each recording. Songs play in full without added pauses or overlap." else "Each song plays straight into the next."
         BetweenSongs.Crossfade -> "Each song fades into the next over the length you set."
         BetweenSongs.Automix -> "Songs blend where they meet best, on the beat when they can."
     }
@@ -246,6 +247,7 @@ private fun BetweenSongsRows(app: AppState, playback: PlaybackPrefs) {
 @Composable
 private fun BetweenSongsChoice(choice: BetweenSongs, onPick: (BetweenSongs) -> Unit) {
     val choices = BetweenSongs.entries
+    val label: (BetweenSongs) -> String = { if (Brand.PLAIN_PLAYBACK && it == BetweenSongs.Gapless) "Normal" else it.name }
     Column(
         Modifier
             .settingsRow(BETWEEN_SONGS, stable = BETWEEN_SONGS_CHOICE_STABLE, id = BETWEEN_SONGS_CHOICE)
@@ -257,8 +259,8 @@ private fun BetweenSongsChoice(choice: BetweenSongs, onPick: (BetweenSongs) -> U
         verticalArrangement = Arrangement.spacedBy(Space.Xs),
     ) {
         FitOrElse(
-            { GlazeSegments(choices, choice, { it.name }, onPick) },
-            { ChoiceButton(choices, choice, { it.name }, onPick, title = BETWEEN_SONGS) },
+            { GlazeSegments(choices, choice, label, onPick) },
+            { ChoiceButton(choices, choice, label, onPick, title = BETWEEN_SONGS) },
         )
         Txt(choice.choiceDetail, DesktopType.meta, OctoColors.TextMuted, maxLines = Int.MAX_VALUE)
     }

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.CoverPlayTarget
+
 import app.winters.octo.desktop.ter0.coverScale
 import app.winters.octo.desktop.ter0.ArtistShapes
 import app.winters.octo.design.TitleAndActions
@@ -387,6 +389,7 @@ fun MediaCard(
     picture: (@Composable (Modifier, Shape) -> Unit)? = null,
     // A quiet third line, like how much of an album found online the library holds.
     note: String? = null,
+    onPlayCover: (() -> Unit)? = null,
 ) {
     val shape = if (round) ArtistShapes.card else RoundedCornerShape(8.dp)
     val pointer = LocalPointer.current
@@ -401,7 +404,7 @@ fun MediaCard(
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box {
+        CoverPlayTarget(title, shape, onPlayCover) {
             if (picture != null) {
                 picture(Modifier.fillMaxWidth().aspectRatio(1f), shape)
             } else {

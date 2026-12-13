@@ -865,14 +865,16 @@ private fun ColumnScope.QueueOptions(app: AppState, close: () -> Unit) {
 
 // A small form for naming the playlist the queue is saved as, in the
 // middle of the window, like the sidebar's New playlist.
-private fun saveQueueForm(app: AppState) {
+private fun saveQueueForm(app: AppState) = savePlaylistForm(app, "", app::saveQueueAsPlaylist)
+
+internal fun savePlaylistForm(app: AppState, initial: String, onSave: (String) -> Unit) {
     app.popups.showCentred { close ->
-        var name by remember { mutableStateOf("") }
+        var name by remember { mutableStateOf(initial) }
         MenuTitle("Save as playlist")
         PopupPadding {
             val save = {
                 if (name.isNotBlank()) {
-                    app.saveQueueAsPlaylist(name)
+                    onSave(name)
                     close()
                 }
             }

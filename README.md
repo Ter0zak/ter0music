@@ -48,12 +48,11 @@ are made-up test art.</sub>
   uploaded covers, and live lists saved to Navidrome as smart playlists.
 - **Stats, as reviews**: the last 7 days, any month, any year or all time,
   each with its top artist, album and song and a bar per day or month,
-  from Navidrome and this computer, or from your Last.fm profile (read
-  only, with your own free API key).
+  from Navidrome and this computer, Last.fm or ListenBrainz.
 - **Lyrics**: synced word by word, with a romanized line under Korean,
   Japanese (kanji included) and Chinese (pinyin) lyrics.
 - **AudioMuse-AI** (through its Navidrome plugin): Your mixes on Home (a
-  Daily mix and one per favourite artist), Sonic mix, song paths between
+  Daily Mix, Discover Mix, Rediscover Mix and artist mixes), Sonic Mix, song paths between
   two songs, and "Sounds like" in the Info panel.
 - **Downloads**: keep songs, albums and playlists on the computer; they
   play without a connection (the Downloaded page lists them).
@@ -62,7 +61,50 @@ are made-up test art.</sub>
 - **Discord status**, MPRIS media controls (KDE's media widget), a tray
   icon, a quality badge (hi-res / CD / lossy), ReplayGain, gapless playback,
   crossfade and an equalizer.
-- Scrobbling goes through Navidrome (and from there to Last.fm).
+- Navidrome handles scrobbling. Normal playback keeps the silence in
+  the recordings and adds no pauses or overlap.
+
+## Your mixes and listening history
+
+Click the cover to open and play, or the name to browse. A mix can be
+filtered, shuffled, refreshed or saved as a regular Navidrome playlist.
+Right-click a track and choose **Why this song?** to see how it got in.
+
+Home picks starting tracks daily. It adds up Navidrome plays across
+each recording artist’s songs, keeps three leading artists visible and
+rotates through the rest of up to 36 artists. Recent listens and profile
+favourites help choose those artists. Home fetches AudioMuse matches
+when you open a mix. A heart adds 10% to a song’s score. Star ratings
+adjust it by up to 6% either way. Unrated is neutral. Mixes filter out
+instrumental genres and common instrumental version titles, including
+when a match is missing tags that appear in the library.
+
+Discover looks for songs with at most two plays outside your recent
+listening. Rediscover picks songs you played before whose last Navidrome
+play was over 30 days ago. These cards need eligible songs in the library.
+
+In **Settings → Plays and sync**, enter a public Last.fm username and API
+key or a public ListenBrainz username, or configure both. Leave the
+ListenBrainz field blank to disable it. Both integrations are read-only.
+Stats shows the last seven days, calendar months, calendar years and
+all time. It matches MusicBrainz IDs first and keeps unmatched listens
+in the charts. Listening time on remote profiles is an estimate.
+ListenBrainz calendar reviews page through the actual listens, so an
+older year can take longer. Reviews stay in memory for five minutes, or
+up to a day for completed periods. Navidrome’s all-time totals cover
+all devices. Its dated reviews use the play log on this computer.
+
+**Settings → Home → Your mixes** lets you choose a listening history
+source independently. Automatic tries the configured Last.fm profile
+first, otherwise ListenBrainz, otherwise Navidrome. Recent listening
+covers 14 days. Last.fm also supplies its top artists from the past year.
+When a profile is unavailable, the app can still use the library and
+local history. Counts from overlapping sources are never added together.
+
+Artist photos are on by default. The app sends artist MusicBrainz IDs
+to TheAudioDB to look up photos. It rotates available photos daily and
+falls back to covers from your library. Turn off **Artist photos** to
+keep the artwork local.
 
 ## Install
 

@@ -596,5 +596,6 @@ private fun ImageComposeScene.pxHeight(): Int = constraints.maxHeight
 // The node showing exactly this text.
 private fun findText(node: SemanticsNode, text: String): SemanticsNode? {
     if (node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } == text) return node
+    if (node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(text) == true) return node
     return node.children.firstNotNullOfOrNull { findText(it, text) }
 }

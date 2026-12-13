@@ -16,6 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.layout.BoxScope
+import app.winters.octo.desktop.nav.Page
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -26,7 +30,6 @@ import app.winters.octo.design.MenuRow
 import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.MenuTitle
 import app.winters.octo.design.OctoIcons
-import app.winters.octo.design.OctoTooltip
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.playlistSongs
 import app.winters.octo.desktop.nav.SettingsKey
@@ -122,27 +125,42 @@ fun SidebarCard() {
 // still opens it), with a play sign over the cover under the pointer.
 @Composable
 fun PlayableCover(app: AppState, playlist: Playlist, enabled: Boolean, cover: @Composable () -> Unit) {
-    if (!enabled) return cover()
+    CoverPlayTarget(playlist.name, Corner.ArtSShape, if (enabled) ({ app.openPlaying(Page.Playlist(playlist.id), playlist.name) }) else null) { cover() }
+}
+
+// The caption stays a normal link. Only the nested image starts playback.
+@Composable
+fun CoverPlayTarget(name: String, shape: Shape, play: (() -> Unit)?, content: @Composable BoxScope.() -> Unit) {
+    if (play == null || !Brand.HOME_MIXES) return Box(content = content)
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    OctoTooltip("Play") {
-        Box(
-            Modifier
-                .hoverable(hover)
-                .clickable(role = Role.Button) {
-                    app.scope.launch {
-                        val songs = runCatching { app.playlistSongs(playlist.id) }.getOrDefault(emptyList())
-                        if (songs.isNotEmpty()) app.play(songs, source = playlist.name)
-                    }
-                }
-                .semantics { contentDescription = "Play ${playlist.name}" },
-            contentAlignment = Alignment.Center,
-        ) {
-            cover()
-            if (hovered) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.5f), Corner.ArtSShape))
-                Glyph(OctoIcons.Play, size = IconSize.Table, tint = Color.White)
-            }
+    Box(Modifier.hoverable(hover).clickable(role = Role.Button, onClickLabel = "Play and open $name", onClick = play)
+        .semantics { contentDescription = "Play and open $name" }, contentAlignment = Alignment.Center) {
+        content()
+        if (hovered) {
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.5f), shape))
+            Glyph(OctoIcons.Play, size = IconSize.Transport, tint = Color.White)
         }
+    }
+}
+
+fun AppState.openPlaying(page: Page, title: String) {
+    navigator.go(page)
+    val visit = navigator.current
+    val account = connection
+    scope.launch {
+        val songs = try {
+            when (page) {
+                is Page.Album -> albumSongs(page.id)
+                is Page.Playlist -> playlistSongs(page.id)
+                else -> return@launch
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (navigator.current != visit || account !== connection) return@launch
+        if (songs.isEmpty()) notice = "Couldn’t play $title." else play(songs, source = title)
     }
 }

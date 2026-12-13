@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.LISTEN_BRAINZ_CARD
 import app.winters.octo.desktop.ter0.LAST_FM_CARD
 import app.winters.octo.desktop.ter0.OCTO_EXTRAS
 import app.winters.octo.desktop.ter0.COVER_SIZE
@@ -162,8 +163,8 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         card(
             BETWEEN_SONGS,
             id = BETWEEN_SONGS_CARD,
-            keywords = listOf("crossfade", "gapless", "automix", "blend", "mix", "transition", "dj", "smart transitions", "between songs", "fade", "gap", "beat", "outro"),
-            summary = "Gapless, Crossfade or Automix",
+            keywords = listOf("normal", "crossfade", "gapless", "automix", "blend", "mix", "transition", "dj", "smart transitions", "between songs", "fade", "gap", "beat", "outro"),
+            summary = if (Brand.PLAIN_PLAYBACK) "Normal (gapless), Crossfade or Automix" else "Gapless, Crossfade or Automix",
             needs = EngineOnly,
         ) {
             row("Length", listOf("fade", "seconds", "duration", "crossfade length", "longest blend", "gap"), "How many seconds a crossfade lasts", id = UnderBetweenSongs.Length.id)
@@ -299,6 +300,9 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         }
     }
     if (Brand.STATS_PAGE) page(SettingsKey.Listening) {
+        card(LISTEN_BRAINZ_CARD, keywords = listOf("listenbrainz", "musicbrainz", "stats", "history", "reviews")) {
+            row("ListenBrainz username", listOf("listenbrainz", "profile"), "Read a public profile in Stats and mixes")
+        }
         card(LAST_FM_CARD, keywords = listOf("last.fm", "lastfm", "api key", "stats", "scrobbles", "year in review")) {
             row("Last.fm username", listOf("last.fm", "lastfm", "profile", "username"), "For the Stats page's Last.fm view")
             row("Last.fm API key", listOf("api key", "last.fm", "lastfm"), "Only the public key; nothing is written to Last.fm")
@@ -339,6 +343,12 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
         }
     }
     page(SettingsKey.Home) {
+        if (Brand.HOME_MIXES) {
+            card("Your mixes", keywords = listOf("mixes", "audiomuse", "listenbrainz", "last.fm", "rotation")) {
+                row("Listening history", listOf("mixes", "source", "history"), "Choose the history used for mixes")
+                row("Artist photos", listOf("photos", "artwork", "theaudiodb"), "Look up artist photos by MusicBrainz ID")
+            }
+        }
         card("Shelves", keywords = listOf("home", "shelves", "sections", "order", "rearrange", "reorder", "move", "hide", "show", "layout", "customize", "edit home", "reset"), summary = "The order of Home's shelves, and which ones show") {
             row(HOME_SECTIONS_TITLE, listOf("home", "shelves", "sections", "order", "rearrange", "reorder", "hide", "show", "layout", "customize", "edit home"), "The order of Home's shelves, and which ones show")
         }

@@ -19,6 +19,9 @@ import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import mockwebserver3.MockResponse
+import mockwebserver3.Dispatcher
+import mockwebserver3.RecordedRequest
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -46,23 +49,30 @@ class OneOneTest {
     }
 
     @Test
-    fun lastFmIsAskedReadOnlyAndItsErrorsAreSaid() {
+    fun lastFmIsAskedReadOnlyAndItsErrorsAreSaid() = runBlocking {
         MockWebServer().use { server ->
             server.start()
             val lfm = LastFm(OkHttpClient(), "ter0zak", "k3y", server.url("/2.0/").toString())
-            server.enqueue(MockResponse.Builder().body("""{"topartists":{"artist":[{"name":"STAYC","playcount":"10"}],"@attr":{"total":"259"}}}""").build())
-            server.enqueue(MockResponse.Builder().body("""{"topalbums":{"album":[]}}""").build())
-            server.enqueue(MockResponse.Builder().body("""{"toptracks":{"track":[],"@attr":{"total":"3372"}}}""").build())
-            server.enqueue(MockResponse.Builder().body("""{"user":{"playcount":"53500"}}""").build())
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val body = when (request.url.queryParameter("method")) {
+                        "user.gettopartists" -> """{"topartists":{"artist":[{"name":"STAYC","playcount":"10"}],"@attr":{"total":"259"}}}"""
+                        "user.gettopalbums" -> """{"topalbums":{"album":[]}}"""
+                        "user.gettoptracks" -> """{"toptracks":{"track":[],"@attr":{"total":"3372"}}}"""
+                        else -> if (request.url.queryParameter("format") == "json" && request.url.queryParameter("invalid") == null)
+                            """{"user":{"playcount":"53500"}}""" else """{"error":10,"message":"Invalid API key"}"""
+                    }
+                    return MockResponse.Builder().code(if (request.url.queryParameter("invalid") == null) 200 else 403).body(body).build()
+                }
+            }
             val view = lastFmStats(lfm, null, index)
             assertEquals(53500L, view.plays)
             assertEquals(259, view.artists)
-            val first = server.takeRequest()
-            assertEquals("user.gettopartists", first.url.queryParameter("method"))
+            val reads = List(4) { server.takeRequest() }
+            assertTrue(reads.all { it.method == "GET" && it.url.queryParameter("sk") == null })
+            val first = reads.single { it.url.queryParameter("method") == "user.gettopartists" }
             assertEquals("overall", first.url.queryParameter("period"))
-            assertNull(first.url.queryParameter("sk"))
-            server.enqueue(MockResponse.Builder().code(403).body("""{"error":10,"message":"Invalid API key"}""").build())
-            val error = runCatching { lfm.call("user.getinfo") }.exceptionOrNull()
+            val error = runCatching { lfm.call("user.getinfo", mapOf("invalid" to "1")) }.exceptionOrNull()
             assertEquals("Last.fm: Invalid API key", error?.message)
         }
     }

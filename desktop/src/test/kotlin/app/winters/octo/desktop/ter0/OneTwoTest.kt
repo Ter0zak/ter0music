@@ -30,10 +30,9 @@ class OneTwoTest {
         val now = 1_000_000_000_000L
         val log = listOf(LoggedPlay(now - 1000, 1, LoggedSong("b1", "B1")), LoggedPlay(now - 2000, 1, LoggedSong("b1", "B1")))
         val mixes = mixesOf(index, log, now)
-        assertEquals(listOf("Daily mix", "Y mix", "X mix"), mixes.map { it.title })
+        assertEquals(listOf("Daily Mix", "X Mix", "Y Mix"), mixes.map { it.title })
         assertEquals("b1", mixes[0].seeds.first().id)
-        assertEquals("cx", mixes[2].coverArt)
-        val mixed = interleave(listOf(songs[0]), listOf(listOf(songs[1], songs[2]), listOf(songs[2], Song("c", "C"))), size = 4)
-        assertEquals(listOf("a1", "a2", "b1", "c"), mixed.map { it.id })
+        assertEquals("cx", mixes[1].coverArt)
+        assertEquals(listOf("a1", "a2"), mixes[1].seeds.map { it.id })
     }
 }

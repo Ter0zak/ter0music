@@ -1,5 +1,8 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.ChartCache
+import app.winters.octo.desktop.ter0.MixStore
+
 import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.animated.AnimatedArtSetting
 import app.winters.octo.desktop.animated.AnimatedArtModel
@@ -675,6 +678,8 @@ class AppState(
 
     // Plays reach the server and this computer's play log; the queue is
     // kept on disk and on the server.
+    internal val chartCache = ChartCache()
+    internal val mixStore = MixStore()
     val plays = PlayReporter(player, settings, { connection }, listeningRoot, scope)
     val queueKeeper = QueueKeeper(player, scope)
     val queueSync = ServerQueueSync(player, settings, { connection }, scope)
@@ -1274,6 +1279,8 @@ class AppState(
             signInForm = form
             connection = null
             library = null
+            chartCache.clear()
+            mixStore.clear()
             fetches = null
             upgrades = null
             downloads = null

@@ -139,6 +139,9 @@ object Ter0Settings {
         // user's own API key, kept here and nowhere else.
         val lastFmUser: String = "",
         val lastFmKey: String = "",
+        val listenBrainzUser: String = "",
+        val mixPhotos: Boolean = true,
+        val mixHistory: MixHistory = MixHistory.Auto,
         val statsSource: StatsSource = StatsSource.Library,
     )
 
@@ -157,6 +160,7 @@ object Ter0Settings {
     // `id` (dropped where it gives null); the look stays as it is here.
     fun restore(from: JsonElement, id: (String) -> String?) {
         val read = runCatching { json.decodeFromJsonElement(Saved.serializer(), from) }.getOrNull() ?: return
+        profileVersion++
         saved = read.copy(playlistOrder = read.playlistOrder.mapNotNull(id), look = saved.look)
         save()
     }
@@ -223,11 +227,35 @@ object Ter0Settings {
 
     val octoExtras: Boolean get() = saved.octoExtras
 
+    internal var profileVersion by mutableStateOf(0L)
+        private set
+
     val lastFmUser: String get() = saved.lastFmUser
     val lastFmKey: String get() = saved.lastFmKey
+    val listenBrainzUser: String get() = saved.listenBrainzUser
+    val mixPhotos: Boolean get() = saved.mixPhotos
+    val mixHistory: MixHistory get() = saved.mixHistory
+
+    fun listenBrainz(user: String) {
+        profileVersion++
+        saved = saved.copy(listenBrainzUser = user)
+        save()
+    }
+
+    fun mixHistory(choice: MixHistory) {
+        saved = saved.copy(mixHistory = choice)
+        save()
+    }
+
+    fun mixPhotos(on: Boolean) {
+        saved = saved.copy(mixPhotos = on)
+        save()
+    }
+
     val statsSource: StatsSource get() = saved.statsSource
 
     fun lastFm(user: String = saved.lastFmUser, key: String = saved.lastFmKey) {
+        profileVersion++
         saved = saved.copy(lastFmUser = user, lastFmKey = key)
         save()
     }

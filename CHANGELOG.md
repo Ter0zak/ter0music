@@ -3,6 +3,26 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.0
+
+- Open a mix to see the songs, filter them, shuffle, refresh or save a
+  copy as a Navidrome playlist. Right-click a song for “Why this song?”
+- Click a mix, album or playlist cover to open it and start playing.
+  Click the name to look inside without changing your queue.
+- Daily Mix, Discover Mix, Rediscover Mix and rotating artist mixes fill
+  the width of Home. See all opens the rest. Mixes skip instrumentals
+  and give likes and ratings a small say.
+- Home has a new greeting, playlist-style gradients and rotating artist
+  photos. Choose the history source or turn off TheAudioDB photos in
+  Settings → Home → Your mixes.
+- Add a public ListenBrainz username in Settings → Plays and sync for
+  charts and calendar reviews. Stats keep songs outside your library and
+  use MusicBrainz IDs to tell artists apart. Navidrome handles scrobbling.
+- Last.fm reviews can load several parts together. Returning to a recent
+  review reuses the results.
+- Normal in Between songs means gapless playback. It keeps recorded
+  silence intact. Existing playback choices are preserved.
+
 ## 1.2.5
 
 - Tray → Restart opens the player again. Updates use the same restart

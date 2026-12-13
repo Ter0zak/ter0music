@@ -52,6 +52,14 @@ import app.winters.octo.desktop.pages.SettingRow
 import app.winters.octo.desktop.pages.SettingsCard
 import app.winters.octo.subsonic.Album
 import java.time.LocalDateTime
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.text.style.TextOverflow
 
 // Home's title, Sonor's way: a greeting by the time of day with the
 // listener's name (theirs from Settings, else their Navidrome account),
@@ -73,12 +81,25 @@ fun greeting(name: String?, now: LocalDateTime = LocalDateTime.now()): String {
 
 fun greetingName(app: AppState): String? = Ter0Settings.greetingName.ifBlank { app.connection?.client?.username.orEmpty() }.takeIf(String::isNotBlank)
 
-private val GreetingType = DesktopType.pageTitle.copy(fontSize = 40.sp, fontWeight = FontWeight.Bold)
+private val GreetingType by lazy {
+    val bytes = Brand::class.java.getResourceAsStream("/octo-fonts/outfit.ttf")!!.use { it.readBytes() }
+    DesktopType.pageTitle.copy(fontFamily = FontFamily(Font("Outfit Bold", bytes, FontWeight.Bold)),
+        fontSize = 42.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+}
 
 @Composable
 fun GreetingTitle(app: AppState, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalAlignment = Alignment.CenterVertically) {
-        Txt(greeting(greetingName(app)), GreetingType, OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 1)
+        val name = greetingName(app)?.trim().orEmpty()
+        val message = greeting(name)
+        val accent = OctoColors.Accent
+        val title = buildAnnotatedString {
+            append(message)
+            val at = message.lastIndexOf(name)
+            if (name.isNotEmpty() && at >= 0) addStyle(SpanStyle(color = accent), at, at + name.length)
+        }
+        BasicText(title, Modifier.weight(1f).semantics { heading() }, style = GreetingType.copy(color = OctoColors.TextPrimary),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing()
     }
 }
@@ -105,14 +126,14 @@ fun tilePlaylists(playlists: List<Playlist>, played: List<String>, count: Int = 
 @Composable
 fun QuickTiles(app: AppState, albums: List<Album>) {
     val lists = tilePlaylists(app.playlists, Ter0Settings.playedPlaylists)
-    val rows = listOf(albums.take(4).map { a -> Tile(a.name, { m, sh -> Cover(a.coverArt, m, shape = sh, placeholder = OctoIcons.Album) }) { app.navigator.go(Page.Album(a.id)) } },
-        lists.map { p -> Tile(YearFolders.shown(p.name), { m, sh -> PlaylistPicture(app, p, m, sh) }) { app.navigator.go(Page.Playlist(p.id)) } })
+    val rows = listOf(albums.take(4).map { a -> Tile(a.name, Page.Album(a.id), { m, sh -> Cover(a.coverArt, m, shape = sh, placeholder = OctoIcons.Album) }) { app.navigator.go(Page.Album(a.id)) } },
+        lists.map { p -> Tile(YearFolders.shown(p.name), Page.Playlist(p.id), { m, sh -> PlaylistPicture(app, p, m, sh) }) { app.navigator.go(Page.Playlist(p.id)) } })
         .filter { it.isNotEmpty() }
     if (rows.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(bottom = Space.Xl), verticalArrangement = Arrangement.spacedBy(Space.M)) {
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-                row.forEach { tile -> QuickTile(tile, Modifier.weight(1f)) }
+                row.forEach { tile -> QuickTile(app, tile, Modifier.weight(1f)) }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -156,10 +177,10 @@ fun ResumeRow(app: AppState, offer: ResumeOffer) {
     }
 }
 
-private class Tile(val title: String, val picture: @Composable (Modifier, Shape) -> Unit, val open: () -> Unit)
+private class Tile(val title: String, val page: Page, val picture: @Composable (Modifier, Shape) -> Unit, val open: () -> Unit)
 
 @Composable
-private fun QuickTile(tile: Tile, modifier: Modifier) {
+private fun QuickTile(app: AppState, tile: Tile, modifier: Modifier) {
     Row(
         modifier
             .height(56.dp)
@@ -168,7 +189,7 @@ private fun QuickTile(tile: Tile, modifier: Modifier) {
             .clickable(role = Role.Button, onClick = tile.open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        tile.picture(Modifier.size(56.dp), TileArt)
+        CoverPlayTarget(tile.title, TileArt, { app.openPlaying(tile.page, tile.title) }) { tile.picture(Modifier.size(56.dp), TileArt) }
         Spacer(Modifier.width(Space.M))
         CutTxt(tile.title, DesktopType.emphasis, OctoColors.TextPrimary, Modifier.weight(1f).padding(end = Space.M))
     }

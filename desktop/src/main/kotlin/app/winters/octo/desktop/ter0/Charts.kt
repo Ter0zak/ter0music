@@ -1,0 +1,170 @@
+package app.winters.octo.desktop.ter0
+
+import app.winters.octo.catalog.searchKey
+import app.winters.octo.desktop.library.LibraryIndex
+import app.winters.octo.desktop.nav.Page
+import app.winters.octo.subsonic.Album
+import app.winters.octo.subsonic.Artist
+import app.winters.octo.subsonic.Song
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.Response
+
+// Keep the profile's rows even when they cannot be played here. An artist, a
+// release and a recording have different MusicBrainz IDs.
+data class ChartEntry(
+    val name: String, val artist: String, val plays: Long, val url: String? = null,
+    val mbid: String? = null, val artistIds: List<String> = emptyList(), val releaseId: String? = null,
+)
+
+internal fun String?.identifier() = this?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+internal fun chartArtistNames(index: LibraryIndex): Map<String, String> {
+    val repeated = index.artists.groupingBy { searchKey(it.name) }.eachCount()
+    return index.artists.associate {
+        val suffix = it.musicBrainzId.identifier()?.takeIf { _ -> repeated.getValue(searchKey(it.name)) > 1 }
+        it.id to if (suffix == null) it.name else "${it.name} · ${suffix.take(8)}"
+    }
+}
+
+internal class ChartLibrary(index: LibraryIndex) {
+    private val artists = index.artists.associateBy { it.id }
+    private val artistsById = index.artists.groupBy { it.musicBrainzId.identifier() }
+    private val artistsByName = index.artists.groupBy { searchKey(it.name) }
+    private val albumsById = index.albums.groupBy { it.musicBrainzId.identifier() }
+    private val albumsByName = index.albums.groupBy { searchKey(it.name) }
+    private val releases = index.albums.associate { it.id to it.musicBrainzId.identifier() }
+    private val songsById = index.songs.groupBy { it.musicBrainzId.identifier() }
+    private val songsByTitle = index.songs.groupBy { searchKey(it.title) }
+
+    fun artist(e: ChartEntry): Artist? {
+        val id = e.mbid.identifier()
+        if (id != null) artistsById[id]?.firstOrNull()?.let { return it }
+        return artistsByName[searchKey(e.name)]?.singleOrNull()?.takeIf { id == null || it.musicBrainzId.identifier() == null }
+    }
+
+    private fun agrees(e: ChartEntry, credit: String?, ids: List<String>, names: List<String>): Boolean {
+        val known = ids.distinct().mapNotNull { artists[it]?.musicBrainzId.identifier() }
+        if (known.isNotEmpty() && e.artistIds.isNotEmpty()) return e.artistIds.any { it.identifier() in known }
+        val name = searchKey(e.artist)
+        if (name.isBlank() || artistsByName[name].orEmpty().size > 1) return false
+        return searchKey(credit.orEmpty()) == name || names.any { searchKey(it) == name }
+    }
+
+    fun song(e: ChartEntry): Song? {
+        val id = e.mbid.identifier()
+        val release = e.releaseId.identifier()
+        val exact = id?.let(songsById::get)
+        if (!exact.isNullOrEmpty()) return exact.firstOrNull { release != null && releases[it.albumId] == release } ?: exact.first()
+        val candidates = songsByTitle[searchKey(e.name)].orEmpty().filter { song ->
+            (id == null || song.musicBrainzId.identifier() == null) &&
+                agrees(e, song.artist, listOfNotNull(song.artistId) + song.artists.map { it.id },
+                    song.artists.map { it.name } + listOfNotNull(song.displayArtist))
+        }
+        return candidates.firstOrNull { release != null && releases[it.albumId] == release }
+            ?: candidates.takeIf { rows -> rows.mapNotNull { it.musicBrainzId.identifier() }.distinct().size <= 1 }?.firstOrNull()
+    }
+
+    fun album(e: ChartEntry): Album? {
+        val id = e.mbid.identifier()
+        if (id != null) albumsById[id]?.firstOrNull()?.let { return it }
+        return albumsByName[searchKey(e.name)]?.filter { album ->
+            (id == null || album.musicBrainzId.identifier() == null) &&
+                agrees(e, album.artist, listOfNotNull(album.artistId) + album.artists.map { it.id },
+                    album.artists.map { it.name } + listOfNotNull(album.displayArtist))
+        }?.singleOrNull()
+    }
+}
+
+internal fun chartView(
+    artists: List<ChartEntry>, albums: List<ChartEntry>, tracks: List<ChartEntry>, plays: Long,
+    songCount: Long?, artistCount: Long?, index: LibraryIndex, count: Int = 50,
+): StatsView {
+    val library = ChartLibrary(index)
+    val repeated = artists.groupingBy { searchKey(it.name) }.eachCount()
+    fun ChartEntry.label(here: Boolean, credit: String? = artist) =
+        listOfNotNull(credit?.takeIf { it.isNotBlank() }, if (plays == 1L) "1 play" else "%,d plays".format(plays),
+            if (here) null else "Outside library").joinToString(" · ")
+    val average = index.songs.map { it.duration }.filter { it > 0 }.average().takeIf { it.isFinite() } ?: 210.0
+    return StatsView(
+        plays, plays * (average * 1000).toLong(), (songCount ?: tracks.size.toLong()).toInt(), (artistCount ?: artists.size.toLong()).toInt(),
+        topArtists = artists.take(count).map { e ->
+            val here = library.artist(e)
+            val suffix = e.mbid?.takeIf { (repeated[searchKey(e.name)] ?: 0) > 1 }?.let { " · " + it.take(8) }.orEmpty()
+            StatItem(e.name + suffix, e.label(here != null), here?.coverArt, e.plays,
+                open = here?.let { Page.Artist(it.id, it.name) }, url = e.url.takeIf { here == null }, mbid = e.mbid)
+        },
+        topAlbums = albums.take(count).map { e ->
+            val here = library.album(e)
+            StatItem(e.name, e.label(here != null), here?.coverArt, e.plays,
+                open = here?.let { Page.Album(it.id) }, url = e.url.takeIf { here == null }, mbid = e.mbid)
+        },
+        topSongs = tracks.take(count).map { e ->
+            val here = library.song(e)
+            StatItem(e.name, e.label(here != null), here?.coverArt, e.plays,
+                song = here, url = e.url.takeIf { here == null }, mbid = e.mbid)
+        },
+    )
+}
+
+// Space request starts even when Home and Stats are reading the same service.
+// ListenBrainz can also ask the client to wait for its next rate window.
+internal class RequestPace(private val intervalMs: Long) {
+    private val lock = Mutex()
+    private var next = 0L
+    private fun now() = System.nanoTime() / 1_000_000
+    suspend fun waitTurn() {
+        while (true) {
+            val remaining = lock.withLock {
+                val time = now()
+                if (time >= next) {
+                    next = time + intervalMs
+                    return
+                }
+                next - time
+            }
+            delay(remaining)
+        }
+    }
+
+    suspend fun observe(response: Response) {
+        if (response.code != 429 && response.header("X-RateLimit-Remaining") != "0") return
+        val seconds = response.header("X-RateLimit-Reset-In")?.toLongOrNull() ?: response.header("Retry-After")?.toLongOrNull() ?: 60
+        lock.withLock { next = maxOf(next, now() + seconds.coerceIn(1, 3600) * 1000) }
+    }
+}
+
+// Bounded to one library and a dozen visits. No personal data written to disk.
+internal class ChartCache {
+    private class Saved(val time: Long, val view: StatsView)
+    private val views = LinkedHashMap<Pair<StatsSource, StatsRange?>, Saved>()
+    private var library: LibraryIndex? = null
+    private var profile: List<String> = emptyList()
+
+    fun clear() {
+        library = null
+        profile = emptyList()
+        views.clear()
+    }
+
+    suspend fun review(index: LibraryIndex, source: StatsSource, user: List<String>, range: StatsRange?, load: suspend () -> StatsView): StatsView {
+        val account = user + ZoneId.systemDefault().id
+        if (library !== index || profile != account) {
+            clear()
+            library = index
+            profile = account
+        }
+        val key = source to range
+        val lifetime = if (range != null && range.end <= LocalDate.now()) 86_400_000L else 300_000L
+        views[key]?.let { if (System.currentTimeMillis() - it.time < lifetime) return it.view }
+        val view = load()
+        if (library === index && profile == account) {
+            views[key] = Saved(System.currentTimeMillis(), view)
+            if (views.size > 12) views.remove(views.keys.first())
+        }
+        return view
+    }
+}

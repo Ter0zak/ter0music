@@ -224,3 +224,21 @@ touch the hook lines above; re-apply them, then build and run the tests.
   `pages/AboutRows.kt` uses `Updater.About` under `Brand.UPDATER`.
 - `packaging/install.sh` stages the replacement, restores the previous
   app on a failed swap and requests a KDE menu refresh.
+
+### 1.3.0
+- `AppState.kt` owns the mix and review caches and clears them at sign-out.
+  `ter0/Charts.kt` handles MusicBrainz matching and request pacing for
+  `LastFm.kt` and `ListenBrainz.kt`. `ter0/Stats.kt` uses recording credits.
+  Artist-page album membership is unchanged.
+- `pages/SettingsPage.kt` and `pages/SettingsIndex.kt` register ListenBrainz
+  and the mix preferences. `ter0/PlaylistSort.kt` persists them.
+  `pages/SoundPage.kt` and `settings/SettingsStore.kt` use `Brand.PLAIN_PLAYBACK`
+  for the Normal label and new-install default.
+- `Brand.HOME_MIXES` enables `ter0/MixPage.kt`, `Mixes.kt` and `MixStore.kt`.
+  `nav/Navigator.kt`, `queue/QueueNames.kt` and `ui/Shell.kt` route the
+  new detail page. `ui/SidePanels.kt` shares the save-playlist form.
+  `queue/Autoplay.kt` and `ter0/Sonic.kt` also exclude instrumentals.
+- `ui/Common.kt`, `pages/Parts.kt`, `pages/HomePage.kt` and `pages/SearchPage.kt`
+  use the cover controls in `ter0/SidebarLayout.kt`. `ter0/Greeting.kt`
+  uses them on quick tiles and loads the bundled Outfit Bold font from
+  `design/src/main/res/font`. The OFL ships in `design/licenses`.

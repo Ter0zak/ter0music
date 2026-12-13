@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.MixesShelf
+import app.winters.octo.desktop.ter0.openPlaying
 import app.winters.octo.desktop.ter0.offersSection
 import app.winters.octo.desktop.ter0.QuickTiles
 import app.winters.octo.desktop.ter0.ResumeRow
@@ -306,6 +307,7 @@ private fun PlaylistCard(app: AppState, playlist: Playlist) {
         if (app.isPinned(playlist.id)) "Pinned · $songs" else songs,
         playlist.coverArt,
         onOpen = { app.navigator.go(Page.Playlist(playlist.id)) },
+        onPlayCover = { app.openPlaying(Page.Playlist(playlist.id), playlist.name) },
         onMenu = playlistMenu(app, playlist),
         picture = { modifier, shape -> PlaylistPicture(app, playlist, modifier, shape) },
     )

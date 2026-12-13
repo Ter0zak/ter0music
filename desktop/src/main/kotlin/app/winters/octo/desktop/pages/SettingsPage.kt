@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.ListenBrainzCard
+import app.winters.octo.desktop.ter0.MixesCard
 import app.winters.octo.desktop.ter0.LastFmCard
 import app.winters.octo.desktop.ter0.OctoExtrasCard
 import app.winters.octo.desktop.ter0.GreetingCard
@@ -105,6 +107,7 @@ fun SettingsPage(app: AppState, visit: Visit) {
                     HomeSectionsGroup(app, settings.appearance.homeSections)
                     if (Brand.NEW_RELEASES) NewReleasesCard()
                     if (Brand.NEW_RELEASES) GreetingCard(app)
+                    if (Brand.HOME_MIXES) MixesCard()
                     if (Brand.OCTO_SWITCH) OctoExtrasCard()
                 }
                 SettingsKey.System -> {
@@ -285,7 +288,10 @@ private fun ListeningCards(app: AppState, settings: AppSettings) {
         ) { on -> app.settings.update { it.copy(listening = it.listening.copy(syncQueue = on)) } }
     }
     BackupCard(app)
-    if (Brand.STATS_PAGE) LastFmCard()
+    if (Brand.STATS_PAGE) {
+        LastFmCard()
+        ListenBrainzCard()
+    }
 }
 
 // Where lyrics come from and how they bloom, then their timing.

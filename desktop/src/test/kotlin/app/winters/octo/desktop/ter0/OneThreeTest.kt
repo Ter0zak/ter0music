@@ -1,0 +1,186 @@
+package app.winters.octo.desktop.ter0
+
+import app.winters.octo.desktop.library.LibraryIndex
+import app.winters.octo.desktop.library.librarySongsOfArtist
+import app.winters.octo.desktop.nav.Page
+import app.winters.octo.subsonic.Album
+import app.winters.octo.subsonic.Artist
+import app.winters.octo.subsonic.ArtistRef
+import app.winters.octo.subsonic.Song
+import app.winters.octo.subsonic.SonicMatch
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OneThreeTest {
+    private val day = LocalDate.of(2026, 3, 10)
+    private val zone = ZoneId.of("America/New_York")
+    private val now = day.atStartOfDay(zone).toInstant().toEpochMilli()
+    private val seed = Song("s", "Voice", artistId = "a", artist = "One", playCount = 30, musicBrainzId = "recording")
+    private val release = Album("r", "Release", "One", "a", musicBrainzId = "release")
+    private val singers = listOf(Artist("a", "One", musicBrainzId = "first"), Artist("b", "One", musicBrainzId = "second"))
+    private val index = LibraryIndex(listOf(seed.copy(albumId = "r")), listOf(release), singers)
+
+    @Test
+    fun noInstrumentalsAtAnyStage() {
+        val tagged = listOf(
+            seed.copy(id = "g", genres = listOf("Pop", "iNsTrUmEnTaL")),
+            seed.copy(id = "m", genre = "Pop;Instrumentals"),
+            seed.copy(id = "i", title = "Voice (Inst.)"),
+            seed.copy(id = "j", title = "Voice [Instrumental Version]"),
+            seed.copy(id = "l", title = "Voice - Instrumental"),
+        )
+        assertTrue(tagged.all { it.isInstrumental() })
+        assertFalse(seed.copy(title = "Instinct").isInstrumental())
+        val outsider = seed.copy(id = "other", playCount = 0)
+        val safe = seed.copy(id = "ok", playCount = 1)
+        val songs = tagged + listOf(seed, outsider, safe)
+        val all = LibraryIndex(songs, emptyList(), singers)
+        val mixes = mixesOf(all, emptyList(), now)
+        assertTrue(mixes.all { mix -> mix.seeds.none { it.isInstrumental() } })
+        val matches = tagged.map { seed.copy(id = it.id) } + outsider.copy(genre = "Instrumental") + safe + safe
+        assertEquals(listOf(safe, safe), matches.withoutInstrumentals(all))
+        for (kind in MixKind.entries) {
+            val mix = Mix("mix", "One Mix", "", kind, listOf(seed, tagged.first()), day)
+            val tracks = assembleMix(mix, songs.associateBy { it.id }, listOf(matches.map { SonicMatch(it, .9) }), now = now)
+            assertTrue(tracks.all { it.song.id in setOf("ok", "s") })
+            if (kind != MixKind.Rediscover) {
+                assertEquals(1, tracks.count { it.song.id == "ok" })
+                assertTrue(tracks.last().why.contains("Voice"))
+            }
+        }
+    }
+
+    @Test
+    fun externalHistoryRotatesArtistsAndHeartsOnlyNudgeScores() {
+        val songs = (1..20).map { seed.copy(id = "s$it", artistId = "a$it", playCount = it.toLong()) } +
+            listOf(seed.copy(id = "second", artistId = "a1", playCount = 25), seed.copy(id = "new", playCount = 0))
+        val library = LibraryIndex(songs, emptyList(), emptyList())
+        val remote = MixListens(mapOf("s3" to 12L), mapOf("a9" to 30L))
+        fun cards(date: LocalDate) = mixesOf(library, emptyList(), now, history = remote, day = date)
+        val first = cards(day)
+        assertEquals("s3", first.first().seeds.first().id)
+        val ids = first.filter { it.kind == MixKind.Artist }.map { it.id }
+        assertEquals(20, ids.distinct().size)
+        assertEquals(listOf("artist:a1", "artist:a3", "artist:a9"), ids.take(3))
+        assertEquals(ids, cards(day).drop(2).map { it.id })
+        assertNotEquals(ids, cards(day.plusDays(1)).drop(2).map { it.id })
+        assertEquals(1.0, preference(seed), .001)
+        assertEquals(1.16, preference(seed.copy(userRating = 5, starred = "yes")), .001)
+        assertEquals(.94, preference(seed.copy(userRating = 1)), .001)
+        val old = seed.copy(id = "old", played = "2025-01-01T12:00:00Z")
+        val dated = LibraryIndex(listOf(seed, old), emptyList(), singers)
+        assertEquals(listOf(old), mixesOf(dated, emptyList(), now).single { it.kind == MixKind.Rediscover }.seeds)
+    }
+
+    @Test
+    fun albumMembershipAndRecordingCreditsAreIndependent() {
+        val guest = seed.copy(id = "guest", albumId = "r", artistId = "b", artists = listOf(ArtistRef("b", "One")))
+        val library = LibraryIndex(listOf(guest), listOf(release), singers)
+        assertEquals(listOf(guest), librarySongsOfArtist(library, "a", listOf(release)))
+        assertEquals(Page.Artist("b", "One"), allTimeStats(library.songs).topArtists.single().open)
+        assertEquals("artist:b", mixesOf(library, emptyList(), now).last().id)
+        assertEquals("One · second", chartArtistNames(index)["b"])
+        val match = ChartLibrary(index)
+        assertNull(match.artist(ChartEntry("One", "", 1)))
+        assertNull(match.song(ChartEntry("Voice", "One", 1, mbid = "another")))
+        assertNull(match.song(ChartEntry("Voice", "One", 1, artistIds = listOf("second"))))
+        assertEquals("s", match.song(ChartEntry("Alias", "Other", 1, mbid = "RECORDING"))?.id)
+    }
+
+    @Test
+    fun artistPhotosRequireTheRightIdAndImageHost() {
+        val url = "https://r2.theaudiodb.com/images/media/artist/thumb/test.jpg"
+        val data = """{"artists":[{"strMusicBrainzID":"First","strArtistThumb":"$url","strArtistFanart":"https://invalid.example/image","strArtistFanart2":"$url"}]}"""
+        assertEquals(listOf(url), artistPhotos(data, "first"))
+        assertTrue(artistPhotos(data, "second").isEmpty())
+    }
+
+    private fun MockWebServer.reader(user: String = "music fan") =
+        ListenBrainz(OkHttpClient(), user, url("/1/").toString(), RequestPace(0))
+
+    private fun MockWebServer.payload(content: String) {
+        enqueue(MockResponse.Builder().body("""{"payload":{$content}}""").build())
+    }
+
+    @Test
+    fun listenBrainzReadsPublicChartsAndPreservesUnmatchedRows() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            assertTrue(runCatching { server.reader("").review(index, null) }.isFailure)
+            assertEquals(0, server.requestCount)
+            server.payload(""""count":45""")
+            server.payload(""""artists":[{"artist_mbid":"first","artist_name":"One","listen_count":20},{"artist_mbid":"second","artist_name":"One","listen_count":7}],"total_artist_count":9""")
+            server.payload(""""releases":[{"release_mbid":"release","release_name":"Alias","listen_count":25}]""")
+            server.payload(""""recordings":[{"recording_mbid":"recording","track_name":"Alias","listen_count":11},{"recording_mbid":"other","track_name":"Voice","artist_name":"One","listen_count":8}],"total_recording_count":18""")
+            val view = server.reader().review(index, null)
+            assertEquals(45L, view.plays)
+            assertEquals(9, view.artists)
+            assertEquals(18, view.songs)
+            assertNotEquals(view.topArtists[0].title, view.topArtists[1].title)
+            assertEquals(Page.Artist("b", "One"), view.topArtists[1].open)
+            assertEquals(Page.Album("r"), view.topAlbums.single().open)
+            assertEquals("s", view.topSongs[0].song?.id)
+            assertNull(view.topSongs[1].song)
+            assertEquals(8L, view.topSongs[1].plays)
+            assertEquals("https://musicbrainz.org/recording/other", view.topSongs[1].url)
+            val calls = List(4) { server.takeRequest() }
+            assertTrue(calls.all { it.method == "GET" && it.url.encodedPath.contains("/user/music%20fan/") && it.headers["Authorization"] == null })
+            assertTrue(calls.drop(1).all { it.url.queryParameter("range") == "all_time" })
+            server.payload(""""count":12""")
+            repeat(3) { server.enqueue(MockResponse.Builder().code(204).build()) }
+            val pending = server.reader().review(index, null)
+            assertTrue(pending.chartsPending)
+            assertEquals(12L, pending.plays)
+        }
+    }
+
+    @Test
+    fun calendarReviewsPageBackAcrossDaylightSavingAndKeepOutsideListens() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val range = checkNotNull(statsRange(StatsPeriod.Month, today = day))
+            val from = range.fromMs(zone) / 1000
+            val until = range.toMs(zone) / 1000
+            fun listen(sec: Long) = """{"listened_at":$sec,"track_metadata":{"artist_name":"One","track_name":"Voice","release_name":"Release","mbid_mapping":{"artists":[{"artist_mbid":"second","artist_credit_name":"One"}],"recording_mbid":"other","release_mbid":"release"}}}"""
+            server.payload(""""listens":[${(1..1000).joinToString(",") { listen(until - it) }}]""")
+            server.payload(""""listens":[${listen(until - 1000)},${listen(from)},${listen(from - 1)}]""")
+            val view = server.reader().review(index, range, zone)
+            assertEquals(1001L, view.plays)
+            assertEquals(1L, view.bars.first().second)
+            assertEquals(1000L, view.bars.last().second)
+            assertEquals(Page.Artist("b", "One"), view.topArtists.single().open)
+            assertNull(view.topSongs.single().song)
+            assertEquals("$until", server.takeRequest().url.queryParameter("max_ts"))
+            assertEquals("${until - 1000}", server.takeRequest().url.queryParameter("max_ts"))
+        }
+    }
+
+    @Test
+    fun cacheIsScopedToTheAccountLibraryPeriodAndSource() = runBlocking {
+        val cache = ChartCache()
+        var runs = 0
+        suspend fun read(user: String = "first", src: StatsSource = StatsSource.LastFm, lib: LibraryIndex = index, period: StatsRange? = null) =
+            cache.review(lib, src, listOf(user), period) {
+                runs++
+                allTimeStats(lib.songs)
+            }
+        read()
+        read()
+        assertEquals(1, runs)
+        read(src = StatsSource.ListenBrainz)
+        read(period = statsRange(StatsPeriod.Year))
+        read(user = "second")
+        read(lib = LibraryIndex(emptyList(), emptyList(), emptyList()), user = "second")
+        assertEquals(5, runs)
+    }
+}

@@ -65,7 +65,9 @@ import app.winters.octo.desktop.ui.rememberListState
 import app.winters.octo.subsonic.Song
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import app.winters.octo.subsonic.ArtistRef
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -90,7 +92,7 @@ val ShownPeriods = listOf(StatsPeriod.Week, StatsPeriod.Month, StatsPeriod.Year,
 
 // Where the Stats page counts from.
 @Serializable
-enum class StatsSource(val label: String) { Library("Navidrome"), LastFm("Last.fm") }
+enum class StatsSource(val label: String) { Library("Navidrome"), LastFm("Last.fm"), ListenBrainz("ListenBrainz") }
 
 // A stretch of days: from `start` up to (not including) `end`, its name,
 // and its bars (a day each for a week or month, a month each for a year).
@@ -123,7 +125,7 @@ fun StatsPeriod.from(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.s
 
 // One line of a top list: what it is, under it, its picture, how many
 // plays, and the page it opens (an artist, an album) or the song it plays.
-class StatItem(val title: String, val sub: String?, val coverArt: String?, val plays: Long, val open: Page? = null, val song: Song? = null, val url: String? = null)
+class StatItem(val title: String, val sub: String?, val coverArt: String?, val plays: Long, val open: Page? = null, val song: Song? = null, val url: String? = null, val mbid: String? = null)
 
 data class StatsView(
     val plays: Long,
@@ -136,14 +138,21 @@ data class StatsView(
     // Plays in each bar of the stretch (days or months), with its label.
     val bars: List<Pair<String, Long>> = emptyList(),
     val barWord: String = "day",
+    val chartsPending: Boolean = false,
 )
 
 private fun plays(n: Long) = if (n == 1L) "1 play" else "$n plays"
 
+// Album membership belongs to the artist page. Each credited recording
+// artist gets the listen once, while the track and total still count once.
+internal fun Song.recordingArtists(): List<ArtistRef> =
+    artists.ifEmpty { listOf(ArtistRef(artistId.orEmpty(), artist.orEmpty())) }.distinctBy { it.id.ifBlank { it.name } }
+
 // The top `count` of each, from songs and how many times each was played.
 private fun statsOf(counted: List<Pair<Song, Long>>, heardMs: Long, artistName: (String) -> String?, count: Int, artistPicture: (String) -> String? = { null }): StatsView {
     val played = counted.filter { it.second > 0 }
-    val byArtist = played.groupBy { (song, _) -> song.artistId ?: song.artist.orEmpty() }
+    val byArtist = played.flatMap { (song, n) -> song.recordingArtists().map { Triple(it, song, n) } }
+        .groupBy { it.first.id.ifBlank { it.first.name } }
     val byAlbum = played.filter { !it.first.albumId.isNullOrBlank() }.groupBy { it.first.albumId!! }
     return StatsView(
         plays = played.sumOf { it.second },
@@ -153,11 +162,12 @@ private fun statsOf(counted: List<Pair<Song, Long>>, heardMs: Long, artistName: 
         topSongs = played.sortedByDescending { it.second }.take(count).map { (song, n) ->
             StatItem(song.title, listOfNotNull(song.displayArtist ?: song.artist, plays(n)).joinToString(" · "), song.coverArt, n, song = song)
         },
-        topArtists = byArtist.map { (key, list) -> key to list }.sortedByDescending { (_, list) -> list.sumOf { it.second } }.take(count).map { (key, list) ->
+        topArtists = byArtist.values.sortedByDescending { list -> list.sumOf { it.third } }.take(count).map { list ->
             val first = list.first().first
-            val n = list.sumOf { it.second }
-            val name = first.artistId?.let(artistName) ?: first.artist.orEmpty()
-            StatItem(name, plays(n), first.artistId?.let(artistPicture) ?: list.maxByOrNull { it.second }?.first?.coverArt, n, open = first.artistId?.let { Page.Artist(it, name) })
+            val id = first.id.ifBlank { null }
+            val n = list.sumOf { it.third }
+            val name = id?.let(artistName) ?: first.name
+            StatItem(name, plays(n), id?.let(artistPicture) ?: list.maxByOrNull { it.third }?.second?.coverArt, n, open = id?.let { Page.Artist(it, name) })
         },
         topAlbums = byAlbum.entries.sortedByDescending { (_, list) -> list.sumOf { it.second } }.take(count).map { (id, list) ->
             val first = list.first().first
@@ -213,9 +223,16 @@ fun StatsPage(app: AppState, visit: Visit) {
     // How many months or years back (the arrows).
     var back by remember(period) { mutableStateOf(0) }
     val range = remember(period, back) { statsRange(period, back) }
-    val lastFmReady = Ter0Settings.lastFmUser.isNotBlank() && Ter0Settings.lastFmKey.isNotBlank()
-    val source = if (lastFmReady) Ter0Settings.statsSource else StatsSource.Library
-    val fromLastFm = source == StatsSource.LastFm
+    val sources = buildList {
+        add(StatsSource.Library)
+        if (Ter0Settings.lastFmUser.isNotBlank() && Ter0Settings.lastFmKey.isNotBlank()) add(StatsSource.LastFm)
+        if (Ter0Settings.listenBrainzUser.isNotBlank()) add(StatsSource.ListenBrainz)
+    }
+    val source = Ter0Settings.statsSource.takeIf { it in sources } ?: StatsSource.Library
+    val remote = source != StatsSource.Library
+    val lastFm = Ter0Settings.lastFmUser.trim()
+    val brainz = Ter0Settings.listenBrainzUser.trim()
+    val profiles = listOf(lastFm, brainz, Ter0Settings.profileVersion.toString())
     // The lists shown whole (their top 50), by a click on their title.
     var open by remember { mutableStateOf(emptySet<String>()) }
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
@@ -224,20 +241,27 @@ fun StatsPage(app: AppState, visit: Visit) {
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
             .collectAsState(app.player.state.value.current?.song?.id)
-        val view by produceState<StatsView?>(null, index, range, period, source, if (fromLastFm) null else playing) {
+        val view by produceState<StatsView?>(null, index, range, period, source, profiles, if (remote) null else playing) {
             value = null
             problem = null
-            value = withContext(Dispatchers.IO) {
-                val zone = ZoneId.systemDefault()
-                if (fromLastFm) {
-                    try {
-                        lastFmStats(LastFm(app.http, Ter0Settings.lastFmUser.trim(), Ter0Settings.lastFmKey.trim()), range, index)
-                    } catch (e: Exception) {
-                        problem = e.message ?: "Last.fm couldn't be read."
-                        StatsView(0, 0, 0, 0, emptyList(), emptyList(), emptyList())
+            val zone = ZoneId.systemDefault()
+            if (remote) {
+                try {
+                    value = app.chartCache.review(index, source, profiles, range) {
+                        withContext(Dispatchers.IO) {
+                            if (source == StatsSource.ListenBrainz) ListenBrainz(app.http, brainz).review(index, range)
+                            else lastFmStats(LastFm(app.http, lastFm, Ter0Settings.lastFmKey.trim()), range, index)
+                        }
                     }
-                } else {
-                    val names = index.artists.associate { it.id to it.name }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    problem = if (source == StatsSource.ListenBrainz) "Check the public username in Settings › Plays and sync, or try again later."
+                        else "Check the username and API key in Settings › Plays and sync, or try again later."
+                }
+            } else {
+                value = withContext(Dispatchers.Default) {
+                    val names = chartArtistNames(index)
                     val pictures = index.artists.filter { !it.coverArt.isNullOrBlank() }.associate { it.id to it.coverArt }
                     if (range == null) {
                         allTimeStats(index.songs, names::get, count = 50, artistPicture = pictures::get)
@@ -263,7 +287,7 @@ fun StatsPage(app: AppState, visit: Visit) {
                 PageHeader(
                     range?.title?.let { "$it in review" } ?: "All time in review",
                     detail = when {
-                        fromLastFm -> "From your Last.fm profile (${Ter0Settings.lastFmUser.trim()}), every device you scrobble from."
+                        remote -> "From your ${source.label} profile (${if (source == StatsSource.ListenBrainz) brainz else lastFm}), across devices."
                         range == null -> "Every device, from Navidrome's play counts."
                         else -> "Played on this computer (counted since ter0music first played)."
                     },
@@ -276,7 +300,7 @@ fun StatsPage(app: AppState, visit: Visit) {
                                     IconAction(OctoIcons.Forward, "Later", { if (back > 0) back-- }, size = ControlHeight.M, iconSize = IconSize.Toolbar, enabled = back > 0)
                                 }
                             }
-                            if (lastFmReady) GlazeSegments(StatsSource.entries, source, { it.label }, { Ter0Settings.statsSource(it) })
+                            if (sources.size > 1) GlazeSegments(sources, source, { it.label }, { Ter0Settings.statsSource(it) })
                         }
                     },
                     actions = if (shown == null || shown.topSongs.none { it.song != null }) null else ({
@@ -285,12 +309,17 @@ fun StatsPage(app: AppState, visit: Visit) {
                     }),
                 )
             }
-            if (shown == null) {
-                item(key = "loading") { PageLoadingLine(if (fromLastFm) "Asking Last.fm" else "Counting") }
+            problem?.let { words ->
+                item(key = "problem") { NothingHere("${source.label} couldn't be read", words) }
                 return@LazyColumn
             }
-            problem?.let { words -> item(key = "problem") { NothingHere("Last.fm couldn't be read", "$words Check the username and API key in Settings › Plays and sync.") } }
-            if (problem != null) return@LazyColumn
+            if (shown == null) {
+                item(key = "loading") { PageLoadingLine(if (remote) "Asking ${source.label}" else "Counting") }
+                return@LazyColumn
+            }
+            if (shown.chartsPending) item(key = "pending") {
+                Txt("ListenBrainz is still calculating some charts.", DesktopType.body, OctoColors.TextSecondary)
+            }
             if (shown.plays == 0L) {
                 item(key = "none") { NothingHere("Nothing played yet", if (range == null) "Play something and it counts here." else "Nothing played in this stretch.") }
                 return@LazyColumn
@@ -299,9 +328,9 @@ fun StatsPage(app: AppState, visit: Visit) {
             item(key = "facts") {
                 Row(Modifier.fillMaxWidth().padding(bottom = Space.Xl), horizontalArrangement = Arrangement.spacedBy(Space.Xl * 2)) {
                     Fact("%,d".format(shown.plays), "plays")
-                    Fact((if (fromLastFm) "≈ " else "") + listenedText(shown.heardMs), "listened")
-                    Fact("%,d".format(shown.songs), "songs")
-                    Fact("%,d".format(shown.artists), "artists")
+                    Fact((if (remote) "≈ " else "") + listenedText(shown.heardMs), "listened")
+                    if (!shown.chartsPending || shown.songs > 0) Fact("%,d".format(shown.songs), "songs")
+                    if (!shown.chartsPending || shown.artists > 0) Fact("%,d".format(shown.artists), "artists")
                 }
             }
             section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> openItem(item) }

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.openPlaying
+
 import androidx.compose.ui.graphics.Color
 import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.ArtistShapes
@@ -103,6 +105,7 @@ fun AlbumCard(app: AppState, album: Album, modifier: Modifier = Modifier, outsid
         listOfNotNull(album.displayArtist ?: album.artist.takeIf(String::isNotEmpty), detail ?: album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ").ifEmpty { null },
         album.coverArt,
         onOpen = { app.navigator.go(Page.Album(album.id)) },
+        onPlayCover = if (outside) null else ({ app.openPlaying(Page.Album(album.id), album.name) }),
         modifier = modifier,
         online = outside,
         onMenu = { app.popups.showAt(pointer.point) { close -> AlbumMenu(app, album, close, outside) } },

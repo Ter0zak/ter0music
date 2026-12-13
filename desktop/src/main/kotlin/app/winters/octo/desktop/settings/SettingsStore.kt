@@ -419,7 +419,7 @@ data class PlaybackPrefs(
     val volume: Float = 0.8f,
     // What plays between two songs: Gapless, Crossfade or Automix. Albums
     // played in order stay gapless whatever is chosen.
-    val betweenSongs: BetweenSongs = BetweenSongs.Automix,
+    val betweenSongs: BetweenSongs = if (Brand.PLAIN_PLAYBACK) BetweenSongs.Gapless else BetweenSongs.Automix,
     // Crossfade's length, 2 to 16 seconds.
     val crossfadeLength: Int = DEFAULT_CROSSFADE_SECONDS,
     // What an older Octo reads in place of the choice: its longest blend (0

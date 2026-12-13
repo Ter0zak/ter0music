@@ -3,6 +3,7 @@ package app.winters.octo.desktop.ui
 import app.winters.octo.desktop.ter0.Updater
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.DownloadedPage
+import app.winters.octo.desktop.ter0.MixPage
 import app.winters.octo.desktop.ter0.FollowPlayedPlaylists
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Sonic
@@ -1040,6 +1041,7 @@ private fun PageFor(app: AppState, visit: Visit) {
         Page.History -> HistoryPage(app, visit)
         Page.Stats -> StatsPage(app, visit)
         Page.Downloaded -> DownloadedPage(app, visit)
+        is Page.MixDetail -> MixPage(app, visit, page.mix)
         Page.RecentlyAdded -> RecentlyAddedPage(app, visit)
         Page.LibraryHealth -> LibraryHealthPage(app, visit)
         Page.Imports -> ImportPage(app, visit)

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import app.winters.octo.livelists.DefaultLiveListSort
 import app.winters.octo.query.LibraryQuery
 import app.winters.octo.desktop.home.AlbumShelf
+import app.winters.octo.desktop.ter0.Mix
 
 // Every page the main area can show.
 sealed interface Page {
@@ -43,6 +44,7 @@ sealed interface Page {
     // from one of them; `focus` a song to show in it ("Show in folder").
     data class Folder(val id: String, val name: String, val trail: List<FolderStep> = emptyList(), val focus: String? = null) : Page
     data class Playlist(val id: String) : Page
+    data class MixDetail(val mix: Mix) : Page
     // Every album on one of Home's shelves.
     data class Shelf(val shelf: AlbumShelf) : Page
     // A live list: songs picked by rules, kept on this computer; opened
@@ -72,7 +74,7 @@ fun sidebarItemOf(page: Page): SidebarItem? = when (page) {
     -> SidebarItem.Top(page)
     is Page.Playlist -> SidebarItem.PlaylistItem(page.id)
     is Page.Album, is Page.Artist, is Page.Genre, is Page.Folder -> null
-    is Page.Shelf -> null
+    is Page.Shelf, is Page.MixDetail -> null
     is Page.LiveList -> SidebarItem.LiveListItem(page.id)
     is Page.NewLiveList -> null
 }

@@ -28,7 +28,7 @@ import app.winters.octo.desktop.ui.windowRect
 // does, an admin's right), then reads everything again once it's done.
 // Lit while a scan runs.
 
-private val RefreshIcon: ImageVector by lazy { loadIcon("sym_sync").toImageVector() }
+internal val RefreshIcon: ImageVector by lazy { loadIcon("sym_sync").toImageVector() }
 
 // Reads the playlists and the library again.
 fun refreshFromServer(app: AppState) {

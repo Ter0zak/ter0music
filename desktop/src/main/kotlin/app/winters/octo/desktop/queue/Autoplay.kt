@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.queue
 
+import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.withoutInstrumentals
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.libraryOnlySongs
 import app.winters.octo.desktop.library.outsideIds
@@ -184,7 +186,7 @@ suspend fun autoplaySongs(
         tuning = effectiveTuning,
         now = now,
         random = random,
-    )
+    ).let { if (Brand.HOME_MIXES) it.withoutInstrumentals(index) else it }
 }
 
 internal fun mixAutoplaySongs(

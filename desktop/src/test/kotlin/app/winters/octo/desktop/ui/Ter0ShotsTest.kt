@@ -28,6 +28,69 @@ class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun mixCardsAndPlayback() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        val library = PolishData.library(900)
+        PolishShotsTest.Rig(folder, library).use { rig ->
+            rig.server.answer("getOpenSubsonicExtensions", """"openSubsonicExtensions":[{"name":"sonicSimilarity","versions":[1]}]""")
+            val matches = library.songs.take(30).joinToString(",") { """{"entry":${it.json()},"similarity":0.86}""" }
+            rig.server.answer("getSonicSimilarTracks", """"sonicMatch":[$matches]""")
+            rig.signIn()
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            for (size in listOf(PolishShotsTest.Size.Hd, PolishShotsTest.Size.Qhd)) {
+                val scene = ImageComposeScene(size.width, size.height, Density(size.density)) {
+                    ProvideOctoTheme(palette) {
+                        CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                    }
+                }
+                try {
+                    rig.shot(scene, "ter0/${size.label}-mixes", 2_500)
+                    fun home() {
+                        SwingUtilities.invokeAndWait { check(rig.app.navigator.back()) }
+                        rig.shot(scene, null, 900)
+                    }
+                    if (size == PolishShotsTest.Size.Hd) {
+                        for ((title, page) in listOf("Deadbeat" to Page.Album(PolishData.EXPLICIT_ALBUM),
+                            "Late night" to Page.Playlist(PolishData.SMALL_PLAYLIST))) {
+                            rig.clickText(scene, title)
+                            rig.shot(scene, null, 800)
+                            check(rig.app.navigator.current.page == page)
+                            check(rig.app.player.state.value.current == null)
+                            home()
+                        }
+                        continue
+                    }
+                    rig.clickText(scene, "Daily Mix")
+                    rig.shot(scene, "ter0/mix-detail", 1_600)
+                    val opened = rig.app.navigator.current.page as Page.MixDetail
+                    check(opened.mix.tracks.isNotEmpty())
+                    check(rig.app.player.state.value.current == null)
+                    home()
+                    rig.hoverText(scene, "Play and open Daily Mix")
+                    rig.shot(scene, "ter0/mix-hover", 400)
+                    rig.clickText(scene, "Play and open Daily Mix")
+                    rig.shot(scene, "ter0/mix-playing", 1_200)
+                    check(rig.app.navigator.current.page == opened)
+                    check(rig.app.player.state.value.current?.song?.id == opened.mix.tracks.first().song.id)
+                    home()
+                    rig.clickText(scene, "Play and open Deadbeat")
+                    rig.shot(scene, null, 1_200)
+                    check(rig.app.navigator.current.page == Page.Album(PolishData.EXPLICIT_ALBUM))
+                    check(rig.app.player.state.value.current?.song?.id == PolishData.EXPLICIT_SONG)
+                    home()
+                    rig.clickText(scene, "Play and open Late night")
+                    rig.shot(scene, null, 1_200)
+                    check(rig.app.navigator.current.page == Page.Playlist(PolishData.SMALL_PLAYLIST))
+                    check(rig.app.player.state.value.current?.song?.id == library.songs.first().id)
+                } finally {
+                    scene.close()
+                }
+            }
+        }
+    }
+
+    @Test
     fun homeWithResume() {
         assumeTrue(System.getenv("TER0_SHOTS") == "1")
         System.setProperty("ter0.upstreamLook", "false")

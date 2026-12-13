@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.PlayableCover
+
 import app.winters.octo.desktop.ter0.TheirAlbumsShelf
 import app.winters.octo.desktop.ter0.ArtistsLikeShelf
 import app.winters.octo.desktop.ter0.TopResultRow
@@ -286,7 +288,7 @@ private fun LazyListScope.after(app: AppState, found: SearchFound, online: Onlin
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape)
+                PlayableCover(app, playlist, Brand.HOME_MIXES) { PlaylistPicture(app, playlist, Modifier.size(FrameSize.PlaylistCover), Corner.ArtSShape) }
                 Txt(YearFolders.shown(playlist.name), OctoType.bodySmall, modifier = Modifier.weight(1f))
                 Txt("${playlist.songCount} songs", OctoType.caption, OctoColors.TextMuted)
             }

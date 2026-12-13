@@ -12,6 +12,7 @@ fun queueNameFor(page: Page, songs: List<Song>, playlistName: (String) -> String
     val album = songs.takeIf { it.isNotEmpty() }?.map { it.albumId }?.distinct()?.singleOrNull()?.let { songs.first().album }?.takeIf { it.isNotBlank() }
     return when (page) {
         is Page.Playlist -> playlistName(page.id)
+        is Page.MixDetail -> page.mix.title
         // A live list's name, looked up the same way.
         is Page.LiveList -> playlistName(page.id)
         is Page.Artist -> page.name.ifBlank { null } ?: album

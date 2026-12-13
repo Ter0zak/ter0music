@@ -112,6 +112,9 @@ object Brand {
     // AudioMuse-AI's sonic mix, song path and "Sounds like" (Sonic.kt).
     val SONIC: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    val HOME_MIXES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val PLAIN_PLAYBACK: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     // Stars set with a click in song tables; the pink Discord mark (RatingStars.kt).
     val CLICK_STARS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 

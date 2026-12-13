@@ -62,6 +62,11 @@ object Sonic {
 // The song, then the songs that sound most like it.
 fun AppState.sonicMix(seed: Song) {
     val client = connection?.client ?: return
+    val index = library?.index
+    if (listOf(seed).withoutInstrumentals(index).isEmpty()) {
+        notice = "Instrumentals are excluded from mixes."
+        return
+    }
     scope.launch {
         val matches = try {
             client.sonicSimilar(seed.id, 40)
@@ -73,7 +78,9 @@ fun AppState.sonicMix(seed: Song) {
             notice = "AudioMuse found nothing that sounds like \"${seed.title}\" (has it analysed this song?)."
             return@launch
         }
-        play(listOf(seed) + matches.map { it.entry }.filter { it.id != seed.id }, source = "Sounds like ${seed.title}")
+        val songs = (listOf(seed) + matches.map { it.entry }).withoutInstrumentals(library?.index ?: index).distinctBy { it.id }
+        if (songs.isEmpty()) notice = "No eligible songs for this mix."
+        else play(songs, source = "Sounds like ${seed.title}")
     }
 }
 
@@ -101,7 +108,7 @@ fun AppState.playSonicPath(end: Song) {
 @Composable
 fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
     if (!Sonic.offered || song == null) return
-    MenuRow("Sonic mix", { close(); app.sonicMix(song) }, OctoIcons.Wave)
+    MenuRow("Sonic Mix", { close(); app.sonicMix(song) }, OctoIcons.Wave)
     val start = Sonic.pathStart
     if (start != null && start.id != song.id) {
         MenuRow("Path to here", { close(); app.playSonicPath(song) }, OctoIcons.LeftRight)
