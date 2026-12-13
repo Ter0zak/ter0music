@@ -908,7 +908,7 @@ private fun TitleBar(app: AppState, frame: Frame?, onClose: () -> Unit) {
         Sonic.Follow(app)
         FollowPlayedPlaylists(app)
         SmartRules.Follow(app)
-        Updater.Follow()
+        Updater.Follow(app)
         AlbumDates.Follow(app)
         if (app.connection != null) {
             // In Settings it is always the way out, to Home when Settings

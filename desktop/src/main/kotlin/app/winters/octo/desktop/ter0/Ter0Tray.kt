@@ -24,7 +24,6 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import java.awt.EventQueue
 import java.awt.Image
-import java.io.File
 
 // ter0music's tray icon on Linux: a StatusNotifierItem with a dbusmenu menu,
 // the D-Bus tray that KDE Plasma (and GNOME's AppIndicator extension) show
@@ -152,27 +151,6 @@ fun ter0TrayMenu(entries: List<TrayEntry>, canRestart: Boolean): List<TrayLine> 
 fun trayToolTipText(tooltip: String): String = ter0Words(tooltip).replace(AppNameFirst, "").trim()
 
 private val AppNameFirst = Regex("""^(Octo|ter0music)(:|$)""")
-
-// Starting ter0music again: a small shell waits for this process to end, then
-// runs the same launcher with the same environment (so a sandboxed run stays
-// sandboxed). Only for an installed or built app, which jpackage names.
-object Ter0Restart {
-    fun launcher(path: String? = System.getProperty("jpackage.app-path")): String? =
-        path?.takeIf { File(it).canExecute() }
-
-    // Sets up the new start; the caller then quits. False when it can't.
-    fun afterExit(): Boolean = runCatching {
-        val app = launcher() ?: return false
-        val pid = ProcessHandle.current().pid().toString()
-        val wait = "while kill -0 \"\$0\" 2>/dev/null; do sleep 0.2; done; exec \"\$1\""
-        val setsid = File("/usr/bin/setsid").takeIf { it.canExecute() }?.path
-        ProcessBuilder(listOfNotNull(setsid, "sh", "-c", wait, pid, app)).inheritIO().start()
-        true
-    }.getOrElse {
-        System.err.println("ter0music: could not restart: $it")
-        false
-    }
-}
 
 class Ter0Tray private constructor(
     private val bus: DBusConnection,

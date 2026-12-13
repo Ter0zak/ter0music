@@ -29,19 +29,28 @@ fi
 dest="$HOME/.local/opt/ter0music"
 echo "Installing to $dest"
 mkdir -p "$HOME/.local/opt"
-rm -rf "$dest.new"
-cp -a "$src" "$dest.new"
-rm -rf "$dest.old"
-[ -d "$dest" ] && mv "$dest" "$dest.old"
-mv "$dest.new" "$dest"
-rm -rf "$dest.old"
+# Stage on the same filesystem. Leave the running version in place until
+# the entire copy and desktop integration have succeeded.
+stage="$(mktemp -d "$HOME/.local/opt/.ter0music.XXXXXXXX")"
+finish() {
+    if [ -d "$stage/previous" ] && [ ! -e "$dest" ]; then
+        mv -T "$stage/previous" "$dest" || { echo "Previous version saved in $stage/previous" >&2; return 1; }
+    fi
+    rm -rf -- "$stage"
+}
+trap finish EXIT
+cp -a "$src" "$stage/app"
+if [ ! -x "$stage/app/bin/ter0music" ] || [ ! -s "$stage/app/lib/app/ter0music.cfg" ]; then
+    echo "Incomplete application. Keeping the previous version." >&2
+    exit 1
+fi
 
 mkdir -p "$HOME/.local/bin"
 # A small launcher: glibc keeps fewer memory pools (MALLOC_ARENA_MAX=2),
 # which saves a good deal of RAM in a many-threaded Java app.
-rm -f "$HOME/.local/bin/ter0music"
-printf '#!/bin/sh\nexport MALLOC_ARENA_MAX=2\nexec "%s/bin/ter0music" "$@"\n' "$dest" > "$HOME/.local/bin/ter0music"
-chmod +x "$HOME/.local/bin/ter0music"
+printf '#!/bin/sh\nexport MALLOC_ARENA_MAX=2\nexec "%s/bin/ter0music" "$@"\n' "$dest" > "$stage/launcher"
+chmod +x "$stage/launcher"
+mv -f "$stage/launcher" "$HOME/.local/bin/ter0music"
 
 icon_dir="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$icon_dir"
@@ -63,7 +72,6 @@ Terminal=false
 Categories=AudioVideo;Audio;Player;
 StartupWMClass=ter0music
 DESKTOP
-command -v update-desktop-database >/dev/null && update-desktop-database "$apps" >/dev/null 2>&1 || true
 
 sandbox="$HOME/Projects/ter0music-player/.sandbox/ter0music"
 for kind in config data cache; do
@@ -80,4 +88,18 @@ for kind in config data cache; do
     fi
 done
 
+# Exchange directories atomically where supported. On older systems the
+# exit trap restores the previous directory if the second move fails.
+if [ ! -d "$dest" ]; then
+    mv -T "$stage/app" "$dest"
+elif ! mv --exchange --no-copy -T "$stage/app" "$dest" 2>/dev/null; then
+    mv -T "$dest" "$stage/previous"
+    mv -T "$stage/app" "$dest"
+fi
+
+touch "$HOME/.local/share/icons/hicolor" || true
+command -v update-desktop-database >/dev/null && update-desktop-database "$apps" >/dev/null 2>&1 || true
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] && command -v kbuildsycoca6 >/dev/null; then
+    timeout 5s kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+fi
 echo "Done. Start ter0music from the app menu (or run: ter0music)."

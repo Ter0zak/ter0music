@@ -214,3 +214,13 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ter0/Updater.kt` checks the public GitHub releases API with OkHttp,
   downloads the selected Linux archive and verifies its SHA-256 digest
   before handing off to the installer. No new Octo hooks.
+
+### 1.2.5
+- `system/SystemIntegration.kt` calls `ter0/Ter0Restart.kt` for tray
+  restarts. `ter0/Updater.kt` uses the same helper after verification.
+  It clears jpackage's launcher marker and starts a separate systemd
+  user service when available, with a detached shell as fallback.
+- `ui/Shell.kt` passes the app to `Updater.Follow` for the result notice.
+  `pages/AboutRows.kt` uses `Updater.About` under `Brand.UPDATER`.
+- `packaging/install.sh` stages the replacement, restores the previous
+  app on a failed swap and requests a KDE menu refresh.

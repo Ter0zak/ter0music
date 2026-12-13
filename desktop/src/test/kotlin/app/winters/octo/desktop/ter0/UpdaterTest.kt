@@ -30,19 +30,32 @@ class UpdaterTest {
     }
 
     @Test
-    fun installsAndRestartsWithSpacesInPaths() {
+    fun installsAndRestartsWithSpacesInPaths() = handoff(true)
+
+    @Test
+    fun failedInstallerReopensThePreviousVersion() = handoff(false)
+
+    @Test
+    fun onlyTheExpectedVersionGetsASuccessNotice() {
+        assertNull(Updater.resultMessage(null, "1.2.5"))
+        assertEquals("Updated to 1.2.5", Updater.resultMessage("1.2.5", "1.2.5"))
+        assertTrue(Updater.resultMessage("1.2.5", "1.2.4")!!.contains("failed"))
+    }
+
+    private fun handoff(success: Boolean) {
         val tmp = folder.newFolder("update files")
         val release = File(tmp, "release").apply { mkdir() }
         val marker = folder.newFile()
-        File(release, "install.sh").writeText("echo installed > \"\$MARKER\"")
+        File(release, "install.sh").writeText(if (success) "exit 0" else "exit 1")
         val launcher = folder.newFile("test launcher")
-        launcher.writeText("#!/bin/sh\necho restarted >> \"\$MARKER\"\n")
+        launcher.writeText("#!/bin/sh\ntest -z \"\$_JPACKAGE_LAUNCHER\" || exit 2\necho \"\$TER0_UPDATE_RESULT\" >> \"\$MARKER\"\n")
         assertTrue(launcher.setExecutable(true))
-        assertTrue(Updater.script.startsWith("while kill -0"))
-        val command = ProcessBuilder("sh", "-c", Updater.script, "test", "99999999", tmp.path, release.name, launcher.path)
+        val command = ProcessBuilder("sh", "-c", Ter0Restart.script, "test", "99999999", launcher.path,
+            folder.newFile().path, tmp.path, release.name, "1.2.5")
+        command.environment()["_JPACKAGE_LAUNCHER"] = "old launcher"
         command.environment()["MARKER"] = marker.path
         assertEquals(0, command.start().waitFor())
-        assertEquals(listOf("installed", "restarted"), marker.readLines())
+        assertEquals(listOf(if (success) "1.2.5" else "failed"), marker.readLines())
     }
 
     @Test

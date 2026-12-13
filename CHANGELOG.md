@@ -3,6 +3,15 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.5
+
+- Tray → Restart opens the player again. Updates use the same restart
+  fix and briefly show the new version when the window comes back.
+- Check for updates anytime in Settings → About. A small spinner shows
+  when the app is downloading or installing an update.
+- The installer prepares the new copy before replacing the old one and
+  refreshes KDE's app menu to help the icon appear sooner.
+
 ## 1.2.4
 
 - Updates now come directly from public GitHub releases. You can use the

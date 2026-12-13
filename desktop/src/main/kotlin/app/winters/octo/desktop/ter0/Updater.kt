@@ -1,6 +1,18 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import app.winters.octo.design.DesktopType
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.OctoColors
+import app.winters.octo.design.Space
+import app.winters.octo.design.Spinner
+import app.winters.octo.design.Txt
+import app.winters.octo.desktop.pages.ActionRow
+import app.winters.octo.desktop.pages.SettingsCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +61,9 @@ object Updater {
 
     internal var newest by mutableStateOf<Release?>(null)
         private set
-    var downloading by mutableStateOf(false)
+    private var checking by mutableStateOf(false)
+    private var status by mutableStateOf("Check GitHub for a newer release.")
+    internal var busy by mutableStateOf<String?>(null)
         private set
 
     private val http by lazy {
@@ -95,14 +109,56 @@ object Updater {
         }
     }.getOrNull()
 
+    private suspend fun checkNow() {
+        if (checking || busy != null) return
+        checking = true
+        try {
+            val release = withContext(Dispatchers.IO) { latestRelease() }
+            if (release == null) {
+                status = "Couldn't check GitHub. Try again later."
+                return
+            }
+            newest = release.takeIf { isNewer(it.tag, System.getProperty("octo.version").orEmpty()) }
+            status = if (newest == null) "You're up to date." else "Version ${release.tag.removePrefix("ter0-v")} is available."
+        } finally {
+            checking = false
+        }
+    }
+
     @Composable
-    fun Follow() {
+    fun About(app: AppState) {
+        val available = newest
+        val installed = installed() != null
+        SettingsCard("Updates", OctoIcons.Upgrade) {
+            ActionRow("New versions", if (installed) status else "Start the installed copy to check for updates.",
+                if (checking) "Checking…" else "Check now", { app.scope.launch { checkNow() } },
+                enabled = installed && !checking && busy == null)
+            if (available != null) {
+                ActionRow("Update ready", null, busy ?: "Update and restart",
+                    { updateNow(app, available) }, enabled = busy == null && !checking, stable = "Update ready")
+            }
+        }
+    }
+
+    private var notified = false
+
+    internal fun resultMessage(result: String?, current: String): String? = when {
+        result.isNullOrBlank() -> null
+        result == current -> "Updated to $current"
+        else -> "Update failed. Still running $current."
+    }
+
+    @Composable
+    fun Follow(app: AppState) {
         if (!Brand.UPDATER || installed() == null) return
         LaunchedEffect(Unit) {
-            val current = System.getProperty("octo.version").orEmpty()
+            if (!notified) {
+                notified = true
+                resultMessage(System.getenv("TER0_UPDATE_RESULT"), System.getProperty("octo.version").orEmpty())
+                    ?.let { app.passingNotice(it) }
+            }
             while (true) {
-                val release = withContext(Dispatchers.IO) { latestRelease() }
-                newest = release?.takeIf { isNewer(it.tag, current) }
+                checkNow()
                 delay(6 * 60 * 60 * 1000L)
             }
         }
@@ -119,28 +175,17 @@ object Updater {
         check(HexFormat.of().formatHex(digest.digest()) == release.sha256)
     }
 
-    // Pass paths as arguments so spaces and shell characters stay literal.
-    internal val script = """
-        while kill -0 "$1" 2>/dev/null; do sleep 0.3; done
-        bash "$2/$3/install.sh"
-        rm -rf -- "$2"
-        MALLOC_ARENA_MAX=2 exec "$4"
-    """.trimIndent()
-
-    private fun prepare(release: Release, launcher: String) {
+    private suspend fun prepare(release: Release, launcher: String) {
         val tmp = Files.createTempDirectory("ter0music-update-").toFile()
         try {
             val archive = File(tmp, "update.tar.gz")
             download(release, archive)
-            val log = File(System.getProperty("user.home"), ".cache/ter0music-update.log")
-            log.parentFile.mkdirs()
+            withContext(Dispatchers.Main) { busy = "Installing…" }
+            val log = Ter0Restart.log()
             val unpack = ProcessBuilder("tar", "-xzf", archive.path, "-C", tmp.path)
                 .redirectErrorStream(true).redirectOutput(log).start()
             check(unpack.waitFor() == 0 && File(tmp, "${release.folder}/install.sh").isFile)
-            val setsid = File("/usr/bin/setsid").takeIf { it.canExecute() }?.path
-            ProcessBuilder(listOfNotNull(setsid, "sh", "-c", script, "ter0music-update",
-                ProcessHandle.current().pid().toString(), tmp.path, release.folder, launcher))
-                .redirectErrorStream(true).redirectOutput(log).start()
+            Ter0Restart.handoff(launcher, tmp, release)
         } catch (e: Exception) {
             tmp.deleteRecursively()
             throw e
@@ -149,13 +194,13 @@ object Updater {
 
     internal fun updateNow(app: AppState, release: Release) {
         val launcher = installed() ?: return
-        if (downloading) return
-        downloading = true
+        if (busy != null) return
+        busy = "Downloading…"
         app.scope.launch {
             val ready = withContext(Dispatchers.IO) { runCatching { prepare(release, launcher) }.isSuccess }
             if (ready) quit() else {
-                downloading = false
-                app.notice = "Couldn't download or verify the update. Try again later."
+                busy = null
+                app.passingNotice("Couldn't prepare the update. Try again later.")
             }
         }
     }
@@ -164,18 +209,26 @@ object Updater {
 // The title bar's Update button, while a newer version is out.
 @Composable
 fun TitleUpdateButton(app: AppState) {
+    Updater.busy?.let { label ->
+        Row(Modifier.padding(horizontal = Space.L), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.M)) {
+            Spinner(size = IconSize.Table, color = OctoColors.Accent)
+            Txt(label, DesktopType.emphasis, OctoColors.TextSecondary)
+        }
+        return
+    }
     val release = Updater.newest ?: return
     val tag = release.tag
     var anchor by remember { mutableStateOf(IntRect.Zero) }
     val version = tag.removePrefix("ter0-v")
     Box(Modifier.onGloballyPositioned { anchor = it.windowRect() }) {
-        GlazeCapsule(OctoIcons.Download, if (Updater.downloading) "Downloading…" else "Update", {
+        GlazeCapsule(OctoIcons.Download, "Update", {
             app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
                 MenuTitle("ter0music $version is out")
                 MenuRow("Update and restart", { close(); Updater.updateNow(app, release) }, OctoIcons.Download, detail = "About a minute")
                 MenuRow("What's new", { close(); app.openUrl("https://github.com/${Updater.REPO}/releases/tag/$tag") }, OctoIcons.Info)
                 MenuRow("Later", { close() }, OctoIcons.Close)
             }
-        }, enabled = !Updater.downloading, height = ControlHeight.M)
+        }, height = ControlHeight.M)
     }
 }

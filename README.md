@@ -86,8 +86,15 @@ Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
 From **1.2.4**, each installed copy checks public GitHub releases at
 startup and every six hours. No GitHub account or GitHub CLI is needed.
 When signed in to Navidrome, choose **Update → Update and restart** in
-the title bar if a newer version is available. The app downloads the
-Linux archive and checks its SHA-256 checksum before it closes.
+the title bar if a newer version is available. You can also use
+**Settings → About → Updates → Check now**.
+
+The app downloads the Linux archive, checks its SHA-256 checksum and
+unpacks it before closing. It then installs the update, reopens and
+briefly shows the new version. When upgrading from 1.2.4 or earlier,
+you may need to reopen the app from the menu once. Check the version
+in **Settings → About**. The update log is normally at
+`~/.cache/ter0music-update.log`.
 
 **Using 1.2.3 or earlier without an Update button?** Quit ter0music
 from the tray and repeat the install steps with version 1.2.4 or later

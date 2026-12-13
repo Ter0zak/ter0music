@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.Updater
 import app.winters.octo.diagnostics.crash.CrashRules
 
 import app.winters.octo.desktop.system.OctopusPainter
@@ -41,7 +42,7 @@ internal fun AboutRows(app: AppState, settings: AppSettings) {
     val ready = updates?.ready
     val available = updates?.available
     AboutCard()
-    if (updates != null) {
+    if (Brand.UPDATER) Updater.About(app) else if (updates != null) {
         val prefs = settings.updates
         fun change(edit: (UpdatePrefs) -> UpdatePrefs) = app.settings.update { it.copy(updates = edit(it.updates)) }
         SettingsCard("Updates", OctoIcons.Upgrade) {
