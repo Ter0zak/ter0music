@@ -9,6 +9,10 @@ import app.winters.octo.design.TypingState
 import app.winters.octo.theme.resolvePalette
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.nav.Page
+import app.winters.octo.desktop.nav.SettingsKey
+import app.winters.octo.desktop.pages.SettingsHere
+import app.winters.octo.desktop.pages.searchDesktopSettings
+import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.theme.AccentChoice
 import app.winters.octo.theme.ThemeChoice
 import app.winters.octo.desktop.ter0.followTyping
@@ -31,6 +35,19 @@ class Ter0ShotsTest {
     fun mixCardsAndPlayback() {
         assumeTrue(System.getenv("TER0_SHOTS") == "1")
         System.setProperty("ter0.upstreamLook", "false")
+        for (query in listOf("name", "display name", "username", "nickname", "greeting", "welcome")) {
+            val hits = searchDesktopSettings(query, SettingsHere(DesktopOs.Linux))
+            check(hits.any { it.entry.page == SettingsKey.Home && it.entry.row == "greeting.your-name" }) { query }
+        }
+        for ((query, row) in mapOf(
+            "lastfm username" to "last-fm-read-only.username",
+            "lastfm api key" to "last-fm-read-only.api-key",
+            "restore" to "folders-and-order.restore",
+            "playlist size" to "sidebar.playlist-size",
+            "hide albums" to "sidebar.albums",
+        )) {
+            check(searchDesktopSettings(query, SettingsHere(DesktopOs.Linux)).any { it.entry.row == row }) { query }
+        }
         val library = PolishData.library(900)
         PolishShotsTest.Rig(folder, library).use { rig ->
             rig.server.answer("getOpenSubsonicExtensions", """"openSubsonicExtensions":[{"name":"sonicSimilarity","versions":[1]}]""")

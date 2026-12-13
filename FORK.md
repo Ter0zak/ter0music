@@ -246,3 +246,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### Unreleased
 - `library/LibraryStore.kt` gives each `LibraryIndex` a lazy `ChartLibrary`
   shared by Home and Stats when remote listening history is enabled.
+- `pages/SettingsIndex.kt` indexes the greeting and sidebar controls and
+  targets the correct rows for Last.fm, backups and Home options.
+  `pages/HomePage.kt` uses `YearFolders.shown` for playlist cards.

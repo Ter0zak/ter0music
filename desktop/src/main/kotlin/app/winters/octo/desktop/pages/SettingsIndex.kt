@@ -7,6 +7,7 @@ import app.winters.octo.desktop.ter0.COVER_SIZE
 import app.winters.octo.desktop.ter0.NEW_RELEASES_SETTING
 import app.winters.octo.desktop.ter0.ROMANIZE_LYRICS
 import app.winters.octo.desktop.ter0.SIDEBAR_CARD
+import app.winters.octo.desktop.ter0.SidebarLayout
 import app.winters.octo.desktop.ter0.BACKUP_CARD
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
@@ -294,9 +295,10 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             row("Carry the queue between devices", listOf("queue", "resume", "other device", "continue", "sync", "phone"), "Pick up on your phone where you left off here")
         }
         if (Brand.LOCAL_FOLDERS) {
-            card(BACKUP_CARD, keywords = listOf("backup", "back up", "export", "import", "restore", "folders"), summary = "Back up or restore your playlist folders and order")
-            row("Back up", listOf("backup", "export", "save", "folders", "order"), "Folders, custom order and settings to a file")
-            row("Restore", listOf("restore", "import", "folders", "order"), "Put them back from a backup")
+            card(BACKUP_CARD, keywords = listOf("backup", "back up", "export", "import", "restore", "folders"), summary = "Back up or restore your playlist folders and order") {
+                row("Back up", listOf("backup", "export", "save", "folders", "order"), "Folders, custom order and settings to a file")
+                row("Restore", listOf("restore", "import", "folders", "order"), "Put them back from a backup")
+            }
         }
     }
     if (Brand.STATS_PAGE) page(SettingsKey.Listening) {
@@ -304,8 +306,8 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             row("ListenBrainz username", listOf("listenbrainz", "profile"), "Read a public profile in Stats and mixes")
         }
         card(LAST_FM_CARD, keywords = listOf("last.fm", "lastfm", "api key", "stats", "scrobbles", "year in review")) {
-            row("Last.fm username", listOf("last.fm", "lastfm", "profile", "username"), "For the Stats page's Last.fm view")
-            row("Last.fm API key", listOf("api key", "last.fm", "lastfm"), "Only the public key; nothing is written to Last.fm")
+            row("Last.fm username", listOf("last.fm", "lastfm", "profile", "username"), "For Stats and mix history", id = settingsSlug("Username"))
+            row("Last.fm API key", listOf("api key", "last.fm", "lastfm"), "Used to read your public profile", id = settingsSlug("API key"))
         }
     }
     page(SettingsKey.Look) {
@@ -333,7 +335,13 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             if (Brand.SQUARE_ARTISTS) row(PLAYLIST_OWNER, listOf("playlist", "owner", "public", "private", "by", "made"), "By whom, and whether it's public, on a playlist's page")
         }
         if (Brand.SIDEBAR_LAYOUT) {
-            card(SIDEBAR_CARD, keywords = listOf("sidebar", "hide", "reorder", "order", "entries", "songs", "albums", "artists", "genres"), summary = "Hide sidebar entries, or put them back in order")
+            card(SIDEBAR_CARD, keywords = listOf("sidebar", "hide", "reorder", "order", "entries", "songs", "albums", "artists", "genres"), summary = "Hide sidebar entries, or put them back in order") {
+                for (name in listOf(SidebarLayout.FAVOURITES) + SidebarLayout.Library + SidebarLayout.Yours) {
+                    row(name, listOf("hide", "show", "visibility"), "Show or hide this sidebar entry")
+                }
+                row("Original order", listOf("reset", "reorder"), "Restore the order of sidebar entries")
+                row("Playlist size", listOf("height", "folder", "size"), "Height of playlists and folders in the sidebar")
+            }
         }
         card("Motion", keywords = listOf("animation", "animations", "moving"), listed = false) {
             row("Moving full player background", listOf("player", "animated", "moving", "motion", "colours", "colors", "live background", "drift"), "The cover's colors drift behind the full player")
@@ -353,12 +361,17 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
             row(HOME_SECTIONS_TITLE, listOf("home", "shelves", "sections", "order", "rearrange", "reorder", "hide", "show", "layout", "customize", "edit home"), "The order of Home's shelves, and which ones show")
         }
         if (Brand.NEW_RELEASES) {
-            card("New releases", keywords = listOf("new", "releases", "home", "latest", "date"), summary = "The newest albums of artists you love, on Home")
-            row(NEW_RELEASES_SETTING, listOf("new releases", "latest", "hearted", "home"), "At the top of Home, by release date")
+            card("New releases", keywords = listOf("new", "releases", "home", "latest", "date"), summary = "The newest albums of artists you love, on Home") {
+                row(NEW_RELEASES_SETTING, listOf("new releases", "latest", "hearted", "home"), "At the top of Home, by release date")
+            }
+            card("Greeting", listed = false) {
+                row("Your name", listOf("name", "username", "display name", "nickname", "greeting", "welcome", "welcome message"), "The name shown in Home's greeting")
+            }
         }
         if (Brand.OCTO_SWITCH) {
-            card(OCTO_EXTRAS, keywords = listOf("octo", "server", "mixes", "charts", "stations", "discovery"), summary = "Shelves and radio that need Octo's server")
-            row("Show Octo server features", listOf("octo", "made for you", "mixes", "charts", "discovery radio", "stations"), "Off: hidden, since Navidrome doesn't fill them")
+            card(OCTO_EXTRAS, keywords = listOf("octo", "server", "mixes", "charts", "stations", "discovery"), summary = "Shelves and radio that need Octo's server") {
+                row("Show Octo server features", listOf("octo", "made for you", "mixes", "charts", "discovery radio", "stations"), "Off: hidden, since Navidrome doesn't fill them")
+            }
         }
     }
     page(SettingsKey.System) {

@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.MixesShelf
 import app.winters.octo.desktop.ter0.openPlaying
 import app.winters.octo.desktop.ter0.offersSection
@@ -301,13 +302,14 @@ internal fun ShelfTitle(title: String, seeAll: (() -> Unit)?) {
 // A playlist, opening its page, with the playlist menu on a right click.
 @Composable
 private fun PlaylistCard(app: AppState, playlist: Playlist) {
+    val title = YearFolders.shown(playlist.name)
     val songs = if (playlist.songCount == 1) "1 song" else "${playlist.songCount} songs"
     MediaCard(
-        playlist.name,
+        title,
         if (app.isPinned(playlist.id)) "Pinned · $songs" else songs,
         playlist.coverArt,
         onOpen = { app.navigator.go(Page.Playlist(playlist.id)) },
-        onPlayCover = { app.openPlaying(Page.Playlist(playlist.id), playlist.name) },
+        onPlayCover = { app.openPlaying(Page.Playlist(playlist.id), title) },
         onMenu = playlistMenu(app, playlist),
         picture = { modifier, shape -> PlaylistPicture(app, playlist, modifier, shape) },
     )
