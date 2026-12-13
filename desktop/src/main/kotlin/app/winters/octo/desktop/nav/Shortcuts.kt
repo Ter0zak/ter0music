@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.nav
 
 import androidx.compose.ui.input.key.Key
+import app.winters.octo.desktop.ter0.Brand
 
 // What a key press asks the app to do.
 enum class Shortcut {
@@ -50,8 +51,8 @@ fun shortcutFor(press: KeyPress, mac: Boolean, typing: Boolean, list: Boolean = 
     return when {
         mac && menuSettings && press.meta && press.key == Key.Comma -> null
         command && press.shift && !press.alt && press.key == Key.P -> Shortcut.Commands
-        command && !press.alt && press.key == Key.K -> Shortcut.Search
-        command && !press.alt && press.key == Key.F -> Shortcut.Filter
+        !Brand.SEARCH_IN_TITLE_BAR && command && !press.alt && press.key == Key.K -> Shortcut.Search
+        command && !press.alt && press.key == Key.F -> if (Brand.SEARCH_IN_TITLE_BAR) Shortcut.Search else Shortcut.Filter
         command && !press.alt && press.key == Key.L -> Shortcut.Lyrics
         command && !press.alt && press.key == Key.U -> Shortcut.Queue
         command && !press.alt && press.key == Key.I -> Shortcut.Info
@@ -83,15 +84,20 @@ fun shortcutFor(press: KeyPress, mac: Boolean, typing: Boolean, list: Boolean = 
 const val SEEK_STEP_MS = 5_000L
 const val VOLUME_STEP = 0.05f
 
+fun searchHint(mac: Boolean, compact: Boolean = true): String {
+    val command = if (!mac) "Ctrl+" else if (compact) "⌘" else "Cmd+"
+    return command + if (Brand.SEARCH_IN_TITLE_BAR) "F" else "K"
+}
+
 // The list shown in Settings, in the words and keys of this system.
 fun shortcutList(mac: Boolean): List<Pair<String, String>> {
     val command = if (mac) "Cmd" else "Ctrl"
-    return listOf(
+    return listOfNotNull(
         "Play or pause" to "Space",
         "Back or forward 5 seconds" to "Left / Right",
         "Volume up or down" to "Up / Down",
-        "Search" to "$command+K",
-        "Filter the list you are on (or search, where there is none)" to "$command+F",
+        "Search" to searchHint(mac, compact = false),
+        if (!Brand.SEARCH_IN_TITLE_BAR) "Filter the list you are on (or search, where there is none)" to "$command+F" else null,
         "Commands" to "$command+Shift+P, or type > in the search box",
         "Show lyrics" to "$command+L",
         "Show the queue" to "$command+U",

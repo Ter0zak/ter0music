@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.6
+
+- Press **Ctrl+F** to open search from any music page. Settings keeps
+  its own search. Ctrl+K is unbound.
+- On an artist page, search within **All songs** and click Title, Album,
+  Year, Plays, the heart or Length to sort. Click again to reverse the
+  order. Click **#** to restore the original album order.
+
 ## 1.3.5
 
 - Home and the Playlists grid follow the sidebar sort. Favorites stays

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.nav.searchHint
+
 import app.winters.octo.desktop.ter0.followTyping
 import app.winters.octo.desktop.ter0.searchListShown
 import app.winters.octo.desktop.ter0.ArtistShapes
@@ -169,7 +171,7 @@ fun OmniField(app: AppState, modifier: Modifier = Modifier) {
             icon = OctoIcons.Search,
             focusRequester = app.searchFocus,
             onEscape = { model.type("") },
-            trailing = if (model.text.isEmpty()) ({ Txt(if (app.mac) "⌘K" else "Ctrl+K", DesktopType.meta, OctoColors.TextMuted, Modifier.padding(end = Space.S)) }) else null,
+            trailing = if (model.text.isEmpty()) ({ Txt(searchHint(app.mac), DesktopType.meta, OctoColors.TextMuted, Modifier.padding(end = Space.S)) }) else null,
         )
     }
 }

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.nav.searchHint
+
 import app.winters.octo.desktop.ter0.isNavidromeCopy
 import app.winters.octo.desktop.ter0.PlaylistDropHalves
 import app.winters.octo.desktop.ter0.PinDrop
@@ -320,7 +322,7 @@ private fun RailSearch(app: AppState) {
         }
     }
     NavRow(
-        if (app.mac) "Search (⌘K)" else "Search (Ctrl+K)",
+        "Search (${searchHint(app.mac)})",
         OctoIcons.Search,
         selected = box.open,
         rail = true,

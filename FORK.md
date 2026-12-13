@@ -243,6 +243,14 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
+### 1.3.6
+- Under `Brand.SEARCH_IN_TITLE_BAR`, `nav/Shortcuts.kt` binds search
+  to Ctrl+F and supplies hints to `ui/Omnibox.kt` and `ui/Sidebar.kt`.
+  `AppState.kt` preserves Settings search.
+- Under `Brand.ARTIST_EXTRAS`, `pages/ArtistPage.kt` passes its existing
+  album tracks to `ter0/ArtistSongs.kt`. Filter and sort belong to the
+  navigation visit. `ui/SongTable.kt` lets # restore the album order there.
+
 ### 1.3.5
 - Under `Brand.PLAYLIST_GRID`, `pages/HomePage.kt` and `ui/Sidebar.kt`
   share playlist rows and live list placement through `ter0/YourPlaylists.kt`.

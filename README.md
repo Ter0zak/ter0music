@@ -64,6 +64,13 @@ are made-up test art.</sub>
 - Navidrome handles scrobbling. Normal playback keeps the silence in
   the recordings and adds no pauses or overlap.
 
+## Finding songs
+
+Press **Ctrl+F** to search your library. In Settings the same shortcut
+searches settings. On an artist page, use **Search these songs** beside
+**All songs** to narrow that list. Click a column heading to sort, click
+it again to reverse, or click **#** to return to album order.
+
 ## Browsing albums and playlists
 
 Click **Playlists** in the sidebar to open the grid. Use the arrow beside

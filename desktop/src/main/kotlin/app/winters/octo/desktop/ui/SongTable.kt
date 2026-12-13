@@ -2,6 +2,7 @@ package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.SongArtistLinks
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.artistAlbumOrder
 import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ter0.PlayCounts
 import androidx.compose.ui.unit.dp
@@ -638,7 +639,8 @@ private fun HeaderRow(
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Glyph(OctoIcons.Check, size = IconSize.Inline, tint = OctoColors.TextMuted) }
                     }
                 }
-                val sortable = onSort != null && order != null && column.sort != null
+                val reset = Brand.ARTIST_EXTRAS && id == "artist-all" && column == SongColumn.Number
+                val sortable = onSort != null && order != null && (column.sort != null || reset)
                 val active = sortable && order.by == column.sort
                 // A sortable heading is a target as tall as the heading row.
                 Box(
@@ -646,9 +648,9 @@ private fun HeaderRow(
                         if (sortable) {
                             Modifier
                                 .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Button) { onSort(order.clicking(column)) }
+                                .clickable(role = Role.Button) { onSort(if (reset) artistAlbumOrder else order.clicking(column)) }
                                 .semantics(mergeDescendants = true) {
-                                    contentDescription = "Sort by ${column.title}"
+                                    contentDescription = if (reset) "Restore album order" else "Sort by ${column.title}"
                                     if (active) stateDescription = if (order.descending) "Sorted high to low" else "Sorted low to high"
                                 }
                         } else {

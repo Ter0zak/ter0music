@@ -1,5 +1,6 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.ChartCache
 import app.winters.octo.desktop.ter0.MixStore
 
@@ -1693,7 +1694,11 @@ class AppState(
             Shortcut.SeekForward -> if (player.state.value.live == null) player.seekTo(player.positionMs() + SEEK_STEP_MS) else return false
             Shortcut.VolumeUp -> setVolume(player.state.value.volume + VOLUME_STEP)
             Shortcut.VolumeDown -> setVolume(player.state.value.volume - VOLUME_STEP)
-            Shortcut.Search -> if (connection != null) openSearch() else return false
+            Shortcut.Search -> when {
+                connection == null -> return false
+                Brand.SEARCH_IN_TITLE_BAR && inSettings -> return perform(Shortcut.Filter, typing)
+                else -> openSearch()
+            }
             // The list's own filter when the page has one, else the search box.
             Shortcut.Filter -> when {
                 connection == null -> return false

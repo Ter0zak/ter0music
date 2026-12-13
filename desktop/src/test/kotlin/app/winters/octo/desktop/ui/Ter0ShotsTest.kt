@@ -3,6 +3,12 @@ package app.winters.octo.desktop.ui
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import app.winters.octo.desktop.nav.KeyPress
+import app.winters.octo.desktop.nav.Shortcut
+import app.winters.octo.desktop.nav.shortcutFor
+import app.winters.octo.desktop.nav.shortcutList
+import app.winters.octo.sort.SongSort
 import androidx.compose.ui.unit.dp
 import app.winters.octo.desktop.pages.AlbumCard
 import app.winters.octo.subsonic.Album
@@ -39,6 +45,48 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun artistSongSearch() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        check(shortcutFor(KeyPress(Key.F, ctrl = true), mac = false, typing = true) == Shortcut.Search)
+        check(shortcutFor(KeyPress(Key.K, ctrl = true), mac = false, typing = false) == null)
+        check(shortcutList(false).single { it.second == "Ctrl+F" }.first == "Search")
+        PolishShotsTest.Rig(folder, PolishData.library(900)).use { rig ->
+            rig.signIn()
+            val nav = rig.app.navigator
+            SwingUtilities.invokeAndWait { nav.go(Page.Artist("ar-radiohead", "Radiohead")) }
+            val visit = nav.current
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            val scene = ImageComposeScene(1440, 1080, Density(1f)) {
+                ProvideOctoTheme(palette) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                }
+            }
+            try {
+                rig.shot(scene, null, 2000)
+                rig.clickText(scene, "All songs")
+                rig.shot(scene, "ter0/artist-songs", 1800)
+                rig.clickText(scene, "Sort by Plays")
+                rig.shot(scene, null, 400)
+                check(nav.filterOf(visit).sort?.order()?.by == SongSort.MostPlayed)
+                rig.clickText(scene, "Sort by Plays")
+                rig.shot(scene, null, 400)
+                check(nav.filterOf(visit).sort?.descending == false)
+                SwingUtilities.invokeAndWait { nav.keepFilter(visit, nav.filterOf(visit).copy(text = "karma")) }
+                rig.shot(scene, "ter0/artist-filter", 700)
+                rig.clickText(scene, "Clear song search")
+                rig.shot(scene, null, 400)
+                check(!nav.filterOf(visit).filters)
+                rig.clickText(scene, "Restore album order")
+                rig.shot(scene, null, 400)
+                check(nav.filterOf(visit).sort?.order()?.by == SongSort.FolderOrder)
+            } finally {
+                scene.close()
+            }
+        }
+    }
 
     @Test
     fun albumCoverButton() {

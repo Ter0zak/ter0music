@@ -82,6 +82,10 @@ import app.winters.octo.desktop.ui.rowHeightFor
 import app.winters.octo.desktop.ui.show
 import app.winters.octo.discovery.cleanBiography
 import app.winters.octo.sort.SortList
+import app.winters.octo.desktop.ter0.ArtistSongHeading
+import app.winters.octo.desktop.ter0.artistSongOrder
+import app.winters.octo.desktop.ter0.rememberArtistSongs
+import app.winters.octo.query.QuerySort
 import app.winters.octo.subsonic.Album
 import app.winters.octo.subsonic.Artist
 import app.winters.octo.subsonic.Song
@@ -125,7 +129,7 @@ fun ArtistPage(app: AppState, visit: Visit, id: String, name: String) {
     val connection = app.connection ?: return
     val loaded = rememberLoad(connection, id) { loadArtist(connection, id) }
     val list = rememberListState(app.navigator, visit)
-    loaded.show(Modifier.padding(horizontal = PageSide)) { artist -> ArtistBody(app, id, name, artist, list) }
+    loaded.show(Modifier.padding(horizontal = PageSide)) { artist -> ArtistBody(app, visit, id, name, artist, list) }
 }
 
 private suspend fun loadArtist(connection: Connection, id: String): ArtistView = coroutineScope {
@@ -154,7 +158,7 @@ private suspend fun loadArtist(connection: Connection, id: String): ArtistView =
 }
 
 @Composable
-private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: ArtistView, list: androidx.compose.foundation.lazy.LazyListState) {
+private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: String, artist: ArtistView, list: androidx.compose.foundation.lazy.LazyListState) {
     val name = artist.name.ifEmpty { fallbackName }
     val index = rememberIndex(app)
     // Top songs found online are left out with "Library songs only" on.
@@ -221,7 +225,9 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
     fun jump(key: String) {
         spots[key]?.let { at -> scope.launch { if (still) list.scrollToItem(at) else list.animateScrollToItem(at) } }
     }
-    val songs = (all as? Load.Ready)?.data.orEmpty()
+    val original = (all as? Load.Ready)?.data.orEmpty()
+    val query = app.navigator.filterOf(visit)
+    val songs = if (Brand.ARTIST_EXTRAS) rememberArtistSongs(app, original, query) else original
     val songCount = playAlbums.sumOf { it.songCount }
     BoxWithConstraints {
         val columns = cardColumns(maxWidth)
@@ -234,10 +240,16 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
             listOf(SongColumn.Number, SongColumn.Title, SongColumn.Album, SongColumn.Year, SongColumn.Plays, SongColumn.Favourite, SongColumn.Length),
             list,
             id = "artist-all",
+            order = if (Brand.ARTIST_EXTRAS) artistSongOrder(query) else null,
+            onSort = if (Brand.ARTIST_EXTRAS) ({ order ->
+                app.navigator.keepFilter(visit, query.copy(sort = QuerySort.of(order)))
+            }) else null,
             empty = {
                 if (playAlbums.isNotEmpty()) when (val state = all) {
                     is Load.Failed -> NextStep("Couldn't read their songs", state.message, "Try again" to { all = null; readAll() })
-                    is Load.Ready -> NextStep("No songs by $name", "The server lists no songs on their albums.")
+                    is Load.Ready -> if (Brand.ARTIST_EXTRAS && query.filters) {
+                        NextStep("No matching songs", null, "Clear search" to { app.navigator.keepFilter(visit, query.cleared()) })
+                    } else NextStep("No songs by $name", "The server lists no songs on their albums.")
                     else -> {
                         LaunchedEffect(Unit) { readAll() }
                         LoadingLine("Reading their songs")
@@ -355,7 +367,13 @@ private fun ArtistBody(app: AppState, id: String, fallbackName: String, artist: 
             } else if (aboutAtFoot) {
                 page.item("about-links") { ArtistLinks(app, artistLinks(name, artist.lastFm, artist.musicBrainz)) }
             }
-            if (playAlbums.isNotEmpty()) page.item("all-title") { GroupTitle("All songs", songs.size.takeIf { it > 0 } ?: songCount.takeIf { it > 0 }) }
+            if (playAlbums.isNotEmpty()) page.item("all-title") {
+                if (Brand.ARTIST_EXTRAS) {
+                    ArtistSongHeading(query, songs.size, if (all is Load.Ready) original.size else songCount) {
+                        app.navigator.keepFilter(visit, it)
+                    }
+                } else GroupTitle("All songs", songs.size.takeIf { it > 0 } ?: songCount.takeIf { it > 0 })
+            }
         }
     }
 }
