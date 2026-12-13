@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.3
+
+- When your playlists fill more than one row on Home, choose **See all**
+  to browse the full grid. Pinned playlists stay first. Click a title to
+  open a playlist or its cover to start playing. Back returns you to
+  your spot in the grid.
+
 ## 1.3.2
 
 - Stats shows each artist, album and song's own play count on Last.fm

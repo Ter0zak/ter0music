@@ -243,7 +243,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
-### Unreleased
+### 1.3.3
 - `Brand.PLAYLIST_GRID` enables See all on the Your playlists row in
   `pages/HomePage.kt`. The grid in `ter0/YourPlaylists.kt` shares the
   row's playlist order and cards. `nav/Navigator.kt`, `ui/Shell.kt`
