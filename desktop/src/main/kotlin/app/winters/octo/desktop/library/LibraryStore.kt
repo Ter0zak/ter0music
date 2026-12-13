@@ -2,6 +2,7 @@ package app.winters.octo.desktop.library
 
 import app.winters.octo.catalog.SongIdentity
 import app.winters.octo.desktop.server.userMessage
+import app.winters.octo.desktop.ter0.ChartLibrary
 import app.winters.octo.discovery.IsrcIndex
 import app.winters.octo.discovery.TitleIndex
 import app.winters.octo.discovery.knownLengthMs
@@ -49,6 +50,10 @@ data class GenreCount(val name: String, val songs: Int, val albums: Int)
 // Artists, Genres, History) and for telling library songs from songs a
 // search found online.
 class LibraryIndex(val songs: List<Song>, val albums: List<Album>, val artists: List<Artist>) {
+    // Home and Stats can read the same snapshot concurrently. A replacement
+    // library gets its own lookups, and local-only sessions never build them.
+    internal val chartLibrary by lazy { ChartLibrary(this) }
+
     private val songIds = songs.mapTo(HashSet()) { it.id }
     private val albumIds = albums.mapTo(HashSet()) { it.id }
     private val artistIds = artists.mapTo(HashSet()) { it.id }

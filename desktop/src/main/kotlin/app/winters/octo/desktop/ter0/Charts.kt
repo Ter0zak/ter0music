@@ -31,6 +31,11 @@ internal fun chartArtistNames(index: LibraryIndex): Map<String, String> {
 }
 
 internal class ChartLibrary(index: LibraryIndex) {
+    val averageDurationMs by lazy {
+        val seconds = index.songs.asSequence().map { it.duration }.filter { it > 0 }.average()
+        ((seconds.takeIf { it.isFinite() } ?: 210.0) * 1000).toLong()
+    }
+
     private val artists = index.artists.associateBy { it.id }
     private val artistsById = index.artists.groupBy { it.musicBrainzId.identifier() }
     private val artistsByName = index.artists.groupBy { searchKey(it.name) }
@@ -83,14 +88,13 @@ internal fun chartView(
     artists: List<ChartEntry>, albums: List<ChartEntry>, tracks: List<ChartEntry>, plays: Long,
     songCount: Long?, artistCount: Long?, index: LibraryIndex, count: Int = 50,
 ): StatsView {
-    val library = ChartLibrary(index)
+    val library = index.chartLibrary
     val repeated = artists.groupingBy { searchKey(it.name) }.eachCount()
     fun ChartEntry.label(here: Boolean, credit: String? = artist) =
         listOfNotNull(credit?.takeIf { it.isNotBlank() }, if (plays == 1L) "1 play" else "%,d plays".format(plays),
             if (here) null else "Outside library").joinToString(" · ")
-    val average = index.songs.map { it.duration }.filter { it > 0 }.average().takeIf { it.isFinite() } ?: 210.0
     return StatsView(
-        plays, plays * (average * 1000).toLong(), (songCount ?: tracks.size.toLong()).toInt(), (artistCount ?: artists.size.toLong()).toInt(),
+        plays, plays * library.averageDurationMs, (songCount ?: tracks.size.toLong()).toInt(), (artistCount ?: artists.size.toLong()).toInt(),
         topArtists = artists.take(count).map { e ->
             val here = library.artist(e)
             val suffix = e.mbid?.takeIf { (repeated[searchKey(e.name)] ?: 0) > 1 }?.let { " · " + it.take(8) }.orEmpty()

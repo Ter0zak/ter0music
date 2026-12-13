@@ -242,3 +242,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   use the cover controls in `ter0/SidebarLayout.kt`. `ter0/Greeting.kt`
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
+
+### Unreleased
+- `library/LibraryStore.kt` gives each `LibraryIndex` a lazy `ChartLibrary`
+  shared by Home and Stats when remote listening history is enabled.

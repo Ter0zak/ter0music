@@ -17,7 +17,9 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,11 +92,27 @@ class OneThreeTest {
         assertEquals(Page.Artist("b", "One"), allTimeStats(library.songs).topArtists.single().open)
         assertEquals("artist:b", mixesOf(library, emptyList(), now).last().id)
         assertEquals("One · second", chartArtistNames(index)["b"])
-        val match = ChartLibrary(index)
+        val match = index.chartLibrary
         assertNull(match.artist(ChartEntry("One", "", 1)))
         assertNull(match.song(ChartEntry("Voice", "One", 1, mbid = "another")))
         assertNull(match.song(ChartEntry("Voice", "One", 1, artistIds = listOf("second"))))
         assertEquals("s", match.song(ChartEntry("Alias", "Other", 1, mbid = "RECORDING"))?.id)
+    }
+
+    @Test
+    fun chartLookupsFollowTheLibrarySnapshot() {
+        val original = index.chartLibrary
+        val row = ChartEntry("Alias", "Other", 1, mbid = "recording")
+        assertSame(original, index.takingIn(emptyList(), emptyList()).chartLibrary)
+        assertEquals("Voice", original.song(row)?.title)
+        assertEquals(210_000L, original.averageDurationMs)
+
+        val refreshed = index.takingIn(listOf(seed.copy(title = "New title", duration = 180)), emptyList())
+        assertNotSame(original, refreshed.chartLibrary)
+        assertEquals("New title", refreshed.chartLibrary.song(row)?.title)
+        assertEquals(180_000L, refreshed.chartLibrary.averageDurationMs)
+        assertNull(LibraryIndex(emptyList(), emptyList(), emptyList()).chartLibrary.song(row))
+        assertEquals("Voice", original.song(row)?.title)
     }
 
     @Test

@@ -57,7 +57,7 @@ private suspend fun AppState.profileListens(index: LibraryIndex, source: MixHist
                     mapOf("from" to "$from", "to" to "${System.currentTimeMillis() / 1000}")).first
             }
             val yearly = async { lfm.chart("user.gettopartists", "topartists", "artist", mapOf("period" to "12month", "limit" to "100")).first }
-            val library = ChartLibrary(index)
+            val library = index.chartLibrary
             MixListens(recent.await().mapNotNull { e -> library.song(e)?.id?.let { it to e.plays } }.toMap(),
                 yearly.await().mapNotNull { e -> library.artist(e)?.id?.let { it to e.plays } }.toMap())
         }
