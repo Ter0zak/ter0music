@@ -243,7 +243,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
-### Unreleased
+### 1.3.5
 - Under `Brand.PLAYLIST_GRID`, `pages/HomePage.kt` and `ui/Sidebar.kt`
   share playlist rows and live list placement through `ter0/YourPlaylists.kt`.
   `nav/Navigator.kt`, `queue/QueueNames.kt` and `ui/Shell.kt` handle

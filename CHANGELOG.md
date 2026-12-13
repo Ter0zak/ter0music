@@ -3,6 +3,16 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.5
+
+- Home and the Playlists grid follow the sidebar sort. Favorites stays
+  first. Open a folder in the grid and use Back to return.
+- Drag pinned playlists and folders into your preferred order in the
+  sidebar or grid. Nested folders stay inside their parent.
+- Tray Restart and the updater now identify the player to KDE System
+  Monitor by name. When upgrading from 1.3.4, use tray Restart once
+  after installation to switch to the new restart helper.
+
 ## 1.3.4
 
 - Click **Playlists** in the sidebar to browse the full grid. The arrow
