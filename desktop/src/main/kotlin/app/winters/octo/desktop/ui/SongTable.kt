@@ -232,6 +232,8 @@ fun SongTable(
     place: (List<TableRow>) -> SongPlace = { SongPlace.Library },
     // What the rows do with songs dropped on them, if anything.
     rowDrop: RowDrop? = null,
+    // Optional last group for a single song, below the regular actions.
+    menuFooter: (@Composable ColumnScope.(Song, () -> Unit) -> Unit)? = null,
     // A first group of the page's own rows in the song menu, for the songs
     // picked, or null for none.
     menuExtra: ((List<Song>, () -> Unit) -> (@Composable ColumnScope.() -> Unit)?)? = null,
@@ -289,7 +291,10 @@ fun SongTable(
         val rowsPicked = selection.of(rows).ifEmpty { return }
         val where = place(rowsPicked)
         val picked = rowsPicked.map(TableRow::song)
-        app.popups.showAt(at) { close -> SongMenu(app, picked, close, outside = picked.any { it.id in outside }, place = where, extra = menuExtra?.invoke(picked, close)) }
+        app.popups.showAt(at) { close ->
+            SongMenu(app, picked, close, outside = picked.any { it.id in outside }, place = where,
+                extra = menuExtra?.invoke(picked, close), footer = menuFooter)
+        }
     }
     // Delete takes the picked rows out of the playlist or the queue they
     // are in; in the library it does nothing.

@@ -534,12 +534,14 @@ class PolishShotsTest {
             }
         }
 
-        fun clickText(scene: ImageComposeScene, text: String, ctrl: Boolean = false) {
+        fun clickText(scene: ImageComposeScene, text: String, ctrl: Boolean = false, secondary: Boolean = false) {
             val at = centreOf(scene, text) ?: return
             val keys = PointerKeyboardModifiers(isCtrlPressed = ctrl)
             listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release).forEach { type ->
                 SwingUtilities.invokeAndWait {
-                    scene.sendPointerEvent(type, at, buttons = PointerButtons(isPrimaryPressed = type == PointerEventType.Press), keyboardModifiers = keys, button = PointerButton.Primary)
+                    val down = type == PointerEventType.Press
+                    scene.sendPointerEvent(type, at, buttons = PointerButtons(isPrimaryPressed = down && !secondary, isSecondaryPressed = down && secondary),
+                        keyboardModifiers = keys, button = if (secondary) PointerButton.Secondary else PointerButton.Primary)
                     scene.render()
                 }
             }

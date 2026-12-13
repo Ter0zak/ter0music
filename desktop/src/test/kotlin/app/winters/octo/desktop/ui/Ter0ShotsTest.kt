@@ -82,6 +82,15 @@ class Ter0ShotsTest {
                     rig.shot(scene, "ter0/mix-detail", 1_600)
                     val opened = rig.app.navigator.current.page as Page.MixDetail
                     check(opened.mix.tracks.isNotEmpty())
+                    val track = opened.mix.tracks[5]
+                    rig.clickText(scene, track.song.title, secondary = true)
+                    rig.shot(scene, null, 500)
+                    check(rig.app.popups.open)
+                    rig.hoverText(scene, "Why this song?")
+                    rig.shot(scene, "ter0/mix-why", 1_100)
+                    rig.clickText(scene, "Why this song?")
+                    rig.shot(scene, null, 400)
+                    check(!rig.app.popups.open)
                     check(rig.app.player.state.value.current == null)
                     home()
                     rig.hoverText(scene, "Play and open Daily Mix")
@@ -89,6 +98,9 @@ class Ter0ShotsTest {
                     rig.clickText(scene, "Play and open Daily Mix")
                     rig.shot(scene, "ter0/mix-playing", 1_200)
                     check(rig.app.navigator.current.page == opened)
+                    SwingUtilities.invokeAndWait { rig.app.showSidePanel(SidePanel.Info) }
+                    rig.shot(scene, "ter0/mix-info", 1_100)
+                    SwingUtilities.invokeAndWait { rig.app.showSidePanel(null) }
                     check(rig.app.player.state.value.current?.song?.id == opened.mix.tracks.first().song.id)
                     home()
                     rig.clickText(scene, "Play and open Deadbeat")

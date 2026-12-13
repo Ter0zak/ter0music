@@ -112,6 +112,7 @@ object Brand {
     // AudioMuse-AI's sonic mix, song path and "Sounds like" (Sonic.kt).
     val SONIC: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
+    val COMPACT_INFO: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val HOME_MIXES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val PLAIN_PLAYBACK: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 

@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.SoundsLike
+import app.winters.octo.desktop.ter0.compactInfo
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.AboutArtistCard
 import androidx.compose.animation.AnimatedVisibility
@@ -77,7 +78,9 @@ fun InfoPanel(app: AppState, modifier: Modifier = Modifier) {
     // A song found online is not on the server: its facts say how it
     // streams, and the head offers to add it to the library.
     val outside = isOutside(app, song)
-    val facts = songFacts(song, server, outside = outside, opened = state.format?.song?.takeIf { picked == null })
+    val opened = state.format?.song?.takeIf { picked == null }
+    val full = songFacts(song, server, outside = outside, opened = opened)
+    val facts = if (Brand.COMPACT_INFO && !outside) compactInfo(full, opened, song.id) else full
     val list = rememberLazyListState()
     LazyColumn(modifier.scrollbar(list), list, contentPadding = PaddingValues(start = Space.L, end = Space.L, top = Space.M, bottom = Space.Xl)) {
         if (picked != null) {

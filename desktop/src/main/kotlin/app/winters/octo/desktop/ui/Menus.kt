@@ -120,6 +120,7 @@ fun ColumnScope.SongMenu(
     close: () -> Unit,
     outside: Boolean = false,
     place: SongPlace = SongPlace.Library,
+    footer: (@Composable ColumnScope.(Song, () -> Unit) -> Unit)? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     var page by remember { mutableStateOf(MenuPage.Main) }
@@ -293,6 +294,7 @@ fun ColumnScope.SongMenu(
                     }
                 }
             }
+            if (one != null && footer != null) footer(one, close)
         }
         MenuPage.Playlists -> PlaylistChooser(app, { songs }, close, start = start, forFind = app.playlistSongs && songs.any { it.isExternal }) {
             start = null

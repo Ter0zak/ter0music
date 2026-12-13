@@ -249,3 +249,8 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `pages/SettingsIndex.kt` indexes the greeting and sidebar controls and
   targets the correct rows for Last.fm, backups and Home options.
   `pages/HomePage.kt` uses `YearFolders.shown` for playlist cards.
+- `ui/SongTable.kt` and `ui/Menus.kt` offer a single-song footer for
+  `ter0/MixPage.kt` to show the mix explanation on hover. Other menu
+  actions and multi-song selections keep their order.
+- `ui/InfoPanel.kt` uses `ter0/CompactInfo.kt` under `Brand.COMPACT_INFO`
+  to trim duplicate audio details and the routine server source label.

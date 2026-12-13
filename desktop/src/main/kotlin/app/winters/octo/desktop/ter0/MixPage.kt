@@ -24,12 +24,12 @@ import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.MenuRow
-import app.winters.octo.design.MenuTitle
+import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
-import app.winters.octo.design.PopupPadding
+import app.winters.octo.design.OctoTooltip
 import app.winters.octo.design.Space
-import app.winters.octo.design.Txt
+import app.winters.octo.design.TooltipSide
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.CoverOrder
@@ -178,18 +178,13 @@ fun MixPage(app: AppState, visit: Visit, mix: Mix) {
         SongTable(app, songs,
             listOf(SongColumn.Number, SongColumn.Title, SongColumn.Artist, SongColumn.Album, SongColumn.Plays, SongColumn.Rating, SongColumn.Favourite, SongColumn.Length),
             list, id = "mix",
-            menuExtra = { picked, close ->
-                val why = picked.singleOrNull()?.let { song -> mix.tracks.firstOrNull { it.song.id == song.id }?.why }
-                if (why == null) null else ({
-                    MenuRow("Why this song?", {
-                        close()
-                        app.popups.showCentred { dismiss ->
-                            MenuTitle("Why this song?")
-                            PopupPadding { Txt(why, DesktopType.body, maxLines = 6) }
-                            MenuRow("Close", dismiss, OctoIcons.Close)
-                        }
-                    }, OctoIcons.Info)
-                })
+            menuFooter = { song, close ->
+                mix.tracks.firstOrNull { it.song.id == song.id }?.why?.let { why ->
+                    MenuSeparator()
+                    OctoTooltip(why, side = TooltipSide.Right) {
+                        MenuRow("Why this song?", close, OctoIcons.Info, more = true)
+                    }
+                }
             },
             empty = { NoMatches { filter(query.cleared()) } },
         ) {
