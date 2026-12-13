@@ -209,3 +209,8 @@ touch the hook lines above; re-apply them, then build and run the tests.
 
 ### 1.2.3
 - `ter0/Updater.kt` uses `ControlHeight.M` for the title bar's Update button. No new Octo hooks.
+
+### 1.2.4
+- `ter0/Updater.kt` checks the public GitHub releases API with OkHttp,
+  downloads the selected Linux archive and verifies its SHA-256 digest
+  before handing off to the installer. No new Octo hooks.

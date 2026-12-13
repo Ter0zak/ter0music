@@ -83,16 +83,15 @@ Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
 
 ## Update
 
-Each computer checks for updates independently. On each one, install
-GitHub CLI (`gh`) and run `gh auth login` with an account that can read
-this private repository. To check access, run
-`gh release view --repo Ter0zak/ter0music --json tagName -q .tagName`.
+From **1.2.4**, each installed copy checks public GitHub releases at
+startup and every six hours. No GitHub account or GitHub CLI is needed.
+When signed in to Navidrome, choose **Update → Update and restart** in
+the title bar if a newer version is available. The app downloads the
+Linux archive and checks its SHA-256 checksum before it closes.
 
-Quit ter0music from the tray, start the installed copy from the app menu
-and sign in to Navidrome. If a newer release is available, choose
-**Update → Update and restart** in the title bar. The app checks at
-startup and every six hours. For a manual update, quit the app and
-repeat the install steps with the latest release.
+**Using 1.2.3 or earlier without an Update button?** Quit ter0music
+from the tray and repeat the install steps with version 1.2.4 or later
+on that computer. This one-time manual update keeps your settings.
 
 ## Uninstall
 

@@ -19,34 +19,46 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.ui.windowRect
 import java.io.File
+import java.nio.file.Files
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
-// Updates from the app itself: it asks GitHub (through the `gh` app, signed
-// in, as the repo is private) for the newest release now and every few
-// hours; when there's a newer one, an Update button shows in the title bar.
-// Clicking it quits ter0music, and a small script then downloads the
-// release, runs its install.sh, and starts the new version. Only for the
-// installed copy (~/.local/opt/ter0music), never a development build.
+// Only the installed copy checks GitHub. Download and verify before quitting.
 object Updater {
     const val REPO = "Ter0zak/ter0music"
 
     // Quits the app the way the tray's Quit does; set where the window is made.
     var quit: () -> Unit = {}
 
-    var newest by mutableStateOf<String?>(null)
+    internal data class Release(val tag: String, val sha256: String) {
+        val folder = "ter0music-${tag.removePrefix("ter0-v")}-linux-x64"
+        val url = "https://github.com/$REPO/releases/download/$tag/$folder.tar.gz"
+    }
+
+    internal var newest by mutableStateOf<Release?>(null)
+        private set
+    var downloading by mutableStateOf(false)
         private set
 
-    private val gh: String? by lazy {
-        System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, "gh") }.firstOrNull { it.canExecute() }?.path
+    private val http by lazy {
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+            .followSslRedirects(false).build()
     }
 
     // The running app's own launcher when it's the installed copy.
     private fun installed(): String? = Ter0Restart.launcher()?.takeIf { it.contains("/.local/opt/ter0music/") }
-
-    val offered: Boolean get() = gh != null && installed() != null
 
     // "ter0-v1.2.0" → [1, 2, 0].
     fun versionOf(tag: String): List<Int>? = tag.removePrefix("ter0-v").removePrefix("v").split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.isNotEmpty() }
@@ -62,66 +74,108 @@ object Updater {
         return false
     }
 
-    private fun latestTag(): String? = runCatching {
-        val p = ProcessBuilder(gh!!, "release", "view", "--repo", REPO, "--json", "tagName", "-q", ".tagName").redirectErrorStream(true).start()
-        val out = p.inputStream.bufferedReader().readText().trim()
-        if (p.waitFor(30, TimeUnit.SECONDS) && p.exitValue() == 0) out.lines().lastOrNull()?.trim() else null
+    internal fun parseRelease(body: String): Release? {
+        val release = Json.parseToJsonElement(body).jsonObject
+        val tag = release["tag_name"]?.jsonPrimitive?.content ?: return null
+        if (!tag.matches(Regex("""ter0-v[0-9]+[.][0-9]+[.][0-9]+"""))) return null
+        val name = "ter0music-${tag.removePrefix("ter0-v")}-linux-x64.tar.gz"
+        val asset = release["assets"]?.jsonArray?.singleOrNull { it.jsonObject["name"]?.jsonPrimitive?.content == name }
+        val digest = asset?.jsonObject?.get("digest")?.jsonPrimitive?.content ?: return null
+        if (!digest.matches(Regex("sha256:[0-9a-f]{64}"))) return null
+        return Release(tag, digest.substringAfter(':'))
+    }
+
+    private fun request(url: String) = http.newCall(
+        Request.Builder().url(url).header("User-Agent", "ter0music").build(),
+    ).execute()
+
+    internal fun latestRelease(): Release? = runCatching {
+        request("https://api.github.com/repos/$REPO/releases/latest").use {
+            if (it.isSuccessful) parseRelease(it.body.string()) else null
+        }
     }.getOrNull()
 
     @Composable
     fun Follow() {
-        if (!Brand.UPDATER || !offered) return
+        if (!Brand.UPDATER || installed() == null) return
         LaunchedEffect(Unit) {
             val current = System.getProperty("octo.version").orEmpty()
             while (true) {
-                val tag = withContext(Dispatchers.IO) { latestTag() }
-                newest = tag?.takeIf { isNewer(it, current) }
+                val release = withContext(Dispatchers.IO) { latestRelease() }
+                newest = release?.takeIf { isNewer(it.tag, current) }
                 delay(6 * 60 * 60 * 1000L)
             }
         }
     }
 
-    // The script that runs once the app has quit.
-    fun script(pid: Long, gh: String, launcher: String, log: String): String = """
-        while kill -0 $pid 2>/dev/null; do sleep 0.3; done
-        {
-          tmp=${'$'}(mktemp -d) &&
-          "$gh" release download --repo $REPO --pattern 'ter0music-*-linux-x64.tar.gz' --dir "${'$'}tmp" &&
-          tar -C "${'$'}tmp" -xzf "${'$'}tmp"/ter0music-*-linux-x64.tar.gz &&
-          sh "${'$'}tmp"/ter0music-*-linux-x64/install.sh
-          rm -rf "${'$'}tmp"
-        } > "$log" 2>&1
-        MALLOC_ARENA_MAX=2 exec "$launcher"
+    internal fun download(release: Release, archive: File) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        request(release.url).use { response ->
+            check(response.isSuccessful)
+            DigestInputStream(response.body.byteStream(), digest).use { input ->
+                archive.outputStream().use { input.copyTo(it) }
+            }
+        }
+        check(HexFormat.of().formatHex(digest.digest()) == release.sha256)
+    }
+
+    // Pass paths as arguments so spaces and shell characters stay literal.
+    internal val script = """
+        while kill -0 "$1" 2>/dev/null; do sleep 0.3; done
+        bash "$2/$3/install.sh"
+        rm -rf -- "$2"
+        MALLOC_ARENA_MAX=2 exec "$4"
     """.trimIndent()
 
-    // Starts the update and quits; false when it can't.
-    fun updateNow(): Boolean = runCatching {
-        val launcher = installed() ?: return false
-        val log = File(System.getProperty("user.home"), ".cache/ter0music-update.log").path
-        val setsid = File("/usr/bin/setsid").takeIf { it.canExecute() }?.path
-        ProcessBuilder(listOfNotNull(setsid, "sh", "-c", script(ProcessHandle.current().pid(), gh!!, launcher, log))).start()
-        quit()
-        true
-    }.getOrElse {
-        System.err.println("ter0music: could not start the update: $it")
-        false
+    private fun prepare(release: Release, launcher: String) {
+        val tmp = Files.createTempDirectory("ter0music-update-").toFile()
+        try {
+            val archive = File(tmp, "update.tar.gz")
+            download(release, archive)
+            val log = File(System.getProperty("user.home"), ".cache/ter0music-update.log")
+            log.parentFile.mkdirs()
+            val unpack = ProcessBuilder("tar", "-xzf", archive.path, "-C", tmp.path)
+                .redirectErrorStream(true).redirectOutput(log).start()
+            check(unpack.waitFor() == 0 && File(tmp, "${release.folder}/install.sh").isFile)
+            val setsid = File("/usr/bin/setsid").takeIf { it.canExecute() }?.path
+            ProcessBuilder(listOfNotNull(setsid, "sh", "-c", script, "ter0music-update",
+                ProcessHandle.current().pid().toString(), tmp.path, release.folder, launcher))
+                .redirectErrorStream(true).redirectOutput(log).start()
+        } catch (e: Exception) {
+            tmp.deleteRecursively()
+            throw e
+        }
+    }
+
+    internal fun updateNow(app: AppState, release: Release) {
+        val launcher = installed() ?: return
+        if (downloading) return
+        downloading = true
+        app.scope.launch {
+            val ready = withContext(Dispatchers.IO) { runCatching { prepare(release, launcher) }.isSuccess }
+            if (ready) quit() else {
+                downloading = false
+                app.notice = "Couldn't download or verify the update. Try again later."
+            }
+        }
     }
 }
 
 // The title bar's Update button, while a newer version is out.
 @Composable
 fun TitleUpdateButton(app: AppState) {
-    val tag = Updater.newest ?: return
+    val release = Updater.newest ?: return
+    val tag = release.tag
     var anchor by remember { mutableStateOf(IntRect.Zero) }
     val version = tag.removePrefix("ter0-v")
     Box(Modifier.onGloballyPositioned { anchor = it.windowRect() }) {
-        GlazeCapsule(OctoIcons.Download, "Update", {
+        GlazeCapsule(OctoIcons.Download, if (Updater.downloading) "Downloading…" else "Update", {
             app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
                 MenuTitle("ter0music $version is out")
-                MenuRow("Update and restart", { close(); if (!Updater.updateNow()) app.notice = "The update couldn't start." }, OctoIcons.Download, detail = "About a minute")
+                MenuRow("Update and restart", { close(); Updater.updateNow(app, release) }, OctoIcons.Download, detail = "About a minute")
                 MenuRow("What's new", { close(); app.openUrl("https://github.com/${Updater.REPO}/releases/tag/$tag") }, OctoIcons.Info)
                 MenuRow("Later", { close() }, OctoIcons.Close)
             }
-        }, height = ControlHeight.M)
+        }, enabled = !Updater.downloading, height = ControlHeight.M)
     }
 }

@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.4
+
+- Updates now come directly from public GitHub releases. You can use the
+  Update button without installing GitHub CLI or signing in to GitHub.
+  The player stays open until the download is verified and unpacked.
+
 ## 1.2.3
 
 - The Update button is a little shorter so its outline has room above

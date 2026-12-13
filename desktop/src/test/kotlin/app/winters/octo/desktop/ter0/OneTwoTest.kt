@@ -5,7 +5,6 @@ import app.winters.octo.desktop.listening.LoggedPlay
 import app.winters.octo.desktop.listening.LoggedSong
 import app.winters.octo.subsonic.Artist
 import app.winters.octo.subsonic.Song
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,17 +18,6 @@ class OneTwoTest {
         assertFalse(Updater.isNewer("ter0-v1.1.0", "1.1.0"))
         assertFalse(Updater.isNewer("ter0-v1.0.9", "1.1.0"))
         assertFalse(Updater.isNewer("ter0-archive-mobile", "1.1.0"))
-    }
-
-    // The script that installs after quitting is valid shell and waits for the app.
-    @Test
-    fun theUpdateScriptIsValidShell() {
-        val script = Updater.script(1234, "/usr/bin/gh", "/home/u/.local/opt/ter0music/bin/ter0music", "/tmp/u.log")
-        assertTrue(script.startsWith("while kill -0 1234"))
-        assertTrue(script.contains("release download --repo Ter0zak/ter0music"))
-        val file = File.createTempFile("upd", ".sh").apply { writeText(script); deleteOnExit() }
-        val check = ProcessBuilder("sh", "-n", file.path).redirectErrorStream(true).start()
-        assertEquals(check.inputStream.bufferedReader().readText(), 0, check.waitFor())
     }
 
     @Test
