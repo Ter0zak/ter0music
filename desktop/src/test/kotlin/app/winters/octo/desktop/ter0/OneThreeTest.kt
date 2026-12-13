@@ -51,6 +51,11 @@ class OneThreeTest {
         assertNull(view(index).topAlbums.single().open)
         assertNull(view(index).topSongs.single().song)
         assertNull(local.chartLibrary.album(album))
+        val credits = listOf(singers.first(), singers.last().copy(roles = listOf("composer")))
+        val withComposer = view(LibraryIndex(listOf(seed), listOf(release), credits))
+        assertEquals(stats.topArtists.single().open, withComposer.topArtists.single().open)
+        assertEquals(stats.topAlbums.single().open, withComposer.topAlbums.single().open)
+        assertEquals(seed, withComposer.topSongs.single().song)
     }
 
     @Test

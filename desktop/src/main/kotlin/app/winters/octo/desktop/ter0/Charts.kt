@@ -45,21 +45,28 @@ internal class ChartLibrary(index: LibraryIndex) {
     private val songsById = index.songs.groupBy { it.musicBrainzId.identifier() }
     private val songsByTitle = index.songs.groupBy { searchKey(it.title) }
 
-    fun artist(e: ChartEntry): Artist? {
-        val id = e.mbid.identifier()
-        if (id != null) artistsById[id]?.firstOrNull()?.let { return it }
-        return artistsByName[searchKey(e.name)]?.singleOrNull()?.takeIf { id == null || it.musicBrainzId.identifier() == null }
+    private fun namedArtists(name: String, lastFm: Boolean): List<Artist> {
+        val matches = artistsByName[name].orEmpty()
+        // Search also excludes composer-only credits. A duplicate credit alone
+        // should not make an otherwise unique performer ambiguous on Last.fm.
+        return if (lastFm && matches.size > 1) matches.filter(::performs) else matches
     }
 
-    private fun agrees(e: ChartEntry, credit: String?, ids: List<String>, names: List<String>): Boolean {
+    fun artist(e: ChartEntry, lastFm: Boolean = false): Artist? {
+        val id = e.mbid.identifier()
+        if (id != null) artistsById[id]?.firstOrNull()?.let { return it }
+        return namedArtists(searchKey(e.name), lastFm).singleOrNull()?.takeIf { id == null || it.musicBrainzId.identifier() == null }
+    }
+
+    private fun agrees(e: ChartEntry, credit: String?, ids: List<String>, names: List<String>, lastFm: Boolean): Boolean {
         val known = ids.distinct().mapNotNull { artists[it]?.musicBrainzId.identifier() }
         if (known.isNotEmpty() && e.artistIds.isNotEmpty()) return e.artistIds.any { it.identifier() in known }
         val name = searchKey(e.artist)
-        if (name.isBlank() || artistsByName[name].orEmpty().size > 1) return false
+        if (name.isBlank() || namedArtists(name, lastFm).size > 1) return false
         return searchKey(credit.orEmpty()) == name || names.any { searchKey(it) == name }
     }
 
-    fun song(e: ChartEntry): Song? {
+    fun song(e: ChartEntry, lastFm: Boolean = false): Song? {
         val id = e.mbid.identifier()
         val release = e.releaseId.identifier()
         val exact = id?.let(songsById::get)
@@ -67,19 +74,19 @@ internal class ChartLibrary(index: LibraryIndex) {
         val candidates = songsByTitle[searchKey(e.name)].orEmpty().filter { song ->
             (id == null || song.musicBrainzId.identifier() == null) &&
                 agrees(e, song.artist, listOfNotNull(song.artistId) + song.artists.map { it.id },
-                    song.artists.map { it.name } + listOfNotNull(song.displayArtist))
+                    song.artists.map { it.name } + listOfNotNull(song.displayArtist), lastFm)
         }
         return candidates.firstOrNull { release != null && releases[it.albumId] == release }
             ?: candidates.takeIf { rows -> rows.mapNotNull { it.musicBrainzId.identifier() }.distinct().size <= 1 }?.firstOrNull()
     }
 
-    fun album(e: ChartEntry): Album? {
+    fun album(e: ChartEntry, lastFm: Boolean = false): Album? {
         val id = e.mbid.identifier()
         if (id != null) albumsById[id]?.firstOrNull()?.let { return it }
         return albumsByName[searchKey(e.name)]?.filter { album ->
             (id == null || album.musicBrainzId.identifier() == null) &&
                 agrees(e, album.artist, listOfNotNull(album.artistId) + album.artists.map { it.id },
-                    album.artists.map { it.name } + listOfNotNull(album.displayArtist))
+                    album.artists.map { it.name } + listOfNotNull(album.displayArtist), lastFm)
         }?.singleOrNull()
     }
 }
@@ -92,12 +99,15 @@ internal fun chartView(
     val repeated = artists.groupingBy { searchKey(it.name) }.eachCount()
     // Last.fm can report different IDs for the same named release or credit.
     // Retry with names only when the normal lookup failed. Keep namesakes separate.
-    fun <T> match(entry: ChartEntry, lookup: (ChartEntry) -> T?): T? {
-        lookup(entry)?.let { return it }
+    fun <T> match(entry: ChartEntry, lookup: (ChartEntry, Boolean) -> T?): T? {
+        lookup(entry, lastFm)?.let { return it }
         if (!lastFm || (entry.mbid == null && entry.artistIds.isEmpty())) return null
         val artist = entry.artist.ifBlank { entry.name }
         if ((repeated[searchKey(artist)] ?: 0) > 1) return null
-        return lookup(entry.copy(mbid = null, artistIds = emptyList()))
+        if (entry.mbid != null && entry.artistIds.isNotEmpty()) {
+            lookup(entry.copy(mbid = null), true)?.let { return it }
+        }
+        return lookup(entry.copy(mbid = null, artistIds = emptyList()), true)
     }
     fun ChartEntry.label(here: Boolean, credit: String? = artist) =
         listOfNotNull(credit?.takeIf { it.isNotBlank() }, if (this.plays == 1L) "1 play" else "%,d plays".format(this.plays),
