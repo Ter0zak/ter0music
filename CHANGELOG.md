@@ -3,6 +3,20 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.4
+
+- Click **Playlists** in the sidebar to browse the full grid. The arrow
+  beside it expands or collapses the list independently.
+- Right-click a local playlist folder or year folder to pin it to the top.
+  Nested folders stay inside their parent.
+- On album and playlist cards, click the round Play button to open and
+  play. The rest of the cover opens the page without changing playback.
+  Hover over an album to see its saved heart and rating when available.
+- Info hides track and album gain, peaks, ISRCs and recording IDs.
+  ReplayGain playback is unchanged.
+- AudioMuse playlist names hide the trailing `_automatic` marker in the
+  player. Server names and scheduled cleanup stay intact.
+
 ## 1.3.3
 
 - When your playlists fill more than one row on Home, choose **See all**

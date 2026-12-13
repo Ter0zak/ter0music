@@ -64,6 +64,17 @@ are made-up test art.</sub>
 - Navidrome handles scrobbling. Normal playback keeps the silence in
   the recordings and adds no pauses or overlap.
 
+## Browsing albums and playlists
+
+Click **Playlists** in the sidebar to open the grid. Use the arrow beside
+it to fold or expand the list. Right-click a year or custom folder and
+choose **Pin to the top**. Pinned folders follow pinned playlists.
+Nested folders move to the top of their parent.
+
+On album and playlist cards, click the title or artwork to browse.
+Hover over the artwork and click the round Play button to start playback.
+Small sidebar covers still play directly.
+
 ## Your mixes and listening history
 
 Click the cover to open and play, or the name to browse. A mix can be

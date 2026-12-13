@@ -243,7 +243,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
-### Unreleased
+### 1.3.4
 - `ui/Sidebar.kt` separates Playlists navigation from folding under
   `Brand.PLAYLIST_GRID`. `ui/SidebarFolders.kt` offers local pinning.
   `ter0/LocalFolders.kt` keeps folder pins in folders.json in pin order
