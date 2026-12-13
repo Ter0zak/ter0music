@@ -103,15 +103,22 @@ class Ter0ShotsTest {
                     SwingUtilities.invokeAndWait { rig.app.showSidePanel(null) }
                     check(rig.app.player.state.value.current?.song?.id == opened.mix.tracks.first().song.id)
                     home()
+                    fun requests(endpoint: String, id: String) = rig.server.calls.count {
+                        it.url.pathSegments.last() == endpoint && it.url.queryParameter("id") == id
+                    }
+                    val albums = requests("getAlbum", PolishData.EXPLICIT_ALBUM)
                     rig.clickText(scene, "Play and open Deadbeat")
                     rig.shot(scene, null, 1_200)
                     check(rig.app.navigator.current.page == Page.Album(PolishData.EXPLICIT_ALBUM))
                     check(rig.app.player.state.value.current?.song?.id == PolishData.EXPLICIT_SONG)
                     home()
+                    check(requests("getAlbum", PolishData.EXPLICIT_ALBUM) == albums + 1)
+                    val playlists = requests("getPlaylist", PolishData.SMALL_PLAYLIST)
                     rig.clickText(scene, "Play and open Late night")
                     rig.shot(scene, null, 1_200)
                     check(rig.app.navigator.current.page == Page.Playlist(PolishData.SMALL_PLAYLIST))
                     check(rig.app.player.state.value.current?.song?.id == library.songs.first().id)
+                    check(requests("getPlaylist", PolishData.SMALL_PLAYLIST) == playlists + 1)
                 } finally {
                     scene.close()
                 }

@@ -12,6 +12,8 @@ import app.winters.octo.desktop.ui.ChoiceButton
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -76,36 +78,65 @@ private suspend fun AppState.profileListens(index: LibraryIndex, source: MixHist
 internal class MixStore {
     private var library: LibraryIndex? = null
     private var key: List<Any> = emptyList()
-    private var mixes = emptyList<Mix>()
+    private var local: List<Mix>? = null
+    private var refresh: Deferred<List<Mix>>? = null
 
     fun clear() {
+        refresh?.cancel()
+        refresh = null
         library = null
         key = emptyList()
-        mixes = emptyList()
+        local = null
     }
 
-    suspend fun cards(app: AppState, index: LibraryIndex, day: LocalDate): List<Mix> {
+    suspend fun cards(app: AppState, index: LibraryIndex, day: LocalDate, show: suspend (List<Mix>) -> Unit) {
         val options = historyOptions()
-        val source = Ter0Settings.mixHistory.takeIf { it != MixHistory.Auto && it in options } ?: options[1]
-        val profile = listOf(day, source, Ter0Settings.profileVersion)
-        if (library === index && profile == key) return mixes
-        val loaded = withContext(Dispatchers.IO) {
-            val listens = try {
-                withTimeoutOrNull(12_000) { app.profileListens(index, source, day) }
+        val preference = Ter0Settings.mixHistory
+        val source = preference.takeIf { it != MixHistory.Auto && it in options } ?: options[1]
+        val profile = listOf(day, source, preference, Ter0Settings.profileVersion)
+        load(app.scope, index, profile, source != MixHistory.Server, buildLocal = {
+            withContext(Dispatchers.IO) {
+                val log = if (preference == MixHistory.Server) emptyList() else app.plays.log()?.read().orEmpty()
+                mixesOf(index, log, day = day, current = app::currentSong)
+            }
+        }, buildRemote = {
+            withContext(Dispatchers.IO) {
+                val listens = withTimeoutOrNull(12_000) { app.profileListens(index, source, day) }
+                if (listens == null || (listens.songs.isEmpty() && listens.artists.isEmpty())) emptyList()
+                else mixesOf(index, emptyList(), history = listens, day = day, current = app::currentSong)
+            }
+        }, show = show)
+    }
+
+    // Called on the UI thread. Let the profile finish if a card is opened
+    // immediately. A new account, library or day cancels the old refresh.
+    internal suspend fun load(
+        scope: CoroutineScope, index: LibraryIndex, profile: List<Any>, remote: Boolean,
+        buildLocal: suspend () -> List<Mix>, buildRemote: suspend () -> List<Mix>,
+        show: suspend (List<Mix>) -> Unit,
+    ) {
+        if (library !== index || key != profile) {
+            clear()
+            library = index
+            key = profile
+        }
+        val first = local ?: buildLocal().also { local = it }
+        if (!remote) return show(first)
+        val task = refresh ?: scope.async {
+            try {
+                buildRemote()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
+                emptyList()
             }
-            val log = if (listens?.songs.isNullOrEmpty() && Ter0Settings.mixHistory != MixHistory.Server) {
-                app.plays.log()?.read().orEmpty()
-            } else emptyList()
-            mixesOf(index, log, history = listens ?: MixListens(), day = day, current = app::currentSong)
-        }
-        library = index
-        key = profile
-        mixes = loaded
-        return loaded
+        }.also { refresh = it }
+        if (!task.isCompleted) show(first)
+        val updated = task.await()
+        if (refresh !== task) return
+        if (updated.isEmpty()) return show(first)
+        val opened = first.filter { it.visited }.associateBy { it.id }
+        show(updated.map { opened[it.id] ?: it } + opened.values.filter { old -> updated.none { it.id == old.id } })
     }
 }
 

@@ -120,20 +120,22 @@ fun lastFmView(artists: List<LfmEntry>, albums: List<LfmEntry>, tracks: List<Lfm
 private fun seconds(date: LocalDate, zone: ZoneId) = date.atStartOfDay(zone).toEpochSecond()
 
 // Scrobbles per day between two moments (seconds), from the recent-tracks
-// pages (at most `pages` of 200).
-suspend fun LastFm.scrobblesByDay(from: Long, to: Long, zone: ZoneId, pages: Int = 40): Map<LocalDate, Long> {
+// pages of 200. Only cache a complete response.
+suspend fun LastFm.scrobblesByDay(from: Long, to: Long, zone: ZoneId, pages: Int = Int.MAX_VALUE): Map<LocalDate, Long> {
     val days = HashMap<LocalDate, Long>()
     var page = 1
     while (page <= pages) {
-        val recent = call("user.getrecenttracks", mapOf("from" to "$from", "to" to "$to", "limit" to "200", "page" to "$page"))["recenttracks"] as? JsonObject ?: break
+        val recent = call("user.getrecenttracks", mapOf("from" to "$from", "to" to "$to", "limit" to "200", "page" to "$page"))["recenttracks"] as? JsonObject ?: throw LastFmException("Missing listening history")
         val tracks = recent["track"].let { it as? JsonArray ?: (it as? JsonObject)?.let { one -> JsonArray(listOf(one)) } ?: JsonArray(emptyList()) }
         tracks.mapNotNull { it as? JsonObject }.forEach { track ->
             val uts = ((track["date"] as? JsonObject)?.get("uts") as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: return@forEach
+            if (uts !in from until to) return@forEach
             val day = Instant.ofEpochSecond(uts).atZone(zone).toLocalDate()
             days[day] = (days[day] ?: 0) + 1
         }
         val totalPages = ((recent["@attr"] as? JsonObject)?.get("totalPages") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1
         if (page >= totalPages) break
+        if (page == pages) throw LastFmException("Incomplete listening history")
         page++
     }
     return days
@@ -141,7 +143,7 @@ suspend fun LastFm.scrobblesByDay(from: Long, to: Long, zone: ZoneId, pages: Int
 
 // The Stats page from Last.fm: all time from its overall charts; a stretch
 // from its charts for those dates, with a bar per day or month.
-suspend fun lastFmStats(lfm: LastFm, range: StatsRange?, index: LibraryIndex, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now()): StatsView = coroutineScope {
+internal suspend fun lastFmStats(lfm: LastFm, range: StatsRange?, index: LibraryIndex, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone), history: ReviewHistory = ReviewHistory()): StatsView = coroutineScope {
     if (range == null) {
         val p = mapOf("period" to "overall", "limit" to "50")
         val artists = async { lfm.chart("user.gettopartists", "topartists", "artist", p) }
@@ -159,10 +161,17 @@ suspend fun lastFmStats(lfm: LastFm, range: StatsRange?, index: LibraryIndex, zo
     val tracks = async { lfm.chart("user.getweeklytrackchart", "weeklytrackchart", "track", dates).first }
     val bars = if (range.barWord == "month") {
         range.bars.map { (label, start) ->
-            async { label to if (start > today) 0L else lfm.scrobbles(seconds(start, zone), minOf(seconds(start.plusMonths(1), zone), to)) }
+            async {
+                val end = minOf(start.plusMonths(1), today.plusDays(1))
+                val plays = if (start > today) 0L else history.lastFm.complete(start, end)?.sum()
+                    ?: lfm.scrobbles(seconds(start, zone), minOf(seconds(end, zone), to))
+                label to plays
+            }
         }.awaitAll()
     } else {
-        val days = lfm.scrobblesByDay(from, to, zone)
+        val days = history.lastFm.read(range.start, range.end, today, 0L) { start, end ->
+            lfm.scrobblesByDay(seconds(start, zone), minOf(seconds(end, zone), to), zone)
+        }
         range.bars.map { (label, day) -> label to (days[day] ?: 0L) }
     }
     lastFmView(artists.await(), albums.await(), tracks.await(), bars.sumOf { it.second }, null, null, index)

@@ -25,6 +25,7 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.TextAction
 import app.winters.octo.design.Txt
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.ter0.playCoverResult
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.LibraryShare
@@ -69,7 +70,13 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
     val connection = app.connection ?: return
     val loaded = rememberLoad(connection, id) {
         coroutineScope {
-            val album = connection.client.album(id)
+            val album = try {
+                connection.client.album(id)
+            } catch (e: SubsonicException) {
+                app.playCoverResult(visit, emptyList())
+                throw e
+            }
+            app.playCoverResult(visit, album.song)
             val others = async {
                 val artistId = album.artistId?.takeIf(String::isNotEmpty) ?: return@async emptyList()
                 try {

@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
@@ -59,6 +63,7 @@ import app.winters.octo.query.LibraryQuery
 import coil3.compose.AsyncImage
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun MixesShelf(app: AppState, index: LibraryIndex) {
@@ -70,8 +75,16 @@ fun MixesShelf(app: AppState, index: LibraryIndex) {
         }
     }
     val options = Ter0Settings.profileVersion to Ter0Settings.mixHistory
-    val mixes by produceState(emptyList<Mix>(), index, day, options) {
-        value = app.mixStore.cards(app, index, day)
+    val interaction = remember { MutableInteractionSource() }
+    val hovering by interaction.collectIsHoveredAsState()
+    val mixes by key(index, day, options) {
+        produceState(emptyList<Mix>()) {
+            app.mixStore.cards(app, index, day) { next ->
+                // Keep the click target still until the pointer leaves.
+                if (value.isNotEmpty()) snapshotFlow { hovering }.first { !it }
+                value = next
+            }
+        }
     }
     if (mixes.isEmpty()) return
     val visit = app.navigator.current
@@ -79,7 +92,7 @@ fun MixesShelf(app: AppState, index: LibraryIndex) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val fit = (maxWidth / ShelfCardWidth).toInt().coerceAtLeast(1)
         val width = maxWidth / fit
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().hoverable(interaction)) {
             val action = when {
                 mixes.size <= fit -> null
                 expanded -> "Show fewer"
@@ -96,6 +109,7 @@ fun MixesShelf(app: AppState, index: LibraryIndex) {
                         key(mix.id) {
                             Box(Modifier.width(width)) {
                                 fun open(play: Boolean) {
+                                    mix.visited = true
                                     mix.playOnOpen = play
                                     app.navigator.go(Page.MixDetail(mix))
                                 }

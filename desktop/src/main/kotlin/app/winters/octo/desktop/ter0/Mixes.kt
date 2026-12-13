@@ -53,6 +53,7 @@ class Mix(
     var tracks by mutableStateOf<List<MixTrack>>(emptyList())
     var revision = 0
     var playOnOpen = false
+    var visited = false
 }
 
 data class MixTrack(val song: Song, val why: String)

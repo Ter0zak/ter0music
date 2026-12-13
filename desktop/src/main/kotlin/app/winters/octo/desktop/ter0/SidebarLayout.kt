@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.layout.BoxScope
 import app.winters.octo.desktop.nav.Page
-import kotlinx.coroutines.CancellationException
+import app.winters.octo.desktop.nav.Visit
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +31,7 @@ import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.MenuTitle
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.AppState
-import app.winters.octo.desktop.playlistSongs
+import app.winters.octo.desktop.playlistView
 import app.winters.octo.desktop.nav.SettingsKey
 import app.winters.octo.desktop.pages.ActionRow
 import app.winters.octo.desktop.pages.SettingsCard
@@ -39,7 +39,7 @@ import app.winters.octo.desktop.pages.SwitchRow
 import app.winters.octo.desktop.ui.LocalPointer
 import app.winters.octo.desktop.ui.onRightClick
 import app.winters.octo.subsonic.Playlist
-import kotlinx.coroutines.launch
+import app.winters.octo.subsonic.Song
 
 // The sidebar's entries as the listener keeps them: some hidden, and each
 // group's in their own order. A right click on an entry moves it up or
@@ -144,23 +144,21 @@ fun CoverPlayTarget(name: String, shape: Shape, play: (() -> Unit)?, content: @C
     }
 }
 
+// The destination page owns the request. Consume the intent once, before
+// related albums load or another playlist refresh can start playback again.
 fun AppState.openPlaying(page: Page, title: String) {
+    val alreadyHere = navigator.current.page == page
     navigator.go(page)
     val visit = navigator.current
-    val account = connection
-    scope.launch {
-        val songs = try {
-            when (page) {
-                is Page.Album -> albumSongs(page.id)
-                is Page.Playlist -> playlistSongs(page.id)
-                else -> return@launch
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-        if (navigator.current != visit || account !== connection) return@launch
-        if (songs.isEmpty()) notice = "Couldn’t play $title." else play(songs, source = title)
+    coverPlay = visit to title
+    if (alreadyHere && page is Page.Playlist) {
+        playlistView(page.id)?.let { playCoverResult(visit, it.entry) }
     }
+}
+
+internal fun AppState.playCoverResult(visit: Visit, songs: List<Song>) {
+    val (target, title) = coverPlay ?: return
+    if (target != visit || navigator.current != visit) return
+    coverPlay = null
+    if (songs.isEmpty()) notice = "Couldn’t play $title." else play(songs, source = title)
 }

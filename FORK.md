@@ -254,3 +254,12 @@ touch the hook lines above; re-apply them, then build and run the tests.
   actions and multi-song selections keep their order.
 - `ui/InfoPanel.kt` uses `ter0/CompactInfo.kt` under `Brand.COMPACT_INFO`
   to trim duplicate audio details and the routine server source label.
+- `AppState.kt` clears pending cover playback on navigation or sign-out.
+  `pages/AlbumPage.kt` and `pages/DetailPages.kt` pass the page's song
+  response to `ter0/SidebarLayout.kt` for a single play on a cover click.
+- `ter0/MixStore.kt` loads library mixes first and shares a background
+  profile refresh. `ter0/MixPage.kt` defers changes while the pointer is
+  on the shelf and `ter0/Mixes.kt` tracks opened mixes for the day.
+- `ter0/Charts.kt` owns the bounded in-memory daily history in
+  `ter0/ReviewHistory.kt`. `ter0/Stats.kt` shares it between periods in
+  `ter0/LastFm.kt` and `ter0/ListenBrainz.kt`.

@@ -37,6 +37,7 @@ import app.winters.octo.design.Space
 import app.winters.octo.design.Txt
 import app.winters.octo.design.hoverLift
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.ter0.playCoverResult
 import app.winters.octo.desktop.PLAYLIST_GONE
 import app.winters.octo.desktop.asPlaylist
 import app.winters.octo.desktop.library.SongColumn
@@ -82,7 +83,12 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
     val known = app.playlists.firstOrNull { it.id == id }
     var failed by remember(id) { mutableStateOf<String?>(null) }
     var round by remember(id) { mutableIntStateOf(0) }
-    LaunchedEffect(connection, id, known?.songCount, known?.changed, round) { failed = app.loadPlaylist(id) }
+    LaunchedEffect(connection, id, known?.songCount, known?.changed, round) {
+        failed = app.loadPlaylist(id)
+        if (app.coverPlay != null) {
+            app.playCoverResult(visit, if (failed == null) app.playlistView(id)?.entry.orEmpty() else emptyList())
+        }
+    }
     // One the server no longer has is not shown: the page goes back, and
     // a line says why.
     LaunchedEffect(failed) {

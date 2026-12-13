@@ -43,6 +43,7 @@ import app.winters.octo.desktop.listening.listeningFolder
 import app.winters.octo.desktop.lyrics.LyricsModel
 import app.winters.octo.desktop.lyrics.LyricsSources
 import app.winters.octo.desktop.nav.Navigator
+import app.winters.octo.desktop.nav.Visit
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.SEEK_STEP_MS
 import app.winters.octo.desktop.nav.SettingsUi
@@ -233,6 +234,7 @@ class AppState(
     val lyrics = LyricsModel(player, LyricsSources({ connection }, http, lyricsLibrary, settings, player.lengths), settings, scope)
 
     val navigator = Navigator()
+    internal var coverPlay: Pair<Visit, String>? = null
     val popups = PopupHost()
     val searchFocus = FocusRequester()
 
@@ -254,6 +256,7 @@ class AppState(
             }
         }
         navigator.onMove = { from, to ->
+            coverPlay = null
             // The side panel is not drawn in Settings, so it cannot keep the
             // keyboard; leaving Settings clears its search.
             if (to == Page.Settings) panelHasKeyboard = false
@@ -1281,6 +1284,7 @@ class AppState(
             library = null
             chartCache.clear()
             mixStore.clear()
+            coverPlay = null
             fetches = null
             upgrades = null
             downloads = null

@@ -14,6 +14,7 @@ import app.winters.octo.desktop.pages.SettingRow
 import app.winters.octo.desktop.pages.SettingsCard
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -87,7 +88,7 @@ internal class ListenBrainz(
         }
     }
 
-    suspend fun review(index: LibraryIndex, range: StatsRange?, zone: ZoneId = ZoneId.systemDefault(), limit: Int = 50): StatsView =
+    suspend fun review(index: LibraryIndex, range: StatsRange?, zone: ZoneId = ZoneId.systemDefault(), limit: Int = 50, history: ReviewHistory = ReviewHistory()): StatsView =
         withContext(Dispatchers.Default) {
             if (range == null) {
                 suspend fun top(kind: String) = get(kind, true, mapOf("range" to "all_time", "count" to "50"))
@@ -101,29 +102,63 @@ internal class ListenBrainz(
                     songs.word("total_recording_count")?.toLongOrNull(), artists.word("total_artist_count")?.toLongOrNull(), index)
                     .copy(chartsPending = plays > 0 && (songs.isEmpty() || artists.isEmpty() || albums.isEmpty()))
             } else {
-                val from = range.fromMs(zone) / 1000
-                var before = range.toMs(zone) / 1000
-                val totals = ListenTotals(index, range, zone)
-                while (before > from) {
-                    val page = get("listens", params = mapOf("max_ts" to "$before", "count" to "$PAGE_SIZE")).list("listens")
-                    var oldest = before
-                    for (listen in page) {
-                        val at = listen.word("listened_at")?.toLongOrNull() ?: continue
-                        oldest = minOf(at, oldest)
-                        if (at in from until before) totals.add(at, listen.fields("track_metadata"))
-                    }
-                    if (page.size < PAGE_SIZE || oldest <= from) break
-                    check(oldest < before) { "ListenBrainz history did not advance." }
-                    before = oldest
+                val totals = ListenTotals(index, range)
+                val days = history.brainz.read(range.start, range.end, LocalDate.now(zone), emptyList()) { start, end ->
+                    listens(start, end, zone)
+                }
+                // Newest first, as in the original paginated response.
+                for ((day, listens) in days.entries.reversed()) {
+                    for (listen in listens) totals.add(day, listen)
                 }
                 totals.view(limit)
             }
         }
+
+    private suspend fun listens(start: LocalDate, end: LocalDate, zone: ZoneId): Map<LocalDate, List<ListenCredit>> {
+        val from = start.atStartOfDay(zone).toEpochSecond()
+        var before = end.atStartOfDay(zone).toEpochSecond()
+        val days = mutableMapOf<LocalDate, MutableList<ListenCredit>>()
+        while (before > from) {
+            val payload = get("listens", params = mapOf("max_ts" to "$before", "count" to "$PAGE_SIZE"))
+            if (payload["listens"] !is JsonArray) throw IOException("Missing ListenBrainz history.")
+            val page = payload.list("listens")
+            var oldest = before
+            for (listen in page) {
+                val at = listen.word("listened_at")?.toLongOrNull() ?: continue
+                oldest = minOf(at, oldest)
+                if (at in from until before) {
+                    val day = Instant.ofEpochSecond(at).atZone(zone).toLocalDate()
+                    days.getOrPut(day) { mutableListOf() }.add(creditOf(listen.fields("track_metadata")))
+                }
+            }
+            if (page.size < PAGE_SIZE || oldest <= from) break
+            check(oldest < before) { "ListenBrainz history did not advance." }
+            before = oldest
+        }
+        return days
+    }
+}
+
+internal class ListenCredit(
+    val title: String, val artist: String, val album: String?,
+    val recording: String?, val release: String?, val ids: List<String>, val credits: Map<String?, String?>,
+)
+
+private fun creditOf(metadata: JsonObject): ListenCredit {
+    val mapping = metadata.fields("mbid_mapping")
+    val submitted = metadata.fields("additional_info")
+    val recording = (mapping.word("recording_mbid") ?: submitted.word("recording_mbid")).identifier()
+    val release = (submitted.word("release_mbid") ?: mapping.word("release_mbid")).identifier()
+    val artist = metadata.word("artist_name") ?: "Unknown artist"
+    val credits = mapping.list("artists").associate { it.word("artist_mbid").identifier() to it.word("artist_credit_name") }
+    val ids = mapping.ids().ifEmpty { credits.keys.filterNotNull() }.ifEmpty { submitted.ids() }.distinct()
+    return ListenCredit(metadata.word("track_name") ?: "Unknown recording", artist, metadata.word("release_name"),
+        recording, release, ids, credits)
 }
 
 // Aggregate all listens, including recordings with no local match. Never
 // substitute the performer on the album cover for the recording credit.
-private class ListenTotals(private val index: LibraryIndex, private val range: StatsRange, private val zone: ZoneId) {
+private class ListenTotals(private val index: LibraryIndex, private val range: StatsRange) {
     private val artists = LinkedHashMap<String, ChartEntry>()
     private val albums = LinkedHashMap<String, ChartEntry>()
     private val recordings = LinkedHashMap<String, ChartEntry>()
@@ -137,22 +172,14 @@ private class ListenTotals(private val index: LibraryIndex, private val range: S
         this[key] = before?.copy(plays = before.plays + 1) ?: ChartEntry(name, artist, 1, musicLink(kind, id), id, ids, release)
     }
 
-    fun add(timestamp: Long, metadata: JsonObject) {
-        val day = Instant.ofEpochSecond(timestamp).atZone(zone).toLocalDate()
+    fun add(day: LocalDate, listen: ListenCredit) = with(listen) {
         val bar = range.bars.indexOfLast { it.second <= day }
         if (bar >= 0) bars[bar]++
         count++
-        val mapping = metadata.fields("mbid_mapping")
-        val submitted = metadata.fields("additional_info")
-        val recording = (mapping.word("recording_mbid") ?: submitted.word("recording_mbid")).identifier()
-        val release = (submitted.word("release_mbid") ?: mapping.word("release_mbid")).identifier()
-        val artist = metadata.word("artist_name") ?: "Unknown artist"
-        val credits = mapping.list("artists").associate { it.word("artist_mbid").identifier() to it.word("artist_credit_name") }
-        val ids = mapping.ids().ifEmpty { credits.keys.filterNotNull() }.ifEmpty { submitted.ids() }.distinct()
         if (ids.isEmpty()) artists.increment("artist", artist, null)
         for (id in ids) artists.increment("artist", credits[id] ?: names[id] ?: artist, id)
-        metadata.word("release_name")?.let { albums.increment("release", it, release, artist, ids) }
-        recordings.increment("recording", metadata.word("track_name") ?: "Unknown recording", recording, artist, ids, release)
+        album?.let { albums.increment("release", it, release, artist, ids) }
+        recordings.increment("recording", title, recording, artist, ids, release)
     }
 
     fun view(limit: Int): StatsView {

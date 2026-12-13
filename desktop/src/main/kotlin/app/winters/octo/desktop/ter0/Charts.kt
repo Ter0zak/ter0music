@@ -144,6 +144,7 @@ internal class RequestPace(private val intervalMs: Long) {
 // Bounded to one library and a dozen visits. No personal data written to disk.
 internal class ChartCache {
     private class Saved(val time: Long, val view: StatsView)
+    private var history = ReviewHistory()
     private val views = LinkedHashMap<Pair<StatsSource, StatsRange?>, Saved>()
     private var library: LibraryIndex? = null
     private var profile: List<String> = emptyList()
@@ -152,9 +153,10 @@ internal class ChartCache {
         library = null
         profile = emptyList()
         views.clear()
+        history = ReviewHistory()
     }
 
-    suspend fun review(index: LibraryIndex, source: StatsSource, user: List<String>, range: StatsRange?, load: suspend () -> StatsView): StatsView {
+    suspend fun review(index: LibraryIndex, source: StatsSource, user: List<String>, range: StatsRange?, load: suspend (ReviewHistory) -> StatsView): StatsView {
         val account = user + ZoneId.systemDefault().id
         if (library !== index || profile != account) {
             clear()
@@ -164,8 +166,9 @@ internal class ChartCache {
         val key = source to range
         val lifetime = if (range != null && range.end <= LocalDate.now()) 86_400_000L else 300_000L
         views[key]?.let { if (System.currentTimeMillis() - it.time < lifetime) return it.view }
-        val view = load()
-        if (library === index && profile == account) {
+        val active = history
+        val view = load(active)
+        if (history === active && library === index && profile == account) {
             views[key] = Saved(System.currentTimeMillis(), view)
             if (views.size > 12) views.remove(views.keys.first())
         }

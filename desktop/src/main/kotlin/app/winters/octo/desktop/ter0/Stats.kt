@@ -247,10 +247,10 @@ fun StatsPage(app: AppState, visit: Visit) {
             val zone = ZoneId.systemDefault()
             if (remote) {
                 try {
-                    value = app.chartCache.review(index, source, profiles, range) {
+                    value = app.chartCache.review(index, source, profiles, range) { history ->
                         withContext(Dispatchers.IO) {
-                            if (source == StatsSource.ListenBrainz) ListenBrainz(app.http, brainz).review(index, range)
-                            else lastFmStats(LastFm(app.http, lastFm, Ter0Settings.lastFmKey.trim()), range, index)
+                            if (source == StatsSource.ListenBrainz) ListenBrainz(app.http, brainz).review(index, range, zone, history = history)
+                            else lastFmStats(LastFm(app.http, lastFm, Ter0Settings.lastFmKey.trim()), range, index, zone, history = history)
                         }
                     }
                 } catch (e: CancellationException) {
