@@ -81,13 +81,39 @@ Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
 3. Start **ter0music** from the app menu (if the icon doesn't show at
    first, log out and back in, or run `kbuildsycoca6`).
 
-To update, use the **Update** button that appears in the title bar when a
-new version is out (it needs the GitHub app, `gh`, signed in, since the
-repo is private), or quit ter0music and do the same with a newer release. The app
-goes in `~/.local/opt/ter0music`, with a launcher in
-`~/.local/bin/ter0music` and the menu entry in
-`~/.local/share/applications/`. Settings live in `~/.config/ter0music`
-(including daily backups of your playlist folders).
+## Update
+
+Each computer checks for updates independently. On each one, install
+GitHub CLI (`gh`) and run `gh auth login` with an account that can read
+this private repository. To check access, run
+`gh release view --repo Ter0zak/ter0music --json tagName -q .tagName`.
+
+Quit ter0music from the tray, start the installed copy from the app menu
+and sign in to Navidrome. If a newer release is available, choose
+**Update → Update and restart** in the title bar. The app checks at
+startup and every six hours. For a manual update, quit the app and
+repeat the install steps with the latest release.
+
+## Uninstall
+
+Quit ter0music from the tray first. Closing the window can leave it
+running. On the computer you want to uninstall it from, run these
+commands as the user who installed it. No sudo is needed.
+
+```fish
+rm -f ~/.local/bin/ter0music
+rm -f ~/.local/share/applications/ter0music.desktop
+rm -f ~/.local/share/icons/hicolor/scalable/apps/ter0music.svg
+rm -rf ~/.local/opt/ter0music
+```
+
+This removes the app, launcher, menu entry and icon. It keeps your
+settings and daily playlist folder backups (normally in
+`~/.config/ter0music`), cache and offline downloads. Your Navidrome
+library and other computers are unaffected.
+
+If the menu entry lingers in KDE Plasma 6, run `kbuildsycoca6` or log
+out and back in.
 
 ## Build from source
 
