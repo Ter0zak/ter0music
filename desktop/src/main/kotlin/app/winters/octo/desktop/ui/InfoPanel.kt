@@ -80,7 +80,7 @@ fun InfoPanel(app: AppState, modifier: Modifier = Modifier) {
     val outside = isOutside(app, song)
     val opened = state.format?.song?.takeIf { picked == null }
     val full = songFacts(song, server, outside = outside, opened = opened)
-    val facts = if (Brand.COMPACT_INFO && !outside) compactInfo(full, opened, song.id) else full
+    val facts = if (Brand.COMPACT_INFO) compactInfo(full, opened, song.id, outside) else full
     val list = rememberLazyListState()
     LazyColumn(modifier.scrollbar(list), list, contentPadding = PaddingValues(start = Space.L, end = Space.L, top = Space.M, bottom = Space.Xl)) {
         if (picked != null) {

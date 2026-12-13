@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.LocalFolders
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -184,6 +185,10 @@ internal fun ColumnScope.FolderMenu(app: AppState, folderId: String, close: () -
         return
     }
     MenuTitle(folder.name)
+    if (page == FolderPage.Main && LocalFolders.serves(app)) {
+        val pinned = folderId in LocalFolders.saved.pinnedFolders
+        MenuRow(if (pinned) "Unpin" else "Pin to the top", { LocalFolders.togglePin(folderId); close() }, OctoIcons.Pin)
+    }
     when (page) {
         FolderPage.Naming -> {
             val create = {

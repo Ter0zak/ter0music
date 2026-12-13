@@ -526,16 +526,16 @@ class PolishShotsTest {
             return found
         }
 
-        fun hoverText(scene: ImageComposeScene, text: String) {
-            val at = centreOf(scene, text) ?: return
+        fun hoverText(scene: ImageComposeScene, text: String, offset: Offset = Offset.Zero) {
+            val at = (centreOf(scene, text) ?: return) + offset
             SwingUtilities.invokeAndWait {
                 scene.sendPointerEvent(PointerEventType.Move, at)
                 scene.render()
             }
         }
 
-        fun clickText(scene: ImageComposeScene, text: String, ctrl: Boolean = false, secondary: Boolean = false) {
-            val at = centreOf(scene, text) ?: return
+        fun clickText(scene: ImageComposeScene, text: String, ctrl: Boolean = false, secondary: Boolean = false, offset: Offset = Offset.Zero) {
+            val at = (centreOf(scene, text) ?: return) + offset
             val keys = PointerKeyboardModifiers(isCtrlPressed = ctrl)
             listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release).forEach { type ->
                 SwingUtilities.invokeAndWait {

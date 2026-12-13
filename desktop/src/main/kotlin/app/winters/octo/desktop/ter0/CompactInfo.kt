@@ -6,8 +6,10 @@ import app.winters.octo.desktop.system.isOpenedFile
 
 // Keep details that the playback summary can't supply, including when
 // inspecting a different track. Local files still say where they came from.
-internal fun compactInfo(facts: List<SongFact>, opened: SongFormat?, songId: String): List<SongFact> =
+internal fun compactInfo(facts: List<SongFact>, opened: SongFormat?, songId: String, outside: Boolean = false): List<SongFact> =
     facts.filterNot { fact ->
+        if (fact.label in hiddenTechnicalFields) return@filterNot true
+        if (outside) return@filterNot false
         when (fact.label) {
             "Format" -> opened != null
             "File type" -> true
@@ -17,3 +19,7 @@ internal fun compactInfo(facts: List<SongFact>, opened: SongFormat?, songId: Str
             else -> false
         }
     }
+
+private val hiddenTechnicalFields = setOf(
+    "Track gain", "Track peak", "Album gain", "Album peak", "ISRC", "ISRCs", "Recording MBID",
+)

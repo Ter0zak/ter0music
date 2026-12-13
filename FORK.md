@@ -243,6 +243,19 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
+### Unreleased
+- `ui/Sidebar.kt` separates Playlists navigation from folding under
+  `Brand.PLAYLIST_GRID`. `ui/SidebarFolders.kt` offers local pinning.
+  `ter0/LocalFolders.kt` keeps folder pins in folders.json in pin order
+  within each parent, after individually pinned playlists.
+- `ui/Common.kt` and `ter0/Greeting.kt` use `ter0/CardCover.kt` under
+  `Brand.COVER_PLAY_BUTTON`. `pages/Parts.kt` passes album favorites and
+  the optional Subsonic Album.userRating. Mix and sidebar covers keep
+  their original play actions.
+- `ui/InfoPanel.kt` and `ter0/CompactInfo.kt` hide gain, peaks and
+  identifiers. `ter0/YearFolders.kt` hides the trailing AudioMuse
+  `_automatic` marker before formatting playlist names.
+
 ### 1.3.3
 - `Brand.PLAYLIST_GRID` enables See all on the Your playlists row in
   `pages/HomePage.kt`. The grid in `ter0/YourPlaylists.kt` shares the

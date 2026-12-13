@@ -80,6 +80,27 @@ class LocalFoldersTest {
     }
 
     @Test
+    fun pinsKeepFoldersTogetherAndUnpinRestoresOrder() {
+        val year = yearFolderId(2025)
+        LocalFolders.fileByYear(lists, years, on = true)
+        LocalFolders.save("k", "Korean", null)
+        LocalFolders.place(listOf("Korean"), "k")
+        fun rows() = shown(localFolderRows(lists, listOf("4*+"), tree(), setOf(year), false, LocalFolders.saved.pinnedFolders))
+        val original = rows()
+        LocalFolders.togglePin(year)
+        LocalFolders.togglePin("k")
+        assertEquals(listOf("4*+", "[2025]", "  25_04 Birthday April", "[Korean]", "On Repeat", "[2026]"), rows())
+        LocalFolders.togglePin(year)
+        LocalFolders.togglePin("k")
+        assertEquals(original, rows())
+        LocalFolders.togglePin("k")
+        LocalFolders.save("k", "K-pop", year)
+        assertEquals(listOf("4*+", "On Repeat", "[2026]", "[2025]", "[K-pop]", "  25_04 Birthday April"), rows())
+        LocalFolders.delete("k")
+        assertEquals(emptyList<String>(), LocalFolders.saved.pinnedFolders)
+    }
+
+    @Test
     fun anEmptyFolderShowsFirst() {
         LocalFolders.save("n", "New", null)
         val rows = localFolderRows(lists.take(2), emptyList(), tree(), emptySet(), rail = false)

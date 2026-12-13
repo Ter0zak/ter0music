@@ -189,7 +189,7 @@ private fun QuickTile(app: AppState, tile: Tile, modifier: Modifier) {
             .clickable(role = Role.Button, onClick = tile.open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverPlayTarget(tile.title, TileArt, { app.openPlaying(tile.page, tile.title) }) { tile.picture(Modifier.size(56.dp), TileArt) }
+        CardCover(tile.title, TileArt, { app.openPlaying(tile.page, tile.title) }, small = true) { tile.picture(Modifier.size(56.dp), TileArt) }
         Spacer(Modifier.width(Space.M))
         CutTxt(tile.title, DesktopType.emphasis, OctoColors.TextPrimary, Modifier.weight(1f).padding(end = Space.M))
     }

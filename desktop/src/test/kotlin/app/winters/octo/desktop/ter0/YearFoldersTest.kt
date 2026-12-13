@@ -17,6 +17,11 @@ class YearFoldersTest {
         assertEquals("Electronic Pop Fast Dance", playlistLabel("Electronic_Pop_Fast__Dance", years))
         assertEquals("April Change", playlistLabel("26_04 April_Change", years))
         assertEquals("26_04 April", playlistLabel("26_04 April", emptySet()))
+        assertEquals("Living In Colour", playlistLabel("Living In Colour_automatic", years))
+        assertEquals("Pop Rock", playlistLabel("Pop_Rock_automatic", emptySet()))
+        assertEquals("Automatic", playlistLabel("Automatic", years))
+        assertEquals("Living automatic", playlistLabel("Living automatic", years))
+        assertEquals("April", playlistLabel("26_04 April_automatic", years))
         assertEquals("Pop Rock", playlistLabel("Pop_Rock", emptySet()))
     }
 

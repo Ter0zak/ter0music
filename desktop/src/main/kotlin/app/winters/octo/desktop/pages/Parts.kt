@@ -105,6 +105,8 @@ fun AlbumCard(app: AppState, album: Album, modifier: Modifier = Modifier, outsid
         listOfNotNull(album.displayArtist ?: album.artist.takeIf(String::isNotEmpty), detail ?: album.year?.takeIf { it > 0 }?.toString()).joinToString(" · ").ifEmpty { null },
         album.coverArt,
         onOpen = { app.navigator.go(Page.Album(album.id)) },
+        liked = !outside && app.isAlbumStarred(album.id, album.starred),
+        rating = album.userRating,
         onPlayCover = if (outside) null else ({ app.openPlaying(Page.Album(album.id), album.name) }),
         modifier = modifier,
         online = outside,

@@ -113,7 +113,7 @@ fun MixesShelf(app: AppState, index: LibraryIndex) {
                                     mix.playOnOpen = play
                                     app.navigator.go(Page.MixDetail(mix))
                                 }
-                                MediaCard(mix.title, mix.sub, null, onOpen = { open(false) }, onPlayCover = { open(true) },
+                                MediaCard(mix.title, mix.sub, null, onOpen = { open(false) }, onPlayCover = { open(true) }, playWholeCover = true,
                                     picture = { modifier, shape -> MixCover(app, mix, modifier, shape) })
                             }
                         }

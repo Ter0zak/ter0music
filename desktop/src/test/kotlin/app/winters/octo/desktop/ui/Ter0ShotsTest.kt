@@ -1,7 +1,13 @@
 package app.winters.octo.desktop.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.winters.octo.desktop.pages.AlbumCard
+import app.winters.octo.subsonic.Album
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import app.winters.octo.design.LocalTyping
 import app.winters.octo.design.ProvideOctoTheme
@@ -11,6 +17,7 @@ import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.SettingsKey
 import app.winters.octo.desktop.pages.PlaylistShelf
+import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.desktop.ter0.homePlaylists
 import app.winters.octo.desktop.pages.SettingsHere
 import app.winters.octo.desktop.pages.searchDesktopSettings
@@ -34,6 +41,40 @@ class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun albumCoverButton() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        val sample = PolishData.library(900)
+        PolishShotsTest.Rig(folder, sample).use { rig ->
+            rig.signIn()
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            val record = sample.albums.first()
+            val album = Album(record.id, record.name, coverArt = record.cover, starred = "yes", userRating = 5)
+            val scene = ImageComposeScene(200, 250, Density(1f)) {
+                ProvideOctoTheme(palette) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) {
+                        AlbumCard(rig.app, album, Modifier.width(200.dp))
+                    }
+                }
+            }
+            try {
+                rig.shot(scene, null, 800)
+                val play = "Play and open ${record.name}"
+                rig.hoverText(scene, play, Offset(-50f, 0f))
+                rig.shot(scene, "ter0/album-hover", 500)
+                rig.hoverText(scene, play)
+                rig.shot(scene, "ter0/album-play", 300)
+                rig.clickText(scene, play, offset = Offset(21f, 21f))
+                check(rig.app.navigator.current.page == Page.Album(record.id))
+                check(rig.app.coverPlay == null)
+                check(rig.app.player.state.value.current == null)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
     fun playlistShelfOpensGrid() {
         assumeTrue(System.getenv("TER0_SHOTS") == "1")
         System.setProperty("ter0.upstreamLook", "false")
@@ -55,11 +96,55 @@ class Ter0ShotsTest {
                 rig.clickText(scene, "See all")
                 rig.shot(scene, "ter0/playlist-grid", 1800)
                 check(rig.app.navigator.current.page == Page.YourPlaylists)
-                rig.clickText(scene, "Set 12")
+                val saved = LocalFolders.saved
+                val keep = LocalFolders.keep
+                LocalFolders.keep = false
+                try {
+                    SwingUtilities.invokeAndWait {
+                        rig.app.takeFolders(LocalFolders.save("folder-test", "Road trips", null))
+                        rig.app.takeFolders(LocalFolders.place(listOf("list-3"), "folder-test"))
+                    }
+                    rig.shot(scene, null, 500)
+                    rig.clickText(scene, "Road trips", secondary = true)
+                    rig.shot(scene, null, 400)
+                    rig.clickText(scene, "Pin to the top")
+                    rig.shot(scene, "ter0/pinned-folder", 600)
+                    check("folder-test" in LocalFolders.saved.pinnedFolders)
+                    rig.clickText(scene, "Road trips", secondary = true)
+                    rig.shot(scene, null, 400)
+                    rig.clickText(scene, "Unpin")
+                    rig.shot(scene, null, 400)
+                    check("folder-test" !in LocalFolders.saved.pinnedFolders)
+                } finally {
+                    SwingUtilities.invokeAndWait { rig.app.takeFolders(LocalFolders.restore(saved)) }
+                    LocalFolders.keep = keep
+                }
+                rig.clickText(scene, "Collapse playlists")
+                rig.shot(scene, null, 400)
+                check("playlists" in rig.app.settings.current.frame.foldedGroups)
+                check(rig.app.navigator.current.page == Page.YourPlaylists)
+                rig.hoverText(scene, "Play and open Set 12", Offset(46f, 0f))
+                rig.shot(scene, "ter0/playlist-hover", 400)
+                rig.clickText(scene, "Play and open Set 12", offset = Offset(21f, 21f))
                 rig.shot(scene, null, 600)
                 check(rig.app.navigator.current.page == Page.Playlist("list-12"))
                 check(rig.app.player.state.value.current == null)
                 SwingUtilities.invokeAndWait {
+                    check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.YourPlaylists)
+                }
+                rig.shot(scene, null, 500)
+                rig.clickText(scene, "Set 12")
+                rig.shot(scene, null, 500)
+                check(rig.app.navigator.current.page == Page.Playlist("list-12"))
+                rig.clickText(scene, "Playlists")
+                rig.shot(scene, null, 500)
+                check(rig.app.navigator.current.page == Page.YourPlaylists)
+                check("playlists" in rig.app.settings.current.frame.foldedGroups)
+                rig.clickText(scene, "Expand playlists")
+                rig.shot(scene, null, 400)
+                check("playlists" !in rig.app.settings.current.frame.foldedGroups)
+                SwingUtilities.invokeAndWait {
+                    check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.Playlist("list-12"))
                     check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.YourPlaylists)
                     check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.Home)
                 }

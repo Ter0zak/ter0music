@@ -26,7 +26,7 @@ class LibraryJsonTest {
         starred = "2026-09-23T08:00:00Z", isCompilation = true, genres = listOf("Electro"), musicBrainzId = "0a1b2c3d-0000-4000-8000-000000000002",
         sortName = "OutRun", discTitles = listOf(DiscTitle(1, "Side A")), originalReleaseDate = ItemDate(2013, 2, 22),
         releaseDate = ItemDate(2023, 2, 22, ), explicitStatus = "explicit", releaseTypes = listOf("Album", "Remaster"),
-        isExternal = true, ownedCount = 7, recordLabels = listOf(RecordLabel("Record Makers")),
+        isExternal = true, ownedCount = 7, recordLabels = listOf(RecordLabel("Record Makers")), userRating = 4,
     )
 
     private val artist = Artist(

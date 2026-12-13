@@ -84,6 +84,7 @@ data class LocalFolderSave(
     val byHand: Set<String> = emptySet(),
     // Years whose folder was deleted, so it isn't made again.
     val declinedYears: Set<Int> = emptySet(),
+    val pinnedFolders: List<String> = emptyList(),
 )
 
 object LocalFolders {
@@ -93,7 +94,7 @@ object LocalFolders {
     // Set by the tests, which keep it in memory.
     internal var keep: Boolean = true
 
-    var saved: LocalFolderSave = load()
+    var saved by mutableStateOf(load())
         internal set
 
     private fun load(): LocalFolderSave =
@@ -127,6 +128,12 @@ object LocalFolders {
         return answer()
     }
 
+    fun togglePin(id: String) {
+        if (saved.folders.none { it.id == id }) return
+        val pins = saved.pinnedFolders
+        change(saved.copy(pinnedFolders = if (id in pins) pins - id else pins + id))
+    }
+
     // Makes a folder, or renames or moves one.
     fun save(id: String, name: String, parent: String?): PlaylistFolders {
         val others = saved.folders.filterNot { it.id == id }
@@ -151,7 +158,7 @@ object LocalFolders {
             }
         }
         val declined = yearOfFolder(id)?.let { saved.declinedYears + it } ?: saved.declinedYears
-        return change(saved.copy(folders = folders, places = places, declinedYears = declined))
+        return change(saved.copy(folders = folders, places = places, declinedYears = declined, pinnedFolders = saved.pinnedFolders - id))
     }
 
     // Puts playlists in a folder (null: none), by hand. While a folder is
@@ -215,10 +222,14 @@ object FolderDrag {
 }
 
 // The sidebar's playlist rows with this app's folders: pinned playlists
-// first, then playlists and folders in the order given, each folder where
+// first, then pinned folders within each parent, then each folder where
 // its first playlist would be (an empty one first), holding its folders and
 // playlists in the same way while open.
-fun localFolderRows(playlists: List<Playlist>, pinned: List<String>, tree: PlaylistFolderTree, open: Set<String>, rail: Boolean): List<SidebarPlaylistRow> {
+fun localFolderRows(
+    playlists: List<Playlist>, pinned: List<String>, tree: PlaylistFolderTree, open: Set<String>,
+    rail: Boolean, pinnedFolders: List<String> = emptyList(),
+): List<SidebarPlaylistRow> {
+    val pinOrder = pinnedFolders.withIndex().associate { it.value to it.index }
     val out = ArrayList<SidebarPlaylistRow>()
     val byId = playlists.associateBy { it.id }
     val pinnedIds = pinned.toSet()
@@ -237,7 +248,12 @@ fun localFolderRows(playlists: List<Playlist>, pinned: List<String>, tree: Playl
         } else {
             inFolder[parent].orEmpty()
         }
-        val entries = tree.children(parent).map { folder -> firstOf(folder.id).let { if (it == Int.MAX_VALUE) -1 else it } to folder } +
+        val entries = tree.children(parent).map { folder ->
+            // Reserve -1 for empty unpinned folders, as before.
+            val positionInParent = pinOrder[folder.id]?.let { it - pinOrder.size - 1 }
+                ?: firstOf(folder.id).let { if (it == Int.MAX_VALUE) -1 else it }
+            positionInParent to folder
+        } +
             loose.map { position.getValue(it.id) to it }
         for ((_, entry) in entries.sortedBy { it.first }) {
             when (entry) {
@@ -358,6 +374,9 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
                 if (!rail) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
                         CutTxt(folder.name, DesktopType.body, OctoColors.TextSecondary, Modifier.weight(1f, fill = false))
+                        if (folder.id in LocalFolders.saved.pinnedFolders) {
+                            Glyph(OctoIcons.Pinned, size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
+                        }
                         Glyph(OctoIcons.Chevron, Modifier.rotate(if (row.open) 90f else 0f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
                     }
                 }

@@ -227,7 +227,7 @@ fun Sidebar(
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
             val local = tree != null && LocalFolders.serves(app)
-            val rows = if (local) localFolderRows(mine, pinned, tree!!, frame.openFolders, rail) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
+            val rows = if (local) localFolderRows(mine, pinned, tree!!, frame.openFolders, rail, LocalFolders.saved.pinnedFolders) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
             // Custom order works on every playlist, shown or in a shut folder.
             Ter0Settings.allShown = mine.map { it.id }
             // The playlists in the order their rows show, for shift clicks.
@@ -358,26 +358,43 @@ private fun LazyListScope.group(
             } else {
                 Modifier
             }
+            val browse = Brand.PLAYLIST_GRID && key == "playlists"
+            fun toggle() {
+                app.updateFrame { it.copy(foldedGroups = if (shut) it.foldedGroups - key else it.foldedGroups + key) }
+            }
+            val fold = if (browse) Modifier else Modifier.clickable(role = Role.Button, onClick = ::toggle).semantics {
+                heading()
+                contentDescription = title
+                stateDescription = if (shut) "Folded" else "Open"
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
                     .then(target)
                     .padding(top = Space.L, bottom = Space.Xxs)
                     .height(RowHeight.Nav - Space.Xs)
-                    .clickable(role = Role.Button) {
-                        app.updateFrame { it.copy(foldedGroups = if (shut) it.foldedGroups - key else it.foldedGroups + key) }
-                    }
-                    // A heading that folds: its name, and whether it is open.
-                    .semantics {
-                        heading()
-                        contentDescription = title
-                        stateDescription = if (shut) "Folded" else "Open"
-                    },
+                    .then(fold),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Txt(title.uppercase(), DesktopType.label, OctoColors.TextMuted, Modifier.padding(start = Space.M))
-                Glyph(OctoIcons.Chevron, Modifier.padding(start = Space.Xs).rotate(if (shut) 0f else 90f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
-                Spacer(Modifier.weight(1f))
+                if (browse) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.weight(1f, fill = false).height(ControlSize)
+                                .hoverLift(CircleShape).background(OctoColors.TextPrimary.copy(alpha = 0.09f))
+                                .clickable(role = Role.Button) { app.navigator.go(Page.YourPlaylists) }
+                                .padding(horizontal = Space.M),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CutTxt(title, DesktopType.emphasis, OctoColors.TextPrimary)
+                        }
+                        IconAction(OctoIcons.Chevron, if (shut) "Expand playlists" else "Collapse playlists",
+                            ::toggle, Modifier.rotate(if (shut) 0f else 90f), size = ControlSize, iconSize = IconSize.Inline)
+                    }
+                } else {
+                    Txt(title.uppercase(), DesktopType.label, OctoColors.TextMuted, Modifier.padding(start = Space.M))
+                    Glyph(OctoIcons.Chevron, Modifier.padding(start = Space.Xs).rotate(if (shut) 0f else 90f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
+                    Spacer(Modifier.weight(1f))
+                }
                 action?.invoke()
                 // ter0music: room for the scrollbar, which would cover the last button.
                 if (Brand.SCROLLBAR_ROOM && action != null) Spacer(Modifier.width(Space.M))

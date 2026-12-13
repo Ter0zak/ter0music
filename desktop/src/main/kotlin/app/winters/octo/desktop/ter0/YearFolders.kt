@@ -50,7 +50,9 @@ const val YEAR_FOLDER = "ter0y:"
 private val separators = Regex("""\s*_+\s*""")
 
 internal fun playlistLabel(name: String, years: Set<Int>): String {
-    val label = shownName(name, years)
+    // AudioMuse uses the raw suffix to replace generated playlists.
+    val clean = name.removeSuffix("_automatic").trimEnd().ifBlank { name }
+    val label = shownName(clean, years)
     // Keep visible date prefixes intact when year folders are disabled.
     if ('_' !in label || datedName(label) != null) return label
     return separators.replace(label, " ").trim().ifEmpty { label }
