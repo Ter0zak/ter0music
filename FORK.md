@@ -243,6 +243,12 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
+### Unreleased
+- `Brand.PLAYLIST_GRID` enables See all on the Your playlists row in
+  `pages/HomePage.kt`. The grid in `ter0/YourPlaylists.kt` shares the
+  row's playlist order and cards. `nav/Navigator.kt`, `ui/Shell.kt`
+  and `queue/QueueNames.kt` handle `Page.YourPlaylists` like a Home shelf.
+
 ### 1.3.2
 - Existing hooks only. `ter0/Charts.kt` uses row counts and accepts
   a Last.fm-only fallback from `ter0/LastFm.kt`. `YearFolders.shown`

@@ -176,6 +176,7 @@ import app.winters.octo.desktop.pages.LibraryHealthPage
 import app.winters.octo.desktop.pages.LiveListPage
 import app.winters.octo.desktop.pages.NewLiveListPage
 import app.winters.octo.desktop.pages.HomePage
+import app.winters.octo.desktop.ter0.YourPlaylistsPage
 import app.winters.octo.desktop.pages.PlaylistPage
 import app.winters.octo.desktop.pages.RecentlyAddedPage
 import app.winters.octo.desktop.pages.ShelfPage
@@ -1053,6 +1054,7 @@ private fun PageFor(app: AppState, visit: Visit) {
         is Page.Artist -> ArtistPage(app, visit, page.id, page.name)
         is Page.Genre -> GenrePage(app, visit, page.name)
         is Page.Folder -> FolderPage(app, visit, page.id, page.name)
+        Page.YourPlaylists -> YourPlaylistsPage(app, visit)
         is Page.Playlist -> PlaylistPage(app, visit, page.id)
         is Page.Shelf -> ShelfPage(app, visit, page.shelf)
         is Page.LiveList -> LiveListPage(app, visit, page.id, page.editing)

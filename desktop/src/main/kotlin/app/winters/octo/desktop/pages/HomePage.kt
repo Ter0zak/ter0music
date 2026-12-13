@@ -43,12 +43,11 @@ import androidx.compose.ui.unit.dp
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.home.AlbumShelf
 import app.winters.octo.desktop.home.SHELF_SIZE
-import app.winters.octo.desktop.home.pinnedFirst
+import app.winters.octo.desktop.ter0.homePlaylists
 import app.winters.octo.home.EDIT_HOME
 import app.winters.octo.home.HomeSection
 import app.winters.octo.home.homeSectionOrder
 import app.winters.octo.home.shows
-import app.winters.octo.desktop.home.yourPlaylists
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.LibraryState
 import app.winters.octo.desktop.nav.Page
@@ -120,9 +119,7 @@ fun HomePage(app: AppState, visit: Visit) {
     val settings by app.settings.state.collectAsState()
     val listener = app.connection?.client?.username.orEmpty()
     val isOcto = app.connection?.isOcto == true
-    val playlists = remember(app.playlists, settings.frame.pinnedPlaylists, listener, isOcto) {
-        pinnedFirst(yourPlaylists(app.playlists, listener, isOcto), settings.frame.pinnedPlaylists)
-    }
+    val playlists = homePlaylists(app)
     // Octo's mixes by group, for the shelves of mixes.
     val mixes = remember(app.playlists, listener, isOcto) { octoLists(app.playlists, listener, isOcto).toMap() }
     // The server shelves show as the server last gave them until it answers.
@@ -230,7 +227,7 @@ fun HomePage(app: AppState, visit: Visit) {
                             }
                             // The listener's playlists go with their favorite albums.
                             if (playlists.isNotEmpty()) {
-                                moving(key = "shelf:playlists") { ShelfRow("Your playlists", playlists, { it.id }, null) { PlaylistCard(app, it) } }
+                                moving(key = "shelf:playlists") { PlaylistShelf(app, playlists) }
                             }
                         }
                         HomeSection.NotPlayedLately -> found?.let {
@@ -299,9 +296,15 @@ internal fun ShelfTitle(title: String, seeAll: (() -> Unit)?) {
     }
 }
 
+@Composable
+internal fun PlaylistShelf(app: AppState, playlists: List<Playlist>) {
+    val open: (() -> Unit)? = if (Brand.PLAYLIST_GRID) ({ app.navigator.go(Page.YourPlaylists) }) else null
+    ShelfRow("Your playlists", playlists, { it.id }, open, whole = true) { PlaylistCard(app, it) }
+}
+
 // A playlist, opening its page, with the playlist menu on a right click.
 @Composable
-private fun PlaylistCard(app: AppState, playlist: Playlist) {
+internal fun PlaylistCard(app: AppState, playlist: Playlist) {
     val title = YearFolders.shown(playlist.name)
     val songs = if (playlist.songCount == 1) "1 song" else "${playlist.songCount} songs"
     MediaCard(

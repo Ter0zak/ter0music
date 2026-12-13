@@ -37,6 +37,8 @@ object Brand {
     // Appearance; Octo's tests keep Octo's own.
     val DEFAULT_THEME: ThemeChoice = if (System.getProperty("ter0.upstreamLook") == "true") ThemeChoice.Octo else ThemeChoice.Ter0
 
+    val PLAYLIST_GRID: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+
     // Favorites as a playlist (ter0/Favourites.kt): at the top of the
     // sidebar's playlists with its cover, and a playlist's header on its page.
     val FAVOURITES_AS_PLAYLIST: Boolean = System.getProperty("ter0.upstreamLook") != "true"

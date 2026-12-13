@@ -10,6 +10,8 @@ import app.winters.octo.theme.resolvePalette
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.SettingsKey
+import app.winters.octo.desktop.pages.PlaylistShelf
+import app.winters.octo.desktop.ter0.homePlaylists
 import app.winters.octo.desktop.pages.SettingsHere
 import app.winters.octo.desktop.pages.searchDesktopSettings
 import app.winters.octo.desktop.settings.DesktopOs
@@ -30,6 +32,42 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun playlistShelfOpensGrid() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        val sample = PolishData.library(900)
+        val lists = (1..12).map { FakePlaylist("list-$it", "Set_$it", listOf(sample.songs.first().id)) }
+        PolishShotsTest.Rig(folder, FakeLibrary(sample.songs, lists)).use { rig ->
+            rig.signIn()
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            val scene = ImageComposeScene(1440, 1080, Density(1f)) {
+                ProvideOctoTheme(palette) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) {
+                        if (rig.app.navigator.current.page == Page.Home) PlaylistShelf(rig.app, homePlaylists(rig.app))
+                        else Shell(rig.app, null) {}
+                    }
+                }
+            }
+            try {
+                rig.shot(scene, "ter0/playlist-shelf", 1800)
+                rig.clickText(scene, "See all")
+                rig.shot(scene, "ter0/playlist-grid", 1800)
+                check(rig.app.navigator.current.page == Page.YourPlaylists)
+                rig.clickText(scene, "Set 12")
+                rig.shot(scene, null, 600)
+                check(rig.app.navigator.current.page == Page.Playlist("list-12"))
+                check(rig.app.player.state.value.current == null)
+                SwingUtilities.invokeAndWait {
+                    check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.YourPlaylists)
+                    check(rig.app.navigator.back() && rig.app.navigator.current.page == Page.Home)
+                }
+            } finally {
+                scene.close()
+            }
+        }
+    }
 
     @Test
     fun mixCardsAndPlayback() {
