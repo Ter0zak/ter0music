@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntRect
+import app.winters.octo.design.ControlHeight
 import app.winters.octo.design.FrameSize
 import app.winters.octo.design.GlazeCapsule
 import app.winters.octo.design.MenuRow
@@ -121,6 +122,6 @@ fun TitleUpdateButton(app: AppState) {
                 MenuRow("What's new", { close(); app.openUrl("https://github.com/${Updater.REPO}/releases/tag/$tag") }, OctoIcons.Info)
                 MenuRow("Later", { close() }, OctoIcons.Close)
             }
-        })
+        }, height = ControlHeight.M)
     }
 }

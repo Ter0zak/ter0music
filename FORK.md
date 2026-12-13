@@ -206,3 +206,6 @@ touch the hook lines above; re-apply them, then build and run the tests.
 
 ### 1.2.2
 - `pages/HomePage.kt` uses `ResumeRow` from `ter0/Greeting.kt` when `Brand.HOME_RESUME_ROW` is enabled. It shares the quick tiles' styling and uses the existing queue actions.
+
+### 1.2.3
+- `ter0/Updater.kt` uses `ControlHeight.M` for the title bar's Update button. No new Octo hooks.

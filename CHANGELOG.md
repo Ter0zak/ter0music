@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.2.3
+
+- The Update button is a little shorter so its outline has room above
+  and below it in the title bar.
+
 ## 1.2.2
 
 - On Home, “Pick up where you left off” now lines up with the album and
