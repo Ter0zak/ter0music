@@ -5,6 +5,7 @@ import app.winters.octo.desktop.ter0.editSmartRules
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.octoExtrasOn
 import app.winters.octo.desktop.ter0.SonicRows
+import app.winters.octo.desktop.ter0.ArtistSonicRows
 import app.winters.octo.ui.family.offersRemoveOn
 import app.winters.octo.desktop.removeFromMyLibrary
 import app.winters.octo.design.LocalPopups
@@ -485,7 +486,10 @@ private fun askToFindFlac(app: AppState, upgrades: UpgradeModel, name: String, s
 // have, album by album, start a radio of songs like theirs, or keep them.
 // `starred` is the heart the server sent with the artist.
 @Composable
-fun ColumnScope.ArtistMenu(app: AppState, id: String, name: String, starred: String?, close: () -> Unit, outside: Boolean = false) {
+fun ColumnScope.ArtistMenu(
+    app: AppState, id: String, name: String, starred: String?, close: () -> Unit, outside: Boolean = false,
+    popular: List<Song> = emptyList(), albumTracks: List<Song> = emptyList(),
+) {
     MenuTitle(name)
     val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null && octoExtrasOn(app)
     artistMenuActions(outside, discoveryRadio = canDiscoveryRadio).forEachIndexed { index, group ->
@@ -509,9 +513,12 @@ fun ColumnScope.ArtistMenu(app: AppState, id: String, name: String, starred: Str
                     val on = app.isArtistStarred(id, starred)
                     MenuRow(if (on) "Remove from favorites" else "Add to favorites", { app.setArtistStarred(id, !on); close() }, if (on) OctoIcons.Liked else OctoIcons.Like)
                 }
-                else -> CollectionRow(app, action, { app.artistSongs(id) }, close) {}
+                else -> CollectionRow(app, action, {
+                    if (action == CollectionAction.Play && popular.isNotEmpty()) popular else app.artistSongs(id)
+                }, close) {}
             }
         }
+        if (CollectionAction.StartRadio in group) ArtistSonicRows(app, popular, albumTracks, close)
     }
 }
 

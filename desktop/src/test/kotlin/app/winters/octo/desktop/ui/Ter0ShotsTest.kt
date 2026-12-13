@@ -35,6 +35,8 @@ import javax.swing.SwingUtilities
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import app.winters.octo.desktop.ter0.Ter0Settings
+import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.PopularMix
 import app.winters.octo.desktop.ter0.StatsPeriod
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -45,6 +47,65 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun artistPopularAndAudioMuse() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        val library = PolishData.library(900)
+        PolishShotsTest.Rig(folder, library).use { rig ->
+            rig.server.answer("getOpenSubsonicExtensions", """"openSubsonicExtensions":[{"name":"sonicSimilarity","versions":[1]}]""")
+            fun match(id: String) = """{"entry":${checkNotNull(library.song(id)).json()},"similarity":0.86}"""
+            rig.server.answer("getSonicSimilarTracks", """"sonicMatch":[${match("plain-2")}]""")
+            rig.server.answer("findSonicPath", """"sonicMatch":[${match("plain-12")},${match("long-1")}]""")
+            rig.signIn()
+            val nav = rig.app.navigator
+            val saved = Ter0Settings.popularMix
+            SwingUtilities.invokeAndWait {
+                Ter0Settings.popularMix(PopularMix.Personal)
+                nav.go(Page.Artist("ar-radiohead", "Radiohead"))
+            }
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            val scene = ImageComposeScene(1440, 1080, Density(1f)) {
+                ProvideOctoTheme(palette) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                }
+            }
+            try {
+                fun queue() = rig.app.player.state.value.queue.map { it.song.id }
+                fun menu(name: String) {
+                    rig.clickText(scene, "More for this artist")
+                    rig.shot(scene, "ter0/$name", 500)
+                }
+                rig.shot(scene, null, 2200)
+                rig.clickText(scene, "Play")
+                rig.shot(scene, null, 500)
+                check(queue() == (12 downTo 3).map { "plain-$it" }) { queue() }
+                menu("artist-sonic")
+                rig.clickText(scene, "Sonic Mix")
+                rig.shot(scene, null, 700)
+                check(queue() == listOf("plain-12", "plain-2")) { queue() }
+                menu("artist-path-start")
+                rig.clickText(scene, "Start a path here")
+                rig.shot(scene, null, 400)
+                check(Sonic.pathStart?.id == "plain-12")
+                SwingUtilities.invokeAndWait { nav.go(Page.Artist("ar-sufjan", "Sufjan Stevens")) }
+                rig.shot(scene, null, 1700)
+                menu("artist-path-end")
+                rig.clickText(scene, "Path to here")
+                rig.shot(scene, null, 700)
+                check(Sonic.pathStart == null)
+                check(queue() == listOf("plain-12", "long-1"))
+                check(rig.server.calls.any { it.url.queryParameter("startSongId") == "plain-12" && it.url.queryParameter("endSongId") == "long-1" })
+            } finally {
+                SwingUtilities.invokeAndWait {
+                    Ter0Settings.popularMix(saved)
+                    Sonic.pathStart = null
+                }
+                scene.close()
+            }
+        }
+    }
 
     @Test
     fun artistSongSearch() {

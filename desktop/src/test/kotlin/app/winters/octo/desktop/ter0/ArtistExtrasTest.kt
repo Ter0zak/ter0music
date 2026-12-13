@@ -29,6 +29,16 @@ class ArtistExtrasTest {
     }
 
     @Test
+    fun artistAudioMuseUsesTheFirstEligibleRankedTrackThenAlbumTracks() {
+        val external = song("online", 3).copy(isExternal = true)
+        val tagged = own.first().copy(genres = listOf("Pop", "Instrumental"))
+        val ranked = listOf(external, own.first(), own.last())
+        assertEquals(own.last(), artistSonicSeed(ranked, listOf(tagged)))
+        assertEquals(own.first(), artistSonicSeed(emptyList(), own))
+        assertEquals(null, artistSonicSeed(listOf(external), listOf(tagged)))
+    }
+
+    @Test
     fun linksGoToTheArtist() {
         val links = artistLinks("Sigur Rós", null, "mbid-1").toMap()
         assertEquals("https://www.last.fm/music/Sigur+R%C3%B3s", links["Last.fm"])

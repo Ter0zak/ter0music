@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,8 @@ import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.MenuRow
+import app.winters.octo.design.MenuTitle
+import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.Space
@@ -104,6 +107,22 @@ fun AppState.playSonicPath(end: Song) {
     }
 }
 
+// Navidrome's similarity and path endpoints both need a recording ID.
+internal fun artistSonicSeed(popular: List<Song>, albumTracks: List<Song>): Song? {
+    val candidates = popular + albumTracks
+    val excluded = candidates.filter { it.isInstrumental() }.mapTo(HashSet()) { it.id }
+    return candidates.firstOrNull { it.id.isNotBlank() && !it.isExternal && it.id !in excluded }
+}
+
+@Composable
+internal fun ColumnScope.ArtistSonicRows(app: AppState, popular: List<Song>, albumTracks: List<Song>, close: () -> Unit) {
+    if (!Sonic.offered) return
+    val seed = remember(popular, albumTracks) { artistSonicSeed(popular, albumTracks) } ?: return
+    MenuSeparator()
+    MenuTitle("AudioMuse · ${seed.title}")
+    SonicRows(app, seed, close)
+}
+
 // The song menu's AudioMuse rows, for one song.
 @Composable
 fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
@@ -116,7 +135,7 @@ fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
         MenuRow("Start a path here", {
             close()
             Sonic.pathStart = song
-            app.notice = "Path starts at \"${song.title}\". Right-click another song › Path to here."
+            app.notice = "Path starts at \"${song.title}\". Choose Path to here on another song or artist."
         }, OctoIcons.LeftRight)
     }
 }

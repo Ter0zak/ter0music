@@ -71,6 +71,18 @@ searches settings. On an artist page, use **Search these songs** beside
 **All songs** to narrow that list. Click a column heading to sort, click
 it again to reverse, or click **#** to return to album order.
 
+## Playing from an artist page
+
+**Play** queues the full Popular ranking, including songs behind **Show all**.
+Switch between Mixed, Yours and Last.fm to change the order. If Popular is
+empty, Play uses the artist's albums. Shuffle still uses the full catalog.
+
+With AudioMuse enabled, open **⋯** beside the artist's radio button.
+The AudioMuse heading names the first eligible song from Popular or the
+artist's albums. Choose **Sonic Mix** or **Start a path here**. To finish
+a path, open another artist's menu or right-click a song and choose
+**Path to here**.
+
 ## Browsing albums and playlists
 
 Click **Playlists** in the sidebar to open the grid. Use the arrow beside

@@ -208,10 +208,15 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
             }
         }
     }
+    val ranked = if (Brand.ARTIST_EXTRAS) popular else emptyList()
     fun playAll(shuffle: Boolean) {
+        if (!shuffle && ranked.isNotEmpty()) {
+            app.play(ranked)
+            return
+        }
         scope.launch {
             val songs = try {
-                everySong()
+                if (playAlbums.isEmpty()) ranked else everySong()
             } catch (e: SubsonicException) {
                 emptyList()
             }
@@ -280,7 +285,7 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                     },
                     aside = artist.about?.takeIf { besideName && !aboutAtFoot }?.let { about -> { Biography(about, beside = true) } },
                 ) {
-                    PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty())
+                    PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty() || ranked.isNotEmpty())
                     val starred = app.isArtistStarred(id, index?.artists?.firstOrNull { it.id == id }?.starred)
                     HeaderIcon(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setArtistStarred(id, !starred) })
                     HeaderIcon(OctoIcons.Radio, "Start radio", { app.startArtistRadio(id, name) })
@@ -297,7 +302,12 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                             tint = OctoColors.TextSecondary,
                         )
                     }
-                    MoreButton(app, "More for this artist") { close -> ArtistMenu(app, id, name, index?.artists?.firstOrNull { it.id == id }?.starred, close) }
+                    MoreButton(app, "More for this artist") { close ->
+                        ArtistMenu(
+                            app, id, name, index?.artists?.firstOrNull { it.id == id }?.starred, close,
+                            popular = ranked, albumTracks = ownSongs.ifEmpty { original },
+                        )
+                    }
                 }
             }
             artist.about?.takeIf { !besideName && !aboutAtFoot }?.let { about -> page.item("about") { Biography(about) } }
