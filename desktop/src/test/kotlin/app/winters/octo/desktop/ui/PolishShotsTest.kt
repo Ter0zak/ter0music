@@ -534,6 +534,25 @@ class PolishShotsTest {
             }
         }
 
+        fun dragText(scene: ImageComposeScene, from: String, to: String, offset: Offset) {
+            val start = checkNotNull(centreOf(scene, from))
+            val end = checkNotNull(centreOf(scene, to)) + offset
+            fun send(type: PointerEventType, at: Offset, down: Boolean) {
+                SwingUtilities.invokeAndWait {
+                    scene.sendPointerEvent(type, at, buttons = PointerButtons(isPrimaryPressed = down),
+                        button = if (type == PointerEventType.Move) null else PointerButton.Primary)
+                    scene.render()
+                }
+            }
+            send(PointerEventType.Move, start, false)
+            send(PointerEventType.Press, start, true)
+            for (i in 1..10) {
+                send(PointerEventType.Move, start + (end - start) * (i / 10f), true)
+                Thread.sleep(30)
+            }
+            send(PointerEventType.Release, end, false)
+        }
+
         fun clickText(scene: ImageComposeScene, text: String, ctrl: Boolean = false, secondary: Boolean = false, offset: Offset = Offset.Zero) {
             val at = (centreOf(scene, text) ?: return) + offset
             val keys = PointerKeyboardModifiers(isCtrlPressed = ctrl)

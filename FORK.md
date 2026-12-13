@@ -243,6 +243,17 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
+### Unreleased
+- Under `Brand.PLAYLIST_GRID`, `pages/HomePage.kt` and `ui/Sidebar.kt`
+  share playlist rows and live list placement through `ter0/YourPlaylists.kt`.
+  `nav/Navigator.kt`, `queue/QueueNames.kt` and `ui/Shell.kt` handle
+  playlist folder visits. `pages/LibraryPages.kt` handles Favorites playback.
+- `ui/Drag.kt` carries pin keys. `ter0/LocalFolders.kt` stores mixed pin
+  order and handles drops for local folders. `AppState.kt` clears positions
+  on unpin and `ter0/Backups.kt` remaps playlist IDs on restore.
+- `ter0/Ter0Restart.kt` names the systemd user unit after the desktop
+  entry so KDE can identify the player after tray restarts and updates.
+
 ### 1.3.4
 - `ui/Sidebar.kt` separates Playlists navigation from folding under
   `Brand.PLAYLIST_GRID`. `ui/SidebarFolders.kt` offers local pinning.

@@ -110,6 +110,36 @@ class Ter0ShotsTest {
                     rig.clickText(scene, "Pin to the top")
                     rig.shot(scene, "ter0/pinned-folder", 600)
                     check("folder-test" in LocalFolders.saved.pinnedFolders)
+                    SwingUtilities.invokeAndWait { rig.app.setPinned("list-1", true) }
+                    rig.clickText(scene, "Collapse playlists")
+                    rig.shot(scene, null, 500)
+                    rig.dragText(scene, "Road trips", "Set 1", Offset(-20f, 0f))
+                    rig.shot(scene, "ter0/grid-reordered", 500)
+                    check(LocalFolders.saved.pinOrder == listOf("pf:folder-test", "pin:list-1")) { LocalFolders.saved.pinOrder }
+                    rig.clickText(scene, "Road trips")
+                    rig.shot(scene, "ter0/grid-folder", 500)
+                    check(rig.app.navigator.current.page == Page.PlaylistFolder("folder-test"))
+                    rig.clickText(scene, "Set 3")
+                    rig.shot(scene, null, 500)
+                    check(rig.app.navigator.current.page == Page.Playlist("list-3"))
+                    SwingUtilities.invokeAndWait { check(rig.app.navigator.back() && rig.app.navigator.back()) }
+                    rig.shot(scene, null, 500)
+                    rig.clickText(scene, "Favorites")
+                    rig.shot(scene, null, 500)
+                    check(rig.app.navigator.current.page == Page.Favourites)
+                    SwingUtilities.invokeAndWait {
+                        check(rig.app.navigator.back())
+                    }
+                    rig.shot(scene, null, 500)
+                    rig.clickText(scene, "Expand playlists")
+                    rig.shot(scene, null, 500)
+                    rig.dragText(scene, "Set_1, playlist, pinned", "Road trips, folder, 1 playlist", Offset(0f, -12f))
+                    rig.shot(scene, "ter0/sidebar-reordered", 500)
+                    check(LocalFolders.saved.pinOrder == listOf("pin:list-1", "pf:folder-test")) { LocalFolders.saved.pinOrder }
+                    check(rig.app.folderTree.folderOf("list-1") == null)
+                    check(rig.app.folderTree.folderOf("list-3") == "folder-test")
+                    SwingUtilities.invokeAndWait { rig.app.setPinned("list-1", false) }
+                    rig.shot(scene, null, 500)
                     rig.clickText(scene, "Road trips", secondary = true)
                     rig.shot(scene, null, 400)
                     rig.clickText(scene, "Unpin")

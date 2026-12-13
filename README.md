@@ -68,8 +68,13 @@ are made-up test art.</sub>
 
 Click **Playlists** in the sidebar to open the grid. Use the arrow beside
 it to fold or expand the list. Right-click a year or custom folder and
-choose **Pin to the top**. Pinned folders follow pinned playlists.
-Nested folders move to the top of their parent.
+choose **Pin to the top**. Drag pins above or below one another in the
+sidebar, or to the left or right of another pin in the grid. Nested
+folders stay within their parent. Favorites stays first.
+
+Home and the grid follow the sidebar sort. Click a folder to browse its
+contents, then use Back to return. Opening a folder in the grid leaves
+the sidebar's expanded folders alone.
 
 On album and playlist cards, click the title or artwork to browse.
 Hover over the artwork and click the round Play button to start playback.

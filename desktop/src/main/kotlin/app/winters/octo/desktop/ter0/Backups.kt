@@ -82,6 +82,9 @@ object Backups {
     fun foldersHere(save: LocalFolderSave, id: (String) -> String?): LocalFolderSave = save.copy(
         places = save.places.mapNotNull { place -> id(place.playlist)?.let { place.copy(playlist = it) } },
         byHand = save.byHand.mapNotNull(id).toSet(),
+        pinOrder = save.pinOrder.mapNotNull { key ->
+            if (key.startsWith("pin:")) id(key.removePrefix("pin:"))?.let { "pin:$it" } else key
+        },
     )
 
     // Today's copy (made again with each change today), and the oldest let go.

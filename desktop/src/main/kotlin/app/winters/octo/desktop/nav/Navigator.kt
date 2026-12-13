@@ -44,6 +44,7 @@ sealed interface Page {
     // from one of them; `focus` a song to show in it ("Show in folder").
     data class Folder(val id: String, val name: String, val trail: List<FolderStep> = emptyList(), val focus: String? = null) : Page
     data object YourPlaylists : Page
+    data class PlaylistFolder(val id: String) : Page
     data class Playlist(val id: String) : Page
     data class MixDetail(val mix: Mix) : Page
     // Every album on one of Home's shelves.
@@ -75,7 +76,7 @@ fun sidebarItemOf(page: Page): SidebarItem? = when (page) {
     -> SidebarItem.Top(page)
     is Page.Playlist -> SidebarItem.PlaylistItem(page.id)
     is Page.Album, is Page.Artist, is Page.Genre, is Page.Folder -> null
-    Page.YourPlaylists, is Page.Shelf, is Page.MixDetail -> null
+    Page.YourPlaylists, is Page.PlaylistFolder, is Page.Shelf, is Page.MixDetail -> null
     is Page.LiveList -> SidebarItem.LiveListItem(page.id)
     is Page.NewLiveList -> null
 }

@@ -44,6 +44,8 @@ import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.home.AlbumShelf
 import app.winters.octo.desktop.home.SHELF_SIZE
 import app.winters.octo.desktop.ter0.homePlaylists
+import app.winters.octo.desktop.ter0.PlaylistTile
+import app.winters.octo.desktop.ter0.BrowserCard
 import app.winters.octo.home.EDIT_HOME
 import app.winters.octo.home.HomeSection
 import app.winters.octo.home.homeSectionOrder
@@ -297,9 +299,9 @@ internal fun ShelfTitle(title: String, seeAll: (() -> Unit)?) {
 }
 
 @Composable
-internal fun PlaylistShelf(app: AppState, playlists: List<Playlist>) {
+internal fun PlaylistShelf(app: AppState, playlists: List<PlaylistTile>) {
     val open: (() -> Unit)? = if (Brand.PLAYLIST_GRID) ({ app.navigator.go(Page.YourPlaylists) }) else null
-    ShelfRow("Your playlists", playlists, { it.id }, open, whole = true) { PlaylistCard(app, it) }
+    ShelfRow("Your playlists", playlists, { it.key }, open, whole = true) { BrowserCard(app, it) }
 }
 
 // A playlist, opening its page, with the playlist menu on a right click.

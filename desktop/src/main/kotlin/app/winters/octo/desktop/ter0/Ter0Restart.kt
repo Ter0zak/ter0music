@@ -65,6 +65,7 @@ object Ter0Restart {
                 "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "OCTO_PROFILE_DIR")
                 .filter { System.getenv(it) != null }.map { "--setenv=$it" }
             val command = listOf(runner.path, "--user", "--quiet", "--collect", "--service-type=exec",
+                "--unit=app-ter0music@${ProcessHandle.current().pid()}.service", "--description=ter0music",
                 "--expand-environment=no") + session + "--" + args
             val process = runCatching {
                 ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start()

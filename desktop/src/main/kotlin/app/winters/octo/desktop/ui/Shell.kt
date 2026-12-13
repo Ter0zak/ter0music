@@ -1054,7 +1054,7 @@ private fun PageFor(app: AppState, visit: Visit) {
         is Page.Artist -> ArtistPage(app, visit, page.id, page.name)
         is Page.Genre -> GenrePage(app, visit, page.name)
         is Page.Folder -> FolderPage(app, visit, page.id, page.name)
-        Page.YourPlaylists -> YourPlaylistsPage(app, visit)
+        Page.YourPlaylists, is Page.PlaylistFolder -> YourPlaylistsPage(app, visit)
         is Page.Playlist -> PlaylistPage(app, visit, page.id)
         is Page.Shelf -> ShelfPage(app, visit, page.shelf)
         is Page.LiveList -> LiveListPage(app, visit, page.id, page.editing)

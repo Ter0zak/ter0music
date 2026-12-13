@@ -101,6 +101,29 @@ class LocalFoldersTest {
     }
 
     @Test
+    fun mixedPinsKeepContentsAndSortAcrossMoves() {
+        val year = yearFolderId(2025)
+        LocalFolders.fileByYear(lists, years, on = true)
+        LocalFolders.togglePin(year)
+        LocalFolders.save("k", "Korean", null)
+        LocalFolders.togglePin("k")
+        val pins = listOf("25_04 Birthday April", "4*+")
+        fun keys() = localFolderRows(lists, pins, tree(), setOf(year), false,
+            LocalFolders.saved.pinnedFolders, LocalFolders.saved.pinOrder).map { it.key }
+        val initial = keys()
+        LocalFolders.movePin(pins, "pf:$year", "pin:25_04 Birthday April", false)
+        assertEquals(listOf("pf:$year", "pl:25_04 Birthday April", "pin:25_04 Birthday April", "pin:4*+", "pf:k"), keys().take(5))
+        LocalFolders.movePin(pins, "pin:4*+", "pf:k", true)
+        assertEquals("pin:4*+", keys()[4])
+        LocalFolders.movePin(pins, "pf:k", "pf:$year", false)
+        assertEquals("pf:k", keys().first())
+        assertEquals(initial.toSet(), keys().toSet())
+        assertEquals(year, tree().folderOf(pins.first()))
+        LocalFolders.delete("k")
+        assertEquals(false, "pf:k" in LocalFolders.saved.pinOrder)
+    }
+
+    @Test
     fun anEmptyFolderShowsFirst() {
         LocalFolders.save("n", "New", null)
         val rows = localFolderRows(lists.take(2), emptyList(), tree(), emptySet(), rail = false)

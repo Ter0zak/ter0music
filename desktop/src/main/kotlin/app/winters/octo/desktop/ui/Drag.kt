@@ -97,13 +97,18 @@ class DragState {
     var playlists by mutableStateOf<List<Playlist>>(emptyList())
         private set
 
+    var pinKey by mutableStateOf<String?>(null)
+        private set
+    var pinLabel by mutableStateOf<String?>(null)
+        private set
+
     private val targets = mutableStateMapOf<String, DropTarget>()
 
     // Songs are being dragged.
     val active: Boolean get() = songs.isNotEmpty()
 
     // Playlists are being dragged.
-    val movingPlaylists: Boolean get() = playlists.isNotEmpty()
+    val movingPlaylists: Boolean get() = playlists.isNotEmpty() || pinKey != null
 
     // What the drag carries, if anything.
     val payload: DragPayload?
@@ -119,7 +124,13 @@ class DragState {
             null
         } else {
             targets.entries
-                .filter { it.value.bounds.contains(at) && (if (active) it.value.takesSongs else it.value.onPlaylists != null) }
+                .filter { (id, target) ->
+                    target.bounds.contains(at) && when {
+                        active -> target.takesSongs
+                        playlists.isEmpty() -> id.startsWith("pin-drop:") && target.onPlaylists != null
+                        else -> target.onPlaylists != null
+                    }
+                }
                 .maxWithOrNull(compareBy<Map.Entry<String, DropTarget>> { it.value.layer }.thenByDescending { it.value.bounds.width * it.value.bounds.height })
                 ?.toPair()
         }
@@ -136,8 +147,10 @@ class DragState {
     }
 
     // Starts dragging playlists from the sidebar.
-    fun startPlaylists(playlists: List<Playlist>, at: Offset) {
-        if (playlists.isEmpty()) return
+    fun startPlaylists(playlists: List<Playlist>, at: Offset, pin: String? = null, label: String? = null) {
+        if (playlists.isEmpty() && pin == null) return
+        pinKey = pin
+        pinLabel = label
         songs = emptyList()
         from = null
         this.playlists = playlists
@@ -159,6 +172,8 @@ class DragState {
     }
 
     fun cancel() {
+        pinKey = null
+        pinLabel = null
         songs = emptyList()
         playlists = emptyList()
         from = null
@@ -207,7 +222,7 @@ fun DragLabel(drag: DragState) {
     val playlists = drag.playlists
     val over = drag.over?.second
     val what = when {
-        drag.movingPlaylists -> if (playlists.size == 1) playlists.single().name else "${playlists.size} playlists"
+        drag.movingPlaylists -> drag.pinLabel ?: if (playlists.size == 1) playlists.single().name else "${playlists.size} playlists"
         songs.size == 1 -> songs.single().title
         else -> "${songs.size} songs"
     }

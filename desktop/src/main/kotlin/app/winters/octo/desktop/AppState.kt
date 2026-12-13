@@ -1505,8 +1505,11 @@ class AppState(
 
     fun isPinned(playlistId: String) = playlistId in settings.current.frame.pinnedPlaylists
 
-    fun setPinned(playlistId: String, pinned: Boolean) = updateFrame { frame ->
-        frame.copy(pinnedPlaylists = if (pinned) (frame.pinnedPlaylists - playlistId) + playlistId else frame.pinnedPlaylists - playlistId)
+    fun setPinned(playlistId: String, pinned: Boolean) {
+        if (!pinned && LocalFolders.serves(this)) LocalFolders.forgetPin("pin:$playlistId")
+        updateFrame { frame ->
+            frame.copy(pinnedPlaylists = if (pinned) (frame.pinnedPlaylists - playlistId) + playlistId else frame.pinnedPlaylists - playlistId)
+        }
     }
 
     // Playing and queueing.

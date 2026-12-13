@@ -2,6 +2,8 @@ package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.FavouritesHeader
+import app.winters.octo.desktop.ter0.playCoverResult
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -214,6 +216,7 @@ fun FavouritesPage(app: AppState, visit: Visit) {
         when (kind) {
             FavouriteKind.Songs -> {
                 val all = starred.song.filter(app::isStarred)
+                if (Brand.PLAYLIST_GRID) LaunchedEffect(visit) { app.playCoverResult(visit, all) }
                 val songs = rememberFiltered(all, query, fields)?.songs ?: return@show PageLoadingLine()
                 SongTable(
                     app,

@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.composed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -85,6 +87,7 @@ data class LocalFolderSave(
     // Years whose folder was deleted, so it isn't made again.
     val declinedYears: Set<Int> = emptySet(),
     val pinnedFolders: List<String> = emptyList(),
+    val pinOrder: List<String> = emptyList(),
 )
 
 object LocalFolders {
@@ -128,10 +131,21 @@ object LocalFolders {
         return answer()
     }
 
+    fun movePin(pinned: List<String>, source: String, target: String, after: Boolean) {
+        val order = orderedPins(pinned, saved.pinnedFolders, saved.pinOrder).toMutableList()
+        if (source == target || target !in order || !order.remove(source)) return
+        order.add(order.indexOf(target) + if (after) 1 else 0, source)
+        change(saved.copy(pinOrder = order))
+    }
+
+    fun forgetPin(key: String) {
+        if (key in saved.pinOrder) change(saved.copy(pinOrder = saved.pinOrder - key))
+    }
+
     fun togglePin(id: String) {
         if (saved.folders.none { it.id == id }) return
         val pins = saved.pinnedFolders
-        change(saved.copy(pinnedFolders = if (id in pins) pins - id else pins + id))
+        change(saved.copy(pinnedFolders = if (id in pins) pins - id else pins + id, pinOrder = saved.pinOrder - "pf:$id"))
     }
 
     // Makes a folder, or renames or moves one.
@@ -158,7 +172,7 @@ object LocalFolders {
             }
         }
         val declined = yearOfFolder(id)?.let { saved.declinedYears + it } ?: saved.declinedYears
-        return change(saved.copy(folders = folders, places = places, declinedYears = declined, pinnedFolders = saved.pinnedFolders - id))
+        return change(saved.copy(folders = folders, places = places, declinedYears = declined, pinnedFolders = saved.pinnedFolders - id, pinOrder = saved.pinOrder - "pf:$id"))
     }
 
     // Puts playlists in a folder (null: none), by hand. While a folder is
@@ -221,19 +235,25 @@ object FolderDrag {
     var folder by mutableStateOf<String?>(null)
 }
 
-// The sidebar's playlist rows with this app's folders: pinned playlists
-// first, then pinned folders within each parent, then each folder where
+// Old saves have two independent pin lists. Start with their existing order.
+internal fun orderedPins(pinned: List<String>, folders: List<String>, saved: List<String>): List<String> {
+    val keys = (pinned.map { "pin:$it" } + folders.map { "pf:$it" }).toSet()
+    return (saved.filter { it in keys } + keys).distinct()
+}
+
+// Pins first within each parent, then each folder where
 // its first playlist would be (an empty one first), holding its folders and
 // playlists in the same way while open.
 fun localFolderRows(
     playlists: List<Playlist>, pinned: List<String>, tree: PlaylistFolderTree, open: Set<String>,
-    rail: Boolean, pinnedFolders: List<String> = emptyList(),
+    rail: Boolean, pinnedFolders: List<String> = emptyList(), mixedOrder: List<String> = emptyList(),
 ): List<SidebarPlaylistRow> {
-    val pinOrder = pinnedFolders.withIndex().associate { it.value to it.index }
+    val pinOrder = orderedPins(pinned, pinnedFolders, mixedOrder).withIndex().associate { it.value to it.index }
+    fun rank(key: String) = pinOrder[key]?.let { it - pinOrder.size - 1 }
     val out = ArrayList<SidebarPlaylistRow>()
     val byId = playlists.associateBy { it.id }
     val pinnedIds = pinned.toSet()
-    pinned.distinct().mapNotNull(byId::get).forEach { out += SidebarPlaylistRow.Item(it, 0, pinned = true, first = true) }
+    val top = pinned.distinct().mapNotNull(byId::get)
     val position = playlists.withIndex().associate { (i, p) -> p.id to i }
     val inFolder = playlists.filter { PlaylistFolderTree.fileable(it.id) }.groupBy { tree.folderOf(it.id) }
     // The first place any playlist in a folder, or its folders, takes.
@@ -250,11 +270,12 @@ fun localFolderRows(
         }
         val entries = tree.children(parent).map { folder ->
             // Reserve -1 for empty unpinned folders, as before.
-            val positionInParent = pinOrder[folder.id]?.let { it - pinOrder.size - 1 }
+            val positionInParent = rank("pf:${folder.id}")
                 ?: firstOf(folder.id).let { if (it == Int.MAX_VALUE) -1 else it }
             positionInParent to folder
         } +
-            loose.map { position.getValue(it.id) to it }
+            loose.map { position.getValue(it.id) to it } +
+            if (parent == null) top.map { checkNotNull(rank("pin:${it.id}")) to it } else emptyList()
         for ((_, entry) in entries.sortedBy { it.first }) {
             when (entry) {
                 is PlaylistFolder -> {
@@ -262,7 +283,7 @@ fun localFolderRows(
                     out += SidebarPlaylistRow.Folder(entry, depth + 1, shown, inFolder[entry.id].orEmpty().size, tree.children(entry.id).size)
                     if (shown) walk(entry.id, depth + 1)
                 }
-                is Playlist -> out += SidebarPlaylistRow.Item(entry, depth, pinned = entry.id in pinnedIds)
+                is Playlist -> out += SidebarPlaylistRow.Item(entry, depth, pinned = entry.id in pinnedIds, first = parent == null && entry.id in pinnedIds)
             }
         }
     }
@@ -292,6 +313,7 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
     val folder = row.folder
     val dropId = "pf:${folder.id}"
     val aboveId = "pfa:${folder.id}"
+    val pinned = folder.id in LocalFolders.saved.pinnedFolders
     val takes = drag.movingPlaylists && FolderDrag.folder != folder.id
     val lit = takes && isDropOver(dropId)
     var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -309,13 +331,13 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
                     if (rail) {
                         Modifier
                     } else {
-                        Modifier.pointerInput(folder.id) {
+                        Modifier.pointerInput(folder.id, pinned, all) {
                             detectDragGestures(
                                 onDragStart = { local ->
                                     val inside = playlistsIn(folder.id, all, app.folderTree)
-                                    if (inside.isNotEmpty()) {
+                                    if (inside.isNotEmpty() || pinned) {
                                         FolderDrag.folder = folder.id
-                                        placed?.let { drag.startPlaylists(inside, it.localToWindow(local)) }
+                                        placed?.let { drag.startPlaylists(inside, it.localToWindow(local), row.key.takeIf { pinned }, folder.name) }
                                     }
                                 },
                                 onDragEnd = { drag.drop(); FolderDrag.folder = null },
@@ -346,7 +368,9 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
             if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
             // Over its top part, a drop goes just above the folder, beside it;
             // over the rest, into it.
-            if (takes && !rail) {
+            if (pinned && !rail && drag.pinKey != null && samePinLevel(app, row.key)) {
+                PinDrop(app, row.key)
+            } else if (takes && !rail) {
                 val first = playlistsIn(folder.id, all, app.folderTree).firstOrNull()?.id
                 val above = besideLabel(app, folder.parent, drag.playlists.map { it.id })
                 Column(Modifier.matchParentSize()) {
@@ -464,5 +488,65 @@ fun BoxScope.PlaylistDropHalves(app: AppState, playlist: Playlist, enabled: Bool
         } else {
             Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
         }
+    }
+}
+
+@Composable
+private fun samePinLevel(app: AppState, target: String): Boolean {
+    val source = LocalDrag.current.pinKey ?: return false
+    fun parent(key: String) = if (key.startsWith("pf:")) app.folderTree.parentOf(key.removePrefix("pf:")) else null
+    return parent(source) == parent(target)
+}
+
+@Composable
+internal fun BoxScope.PinDrop(app: AppState, target: String, grid: Boolean = false) {
+    val source = LocalDrag.current.pinKey ?: return
+    if (source == target || !samePinLevel(app, target)) return
+    val prefix = "pin-drop:$grid:$target"
+    fun Modifier.half(after: Boolean) = playlistDropTarget("$prefix:$after", if (after) "Pin after" else "Pin before") {
+        LocalFolders.movePin(app.settings.current.frame.pinnedPlaylists, source, target, after)
+    }
+    if (grid) {
+        Row(Modifier.matchParentSize()) {
+            Box(Modifier.fillMaxHeight().weight(1f).half(false))
+            Box(Modifier.fillMaxHeight().weight(1f).half(true))
+        }
+    } else {
+        Column(Modifier.matchParentSize()) {
+            Box(Modifier.fillMaxWidth().weight(1f).half(false))
+            Box(Modifier.fillMaxWidth().weight(1f).half(true))
+        }
+    }
+    val before = isDropOver("$prefix:false")
+    if (before || isDropOver("$prefix:true")) {
+        val mark = if (grid) {
+            Modifier.align(if (before) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().width(2.dp)
+        } else {
+            Modifier.align(if (before) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth().height(2.dp)
+        }
+        Box(mark.background(OctoColors.Accent))
+    }
+}
+
+@Composable
+internal fun PinnedCard(app: AppState, row: SidebarPlaylistRow, card: @Composable () -> Unit) {
+    val drag = LocalDrag.current
+    var placed by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val name = when (row) {
+        is SidebarPlaylistRow.Item -> YearFolders.shown(row.playlist.name)
+        is SidebarPlaylistRow.Folder -> row.folder.name
+    }
+    Box(Modifier.onGloballyPositioned { placed = it }.pointerInput(row.key, name) {
+        detectDragGestures(
+            onDragStart = { at -> placed?.let { drag.startPlaylists(emptyList(), it.localToWindow(at), row.key, name) } },
+            onDragEnd = { drag.drop() },
+            onDragCancel = { drag.cancel() },
+        ) { change, _ ->
+            change.consume()
+            placed?.let { drag.move(it.localToWindow(change.position)) }
+        }
+    }) {
+        card()
+        PinDrop(app, row.key, grid = true)
     }
 }

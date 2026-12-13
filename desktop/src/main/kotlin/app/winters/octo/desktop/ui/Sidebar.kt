@@ -2,6 +2,7 @@ package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.isNavidromeCopy
 import app.winters.octo.desktop.ter0.PlaylistDropHalves
+import app.winters.octo.desktop.ter0.PinDrop
 import app.winters.octo.desktop.ter0.sidebarRows
 import app.winters.octo.desktop.ter0.PlayableCover
 import app.winters.octo.desktop.ter0.SidebarEntry
@@ -9,7 +10,8 @@ import app.winters.octo.desktop.ter0.SidebarLayout
 import app.winters.octo.desktop.ter0.playlistDropBeside
 import androidx.compose.foundation.layout.width
 import app.winters.octo.desktop.ter0.LocalFolderRow
-import app.winters.octo.desktop.ter0.localFolderRows
+import app.winters.octo.desktop.ter0.playlistRows
+import app.winters.octo.desktop.ter0.liveListIndex
 import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.FavouritesRow
@@ -128,7 +130,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import app.winters.octo.desktop.placePlaylists
 import app.winters.octo.desktop.playlists.SidebarPicks
 import app.winters.octo.desktop.playlists.SidebarPlaylistRow
-import app.winters.octo.desktop.playlists.sidebarPlaylistRows
 import app.winters.octo.desktop.playlists.songsFor
 import app.winters.octo.playlists.PlaylistFolderTree
 import app.winters.octo.playlists.PlaylistFolderWords
@@ -227,7 +228,7 @@ fun Sidebar(
             // Folders on a server that keeps them (sidebarPlaylistRows).
             val tree = app.folderTree.takeIf { app.playlistFoldersOffered }
             val local = tree != null && LocalFolders.serves(app)
-            val rows = if (local) localFolderRows(mine, pinned, tree!!, frame.openFolders, rail, LocalFolders.saved.pinnedFolders) else sidebarPlaylistRows(mine, pinned, tree, frame.openFolders, rail)
+            val rows = playlistRows(app, mine, pinned, frame.openFolders, rail)
             // Custom order works on every playlist, shown or in a shut folder.
             Ter0Settings.allShown = mine.map { it.id }
             // The playlists in the order their rows show, for shift clicks.
@@ -247,15 +248,18 @@ fun Sidebar(
                 dropPlaylists = if (tree == null) null else ({ dropped -> app.placePlaylists(dropped.map { it.id }, null) }),
             ) {
                 if (Brand.FAVOURITES_AS_PLAYLIST && SidebarLayout.shows(SidebarLayout.FAVOURITES)) item(key = "ter0:favourites") { SidebarEntry(app, SidebarLayout.FAVOURITES, listOf(SidebarLayout.FAVOURITES)) { FavouritesRow(app, lit == SidebarItem.Top(Page.Favourites), rail) } }
-                // Live lists first, each with its own mark (LiveListParts.kt).
-                // ter0music: a live list saved as a Navidrome smart playlist shows as that playlist only (ter0/SmartPlaylists.kt).
-                items(liveLists.filterNot { isNavidromeCopy(app, it) }, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
-                items(rows, key = { it.key }) { row ->
-                    when (row) {
-                        is SidebarPlaylistRow.Item -> PlaylistRow(app, row.playlist, lit == SidebarItem.PlaylistItem(row.playlist.id), rail, row.pinned, row.depth, picks, order, mine)
-                        is SidebarPlaylistRow.Folder -> if (local) LocalFolderRow(app, row, rail, mine) else FolderRow(app, row, rail)
+                fun LazyListScope.playlistSection(section: List<SidebarPlaylistRow>) {
+                    items(section, key = { it.key }) { row ->
+                        when (row) {
+                            is SidebarPlaylistRow.Item -> PlaylistRow(app, row.playlist, lit == SidebarItem.PlaylistItem(row.playlist.id), rail, row.pinned, row.depth, picks, order, mine, row.first && local)
+                            is SidebarPlaylistRow.Folder -> if (local) LocalFolderRow(app, row, rail, mine) else FolderRow(app, row, rail)
+                        }
                     }
                 }
+                val split = liveListIndex(app, rows)
+                playlistSection(rows.subList(0, split))
+                items(liveLists.filterNot { isNavidromeCopy(app, it) }, key = { "ll:${it.id}" }) { list -> LiveListRow(app, list, lit == SidebarItem.LiveListItem(list.id), rail) }
+                playlistSection(rows.subList(split, rows.size))
             }
             if (upkeep.isNotEmpty()) {
                 upkeepGroup(app, upkeep, rail, frame.upkeepOpen) { playlist ->
@@ -548,6 +552,7 @@ private fun PlaylistRow(
     picks: SidebarPicks? = null,
     order: List<String> = emptyList(),
     all: List<Playlist> = emptyList(),
+    pinRow: Boolean = false,
 ) {
     val pointer = LocalPointer.current
     var here by remember { mutableStateOf(false) }
@@ -584,9 +589,13 @@ private fun PlaylistRow(
                 .playlistDropBeside(app, playlist, order, drag.movingPlaylists && movable)
                 .then(
                     if (movable) {
-                        Modifier.pointerInput(playlist.id) {
+                        Modifier.pointerInput(playlist.id, pinRow) {
                             detectDragGestures(
-                                onDragStart = { local -> placed?.let { drag.startPlaylists(latestCarried(), it.localToWindow(local)) } },
+                                onDragStart = { local ->
+                                    val moving = latestCarried()
+                                    val pin = if (pinRow && moving.size == 1) "pin:${playlist.id}" else null
+                                    placed?.let { drag.startPlaylists(moving, it.localToWindow(local), pin) }
+                                },
                                 onDragEnd = { drag.drop() },
                                 onDragCancel = { drag.cancel() },
                             ) { change, _ ->
@@ -629,7 +638,8 @@ private fun PlaylistRow(
         ) {
             if (selected || picked) GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
             if (lit) Box(Modifier.matchParentSize().background(DropLit, Corner.ControlShape))
-            if (LocalFolders.serves(app)) PlaylistDropHalves(app, playlist, drag.movingPlaylists && movable) else PlaylistReorderMark(playlist, order)
+            if (pinRow && drag.pinKey != null) PinDrop(app, "pin:${playlist.id}")
+            else if (LocalFolders.serves(app)) PlaylistDropHalves(app, playlist, drag.movingPlaylists && movable) else PlaylistReorderMark(playlist, order)
             SelectedFill((selected || picked) && LocalOctoSurfaces.current.light) {
                 Row(
                     Modifier.padding(start = if (rail) Space.None else Space.M + FolderIndent * depth, end = if (rail) Space.None else Space.M),
