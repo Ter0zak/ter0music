@@ -3,6 +3,22 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.1
+
+- Search Settings for “name” or “welcome” to change your Home greeting.
+  Search also finds sidebar controls and goes to the right rows for
+  Last.fm, backups and Home options.
+- Home hides date prefixes on playlists when year folders are enabled.
+- Hover over “Why this song?” at the bottom of a mix song’s menu to see
+  the explanation. Clicking it closes the menu.
+- Info leaves more room for Sounds like and About the artist by removing
+  repeated audio details.
+- Opening and playing an album or playlist now shares one song request.
+  Home shows library mixes while profile history loads and waits until
+  the pointer leaves the shelf before rearranging them.
+- Home and Stats reuse MusicBrainz lookups. Last.fm and ListenBrainz
+  reviews reuse listening history for overlapping dates.
+
 ## 1.3.0
 
 - Open a mix to see the songs, filter them, shuffle, refresh or save a
