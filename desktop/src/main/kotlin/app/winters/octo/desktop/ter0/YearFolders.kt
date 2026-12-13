@@ -47,6 +47,15 @@ fun shownName(name: String, years: Set<Int>): String {
 
 const val YEAR_FOLDER = "ter0y:"
 
+private val separators = Regex("""\s*_+\s*""")
+
+internal fun playlistLabel(name: String, years: Set<Int>): String {
+    val label = shownName(name, years)
+    // Keep visible date prefixes intact when year folders are disabled.
+    if ('_' !in label || datedName(label) != null) return label
+    return separators.replace(label, " ").trim().ifEmpty { label }
+}
+
 object YearFolders {
     var years by mutableStateOf<Set<Int>>(emptySet())
         private set
@@ -55,7 +64,8 @@ object YearFolders {
 
     // A playlist's name as the app shows it (the sidebar, its page, its
     // designed cover).
-    fun shown(name: String): String = if (on) shownName(name, years) else name
+    fun shown(name: String): String =
+        if (Brand.YEAR_FOLDERS) playlistLabel(name, if (on) years else emptySet()) else name
 
     // Works out the years from the playlists' names, and files the dated
     // ones in their year's folder (LocalFolders) whenever either changes.

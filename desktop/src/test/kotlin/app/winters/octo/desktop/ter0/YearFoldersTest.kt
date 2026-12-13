@@ -13,6 +13,14 @@ class YearFoldersTest {
     private val years = monthlyYears(names, thisYear = 2026)
 
     @Test
+    fun generatedPlaylistLabelsKeepDatesSeparateFromWordBreaks() {
+        assertEquals("Electronic Pop Fast Dance", playlistLabel("Electronic_Pop_Fast__Dance", years))
+        assertEquals("April Change", playlistLabel("26_04 April_Change", years))
+        assertEquals("26_04 April", playlistLabel("26_04 April", emptySet()))
+        assertEquals("Pop Rock", playlistLabel("Pop_Rock", emptySet()))
+    }
+
+    @Test
     fun onlyYearsWithMonthlyPlaylistsCount() {
         assertEquals(setOf(2025, 2026), years)
     }

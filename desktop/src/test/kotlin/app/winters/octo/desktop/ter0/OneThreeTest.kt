@@ -33,6 +33,27 @@ class OneThreeTest {
     private val index = LibraryIndex(listOf(seed.copy(albumId = "r")), listOf(release), singers)
 
     @Test
+    fun lastFmRowsShowTheirOwnCountsAndRetryUniqueNames() {
+        val local = LibraryIndex(listOf(seed), listOf(release), singers.take(1))
+        val artist = ChartEntry("One", "", 386, mbid = "other")
+        val album = ChartEntry("Release", "One", 20, mbid = "group", artistIds = listOf("other"))
+        val song = ChartEntry("Voice", "One", 1, mbid = "alternate", artistIds = listOf("other"))
+        fun view(library: LibraryIndex) = lastFmView(listOf(artist), listOf(album), listOf(song), 19267, null, null, library)
+        val stats = view(local)
+        assertEquals(19267L, stats.plays)
+        assertEquals("386 plays", stats.topArtists.single().sub)
+        assertEquals("One · 20 plays", stats.topAlbums.single().sub)
+        assertEquals("One · 1 play", stats.topSongs.single().sub)
+        assertEquals(Page.Artist("a", "One"), stats.topArtists.single().open)
+        assertEquals(Page.Album("r"), stats.topAlbums.single().open)
+        assertEquals(seed, stats.topSongs.single().song)
+        assertNull(view(index).topArtists.single().open)
+        assertNull(view(index).topAlbums.single().open)
+        assertNull(view(index).topSongs.single().song)
+        assertNull(local.chartLibrary.album(album))
+    }
+
+    @Test
     fun noInstrumentalsAtAnyStage() {
         val tagged = listOf(
             seed.copy(id = "g", genres = listOf("Pop", "iNsTrUmEnTaL")),

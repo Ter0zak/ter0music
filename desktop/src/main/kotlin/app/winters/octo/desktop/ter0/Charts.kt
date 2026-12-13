@@ -86,28 +86,37 @@ internal class ChartLibrary(index: LibraryIndex) {
 
 internal fun chartView(
     artists: List<ChartEntry>, albums: List<ChartEntry>, tracks: List<ChartEntry>, plays: Long,
-    songCount: Long?, artistCount: Long?, index: LibraryIndex, count: Int = 50,
+    songCount: Long?, artistCount: Long?, index: LibraryIndex, count: Int = 50, lastFm: Boolean = false,
 ): StatsView {
     val library = index.chartLibrary
     val repeated = artists.groupingBy { searchKey(it.name) }.eachCount()
+    // Last.fm can report different IDs for the same named release or credit.
+    // Retry with names only when the normal lookup failed. Keep namesakes separate.
+    fun <T> match(entry: ChartEntry, lookup: (ChartEntry) -> T?): T? {
+        lookup(entry)?.let { return it }
+        if (!lastFm || (entry.mbid == null && entry.artistIds.isEmpty())) return null
+        val artist = entry.artist.ifBlank { entry.name }
+        if ((repeated[searchKey(artist)] ?: 0) > 1) return null
+        return lookup(entry.copy(mbid = null, artistIds = emptyList()))
+    }
     fun ChartEntry.label(here: Boolean, credit: String? = artist) =
-        listOfNotNull(credit?.takeIf { it.isNotBlank() }, if (plays == 1L) "1 play" else "%,d plays".format(plays),
+        listOfNotNull(credit?.takeIf { it.isNotBlank() }, if (this.plays == 1L) "1 play" else "%,d plays".format(this.plays),
             if (here) null else "Outside library").joinToString(" · ")
     return StatsView(
         plays, plays * library.averageDurationMs, (songCount ?: tracks.size.toLong()).toInt(), (artistCount ?: artists.size.toLong()).toInt(),
         topArtists = artists.take(count).map { e ->
-            val here = library.artist(e)
+            val here = match(e, library::artist)
             val suffix = e.mbid?.takeIf { (repeated[searchKey(e.name)] ?: 0) > 1 }?.let { " · " + it.take(8) }.orEmpty()
             StatItem(e.name + suffix, e.label(here != null), here?.coverArt, e.plays,
                 open = here?.let { Page.Artist(it.id, it.name) }, url = e.url.takeIf { here == null }, mbid = e.mbid)
         },
         topAlbums = albums.take(count).map { e ->
-            val here = library.album(e)
+            val here = match(e, library::album)
             StatItem(e.name, e.label(here != null), here?.coverArt, e.plays,
                 open = here?.let { Page.Album(it.id) }, url = e.url.takeIf { here == null }, mbid = e.mbid)
         },
         topSongs = tracks.take(count).map { e ->
-            val here = library.song(e)
+            val here = match(e, library::song)
             StatItem(e.name, e.label(here != null), here?.coverArt, e.plays,
                 song = here, url = e.url.takeIf { here == null }, mbid = e.mbid)
         },

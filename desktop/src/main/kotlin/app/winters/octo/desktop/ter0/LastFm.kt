@@ -114,7 +114,7 @@ private fun lfmArtistUrl(name: String) = "https://www.last.fm/music/" + URLEncod
 // where it has them (opened or played here), else linking to Last.fm.
 fun lastFmView(artists: List<LfmEntry>, albums: List<LfmEntry>, tracks: List<LfmEntry>, plays: Long, songCount: Long?, artistCount: Long?, index: LibraryIndex, count: Int = 50): StatsView {
     val linked = artists.map { it.copy(url = it.url ?: lfmArtistUrl(it.name)) }
-    return chartView(linked, albums, tracks, plays, songCount, artistCount, index, count)
+    return chartView(linked, albums, tracks, plays, songCount, artistCount, index, count, lastFm = true)
 }
 
 private fun seconds(date: LocalDate, zone: ZoneId) = date.atStartOfDay(zone).toEpochSecond()
