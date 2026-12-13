@@ -243,7 +243,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   uses them on quick tiles and loads the bundled Outfit Bold font from
   `design/src/main/res/font`. The OFL ships in `design/licenses`.
 
-### Unreleased
+### 1.3.7
 - Under `Brand.ARTIST_EXTRAS`, `pages/ArtistPage.kt` and `ui/Menus.kt`
   use the selected Popular ranking for artist page Play. With AudioMuse
   available, `ter0/Sonic.kt` picks a local recording from that ranking

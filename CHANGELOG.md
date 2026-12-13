@@ -3,6 +3,15 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.7
+
+- On artist pages, **Play** queues the full Popular list in the selected
+  order. Shuffle still uses the full catalog. If Popular is empty, Play
+  uses the artist's albums.
+- Open the artist's **⋯** menu to start a Sonic Mix or a path with
+  AudioMuse. The menu shows the starting song, skipping instrumentals.
+  Choose **Path to here** on another artist or song to finish the path.
+
 ## 1.3.6
 
 - Press **Ctrl+F** to open search from any music page. Settings keeps
