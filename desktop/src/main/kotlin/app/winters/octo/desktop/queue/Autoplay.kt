@@ -1,7 +1,7 @@
 package app.winters.octo.desktop.queue
 
-import app.winters.octo.desktop.ter0.Brand
-import app.winters.octo.desktop.ter0.withoutInstrumentals
+import app.winters.octo.desktop.ter0.automaticSongs
+import app.winters.octo.desktop.ter0.radioExclusions
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.libraryOnlySongs
 import app.winters.octo.desktop.library.outsideIds
@@ -186,7 +186,7 @@ suspend fun autoplaySongs(
         tuning = effectiveTuning,
         now = now,
         random = random,
-    ).let { if (Brand.HOME_MIXES) it.withoutInstrumentals(index) else it }
+    )
 }
 
 internal fun mixAutoplaySongs(
@@ -211,6 +211,8 @@ internal fun mixAutoplaySongs(
             if (unsyncedOwned.isEmpty()) index.songs else index.songs + unsyncedOwned
         }
     }
+    val blocked = skip + librarySongs.radioExclusions(similar)
+    fun eligible(songs: List<Song>) = songs.automaticSongs(index, before + seed, mix = true)
     val known = HashMap<String, Song>()
     similar.forEach { known[it.id] = it }
     index?.songs?.forEach { known[it.id] = it }
@@ -223,14 +225,14 @@ internal fun mixAutoplaySongs(
             library = librarySongs.map { it.radioSong(rating(it)) },
             suggested = similar.map { it.radioSong(rating(it)) },
             before = (before + seed).map { it.radioSong(rating(it)) },
-            exclude = skip,
+            exclude = blocked,
             now = now,
             tuning = tuning,
         ),
         AUTOPLAY_BATCH,
         random,
     )
-    if (mixed.isNotEmpty()) return mixed.mapNotNull { known[it.id]?.withSource() }
+    eligible(mixed.mapNotNull { known[it.id]?.withSource() }).takeIf { it.isNotEmpty() }?.let { return it }
     val owned = librarySongs.mapTo(HashSet()) { it.id }
     val offered = similar.filter {
         when (tuning.clampedDiscoveryPercent) {
@@ -239,14 +241,14 @@ internal fun mixAutoplaySongs(
             else -> true
         }
     }
-    val fromServer = autoplayPicks(offered.map { it.id }, emptyList(), emptyList(), skip)
-    if (fromServer.isNotEmpty()) return fromServer.mapNotNull { known[it]?.withSource() }
+    val fromServer = autoplayPicks(offered.map { it.id }, emptyList(), emptyList(), blocked)
+    eligible(fromServer.mapNotNull { known[it]?.withSource() }).takeIf { it.isNotEmpty() }?.let { return it }
     if (tuning.clampedDiscoveryPercent == 100 || index == null) return emptyList()
     val artist = index.songs.filter { song ->
         if (seed.artistId != null) song.artistId == seed.artistId else song.artist != null && song.artist.equals(seed.artist, ignoreCase = true)
     }
     val genre = LibraryIndex.genresOf(seed).firstOrNull()?.let(index::songsInGenre).orEmpty()
-    val picked = autoplayPicks(emptyList(), artist.map { it.id }.shuffled(random), genre.map { it.id }.shuffled(random), skip)
-        .ifEmpty { autoplayPicks(emptyList(), emptyList(), index.songs.shuffled(random).take(500).map { it.id }, skip) }
-    return picked.mapNotNull(known::get)
+    val picked = autoplayPicks(emptyList(), artist.map { it.id }.shuffled(random), genre.map { it.id }.shuffled(random), blocked)
+        .ifEmpty { autoplayPicks(emptyList(), emptyList(), index.songs.shuffled(random).take(500).map { it.id }, blocked) }
+    return eligible(picked.mapNotNull(known::get))
 }

@@ -142,6 +142,7 @@ object Ter0Settings {
         val listenBrainzUser: String = "",
         val mixPhotos: Boolean = true,
         val mixHistory: MixHistory = MixHistory.Auto,
+        val skipTagged: Boolean = true,
         val statsSource: StatsSource = StatsSource.Library,
     )
 
@@ -239,6 +240,14 @@ object Ter0Settings {
     fun listenBrainz(user: String) {
         profileVersion++
         saved = saved.copy(listenBrainzUser = user)
+        save()
+    }
+
+    val skipTagged: Boolean get() = saved.skipTagged
+
+    fun skipTagged(on: Boolean) {
+        saved = saved.copy(skipTagged = on)
+        profileVersion++
         save()
     }
 

@@ -14,6 +14,8 @@ import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.AUTO_FILTER
+import app.winters.octo.desktop.ter0.AUTO_HELP
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -154,6 +156,9 @@ internal fun serverOffers(connection: Connection): String? =
 // engine, how songs blend and how fast they play.
 @Composable
 private fun PlaybackCards(app: AppState, settings: AppSettings) {
+    if (Brand.AUTOMATIC_FILTER) SettingsCard("Automatic playback", OctoIcons.Shuffle) {
+        SwitchRow(AUTO_FILTER, AUTO_HELP, Ter0Settings.skipTagged, change = Ter0Settings::skipTagged)
+    }
     SettingsCard("When the queue ends", OctoIcons.Queue) {
         SwitchRow("Autoplay", "Similar songs keep playing, picked as Radio says.", settings.playback.autoplay) { on ->
             app.setAutoplay(on)

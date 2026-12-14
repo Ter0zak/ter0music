@@ -160,5 +160,9 @@ internal fun AppState.playCoverResult(visit: Visit, songs: List<Song>) {
     val (target, title) = coverPlay ?: return
     if (target != visit || navigator.current != visit) return
     coverPlay = null
-    if (songs.isEmpty()) notice = "Couldn’t play $title." else play(songs, source = title)
+    if (songs.isEmpty()) notice = "Couldn’t play $title." else {
+        val page = visit.page
+        val generated = page is Page.Playlist && playlists.any { it.id == page.id && it.isGeneratedMix() }
+        play(songs, source = title, automatic = generated)
+    }
 }

@@ -70,13 +70,13 @@ class OneThreeTest {
         assertTrue(tagged.all { it.isInstrumental() })
         assertFalse(seed.copy(title = "Instinct").isInstrumental())
         val outsider = seed.copy(id = "other", playCount = 0)
-        val safe = seed.copy(id = "ok", playCount = 1)
+        val safe = seed.copy(id = "ok", playCount = 1, musicBrainzId = "different")
         val songs = tagged + listOf(seed, outsider, safe)
         val all = LibraryIndex(songs, emptyList(), singers)
         val mixes = mixesOf(all, emptyList(), now)
         assertTrue(mixes.all { mix -> mix.seeds.none { it.isInstrumental() } })
         val matches = tagged.map { seed.copy(id = it.id) } + outsider.copy(genre = "Instrumental") + safe + safe
-        assertEquals(listOf(safe, safe), matches.withoutInstrumentals(all))
+        assertEquals(listOf(safe), matches.mixSongs(all))
         for (kind in MixKind.entries) {
             val mix = Mix("mix", "One Mix", "", kind, listOf(seed, tagged.first()), day)
             val tracks = assembleMix(mix, songs.associateBy { it.id }, listOf(matches.map { SonicMatch(it, .9) }), now = now)

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.automaticSongs
+import app.winters.octo.desktop.ter0.radioExclusions
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.artistPlayAlbums
 import app.winters.octo.desktop.library.creditedSongs
@@ -120,13 +122,14 @@ fun radioSongs(
             if (unsyncedOwned.isEmpty()) index.songs else index.songs + unsyncedOwned
         }
     }
+    val blocked = exclude + librarySongs.radioExclusions(similar)
     val mixed = radioMix(
         RadioInput(
             seeds = seeds.map { it.radioSong(rating(it)) },
             library = librarySongs.map { it.radioSong(rating(it)) },
             suggested = similar.map { it.radioSong(rating(it)) },
             before = before.map { it.radioSong(rating(it)) },
-            exclude = exclude + first.id,
+            exclude = blocked + first.id,
             now = now,
             tuning = tuning,
         ),
@@ -137,13 +140,13 @@ fun radioSongs(
     return mixed.ifEmpty {
         val owned = librarySongs.mapTo(HashSet()) { it.id }
         radioPicks(first, similar).filter {
-            it.id !in exclude && when (tuning.clampedDiscoveryPercent) {
+            it.id !in blocked && when (tuning.clampedDiscoveryPercent) {
                 0 -> it.id in owned
                 100 -> it.id !in owned
                 else -> true
             }
         }
-    }
+    }.automaticSongs(index, before + first)
 }
 
 internal fun partitionSuggestions(similar: List<Song>, index: LibraryIndex?): Pair<List<Song>, List<Song>> {
@@ -187,11 +190,13 @@ fun AppState.startRadioFrom(
     val radio = QueueSource.Played(sourceName)
     radioStarting = true
     radioStandsDownTick.value = radioStandsDownTick.value + 1
-    player.play(listOf(first), source = radio)
+    // A filtered seed can still describe the radio without playing in it.
+    val playSeed = listOf(first).automaticSongs(library?.index).isNotEmpty()
+    if (playSeed) player.play(listOf(first), source = radio)
     val key = player.state.value.current?.key
     radioJob = scope.launch {
         try {
-            finishRadioStart(client, first, seeds, exclude, kind, similarSeedId, sourceName, radio, key, sessionId, overridePercent)
+            finishRadioStart(client, first, seeds, exclude, kind, similarSeedId, sourceName, radio, key, sessionId, overridePercent, playSeed)
         } finally {
             if (radioSessionSeq == sessionId) {
                 radioStarting = false
@@ -213,6 +218,7 @@ private suspend fun AppState.finishRadioStart(
     key: Long?,
     sessionId: Long,
     overridePercent: Int?,
+    playSeed: Boolean = true,
 ) {
     val index = library?.index
     val libraryOnly = settings.state.value.libraryOnly
@@ -236,10 +242,12 @@ private suspend fun AppState.finishRadioStart(
     val picks = withContext(Dispatchers.Default) {
         radioSongs(first, seeds, similar, index, exclude, { ratingOf(it) }, tuning)
     }
-    if (radioSessionSeq != sessionId || player.state.value.queue.none { it.key == key }) return
+    if (radioSessionSeq != sessionId) return
+    if (playSeed && player.state.value.queue.none { it.key == key }) return
+    if (!playSeed && player.state.value.current?.key != key) return
     val shortfall = radioShortfallNotice(effectivePct, picks)
     if (picks.isEmpty()) {
-        if (effectivePct == 100 || effectivePct == 0) {
+        if (playSeed && (effectivePct == 100 || effectivePct == 0)) {
             activeRadioSeeds = seeds
             activeRadioSource = radio
             activeRadioAnchorKey = key
@@ -259,9 +267,10 @@ private suspend fun AppState.finishRadioStart(
         notice = if (effectivePct == 100) ALL_NEW_EMPTY_NOTICE else "Couldn't find songs like ${first.title}"
         return
     }
+    if (!playSeed) player.play(picks, source = radio)
     activeRadioSeeds = seeds
     activeRadioSource = radio
-    activeRadioAnchorKey = key
+    activeRadioAnchorKey = if (playSeed) key else player.state.value.current?.key
     activeRadioSession = ActiveRadioSession(
         sessionId = sessionId,
         kind = kind,
@@ -274,7 +283,7 @@ private suspend fun AppState.finishRadioStart(
         cache = cache,
         shortfallNotice = shortfall,
     )
-    player.addToQueue(picks, radio)
+    if (playSeed) player.addToQueue(picks, radio)
 }
 
 // A radio for an artist: one of their songs, then songs like theirs. Their
@@ -309,13 +318,14 @@ fun AppState.startArtistRadio(artistId: String, name: String, overridePercent: I
             }
         val ownedOnly = effectivePct == 0
         val owned = index?.songs?.mapTo(HashSet()) { it.id }.orEmpty()
-        val first = radioSeed(own) ?: radioPicks(null, similar).firstOrNull { !ownedOnly || it.id in owned }
+        val eligible = (own + similar).automaticSongs(index).mapTo(HashSet()) { it.id }
+        val first = radioSeed(own.filter { it.id in eligible }) ?: radioPicks(null, similar).filter { it.id in eligible }.firstOrNull { !ownedOnly || it.id in owned }
         if (radioSessionSeq != sessionId) return@launch
         if (first == null) {
             notice = if (effectivePct == 100) ALL_NEW_EMPTY_NOTICE else "Couldn't find songs like $name"
             return@launch
         }
-        val seeds = (listOf(first) + own.take(200)).distinctBy { it.id }
+        val seeds = (listOf(first) + own.filter { it.id in eligible }.take(200)).distinctBy { it.id }
         val cache = if (fetched != null) {
             val (fetchedOutside, fetchedLibrary) = partitionSuggestions(rawSimilar, index)
             DualBucketCache<Song>().recordServerFetch(effectivePct, fetchedOutside, fetchedLibrary) { it.id }
@@ -371,7 +381,7 @@ fun AppState.startAlbumRadio(albumId: String, overridePercent: Int? = null) {
             return@launch
         }
         if (radioSessionSeq != sessionId) return@launch
-        val first = radioSeed(songs)
+        val first = radioSeed(songs.automaticSongs(library?.index))
         if (first == null) {
             notice = "Couldn't find songs for this album"
             return@launch

@@ -11,7 +11,7 @@ sealed interface QueueSource {
     // Part of a list that was played: an album, a playlist, the songs, a
     // radio. `name` is how the queue shows it, or null for a list with no
     // name worth showing.
-    data class Played(val name: String?) : QueueSource
+    data class Played(val name: String?, val explicit: Boolean = false) : QueueSource
 
     // Added by Autoplay once the listener's own queue ran out.
     data object Autoplay : QueueSource
@@ -61,12 +61,12 @@ fun movedSource(own: QueueSource, before: QueueSource?, after: QueueSource?): Qu
 }
 
 // A source as a short word, for saving a queue and for the phone's queue
-// entries: "you", "autoplay", "list", "list:<name>" or
+// entries: "you", "autoplay", "list", "list:<name>", "picked:<name>" or
 // "station:<id>:<name>".
 fun QueueSource.encoded(): String = when (this) {
     QueueSource.You -> "you"
     QueueSource.Autoplay -> "autoplay"
-    is QueueSource.Played -> if (name == null) "list" else "list:$name"
+    is QueueSource.Played -> if (explicit) "picked:${name.orEmpty()}" else if (name == null) "list" else "list:$name"
     is QueueSource.Station -> "station:$id:$name"
 }
 
@@ -75,6 +75,7 @@ fun QueueSource.encoded(): String = when (this) {
 fun queueSourceOf(word: String?): QueueSource = when {
     word == "you" -> QueueSource.You
     word == "autoplay" -> QueueSource.Autoplay
+    word != null && word.startsWith("picked:") -> QueueSource.Played(word.removePrefix("picked:").ifEmpty { null }, explicit = true)
     word != null && word.startsWith("list:") -> QueueSource.Played(word.removePrefix("list:").ifEmpty { null })
     word != null && word.startsWith("station:") -> stationSourceOf(word.removePrefix("station:"))
     else -> NoSource

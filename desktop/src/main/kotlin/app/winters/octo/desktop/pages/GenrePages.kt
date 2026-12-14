@@ -207,7 +207,7 @@ private fun GenreBody(
                         )
                     }),
                 ) {
-                    PlayAndShuffle({ app.play(songs) }, { app.play(songs, shuffle = true) }, enabled = songs.isNotEmpty())
+                    PlayAndShuffle({ app.play(songs, explicit = true) }, { app.play(songs, shuffle = true, explicit = true) }, enabled = songs.isNotEmpty())
                 }
             }
             if (contents.songs.isEmpty()) return@SongTable

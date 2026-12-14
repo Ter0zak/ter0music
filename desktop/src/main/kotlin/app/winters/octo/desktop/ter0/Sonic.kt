@@ -66,8 +66,8 @@ object Sonic {
 fun AppState.sonicMix(seed: Song) {
     val client = connection?.client ?: return
     val index = library?.index
-    if (listOf(seed).withoutInstrumentals(index).isEmpty()) {
-        notice = "Instrumentals are excluded from mixes."
+    if (listOf(seed).mixSongs(index).isEmpty()) {
+        notice = "This song is excluded from mixes by your playback settings."
         return
     }
     scope.launch {
@@ -81,7 +81,7 @@ fun AppState.sonicMix(seed: Song) {
             notice = "AudioMuse found nothing that sounds like \"${seed.title}\" (has it analysed this song?)."
             return@launch
         }
-        val songs = (listOf(seed) + matches.map { it.entry }).withoutInstrumentals(library?.index ?: index).distinctBy { it.id }
+        val songs = (listOf(seed) + matches.map { it.entry }).mixSongs(library?.index ?: index).distinctBy { it.id }
         if (songs.isEmpty()) notice = "No eligible songs for this mix."
         else play(songs, source = "Sounds like ${seed.title}")
     }
@@ -103,21 +103,25 @@ fun AppState.playSonicPath(end: Song) {
             return@launch
         }
         Sonic.pathStart = null
-        play(path.map { it.entry }, source = "${start.title} → ${end.title}")
+        val endpoints = setOf(start.id, end.id)
+        val steps = path.map { it.entry }
+        val middle = steps.filterNot { it.id in endpoints }.automaticSongs(library?.index, listOf(start, end))
+        val allowed = middle.mapTo(HashSet()) { it.id } + endpoints
+        play(steps.filter { it.id in allowed }, source = "${start.title} → ${end.title}")
     }
 }
 
 // Navidrome's similarity and path endpoints both need a recording ID.
 internal fun artistSonicSeed(popular: List<Song>, albumTracks: List<Song>): Song? {
     val candidates = popular + albumTracks
-    val excluded = candidates.filter { it.isInstrumental() }.mapTo(HashSet()) { it.id }
+    val excluded = candidates.filter { it.skipMix() }.mapTo(HashSet()) { it.id }
     return candidates.firstOrNull { it.id.isNotBlank() && !it.isExternal && it.id !in excluded }
 }
 
 @Composable
 internal fun ColumnScope.ArtistSonicRows(app: AppState, popular: List<Song>, albumTracks: List<Song>, close: () -> Unit) {
     if (!Sonic.offered) return
-    val seed = remember(popular, albumTracks) { artistSonicSeed(popular, albumTracks) } ?: return
+    val seed = remember(popular, albumTracks, Ter0Settings.skipTagged) { artistSonicSeed(popular, albumTracks) } ?: return
     MenuSeparator()
     MenuTitle("AudioMuse · ${seed.title}")
     SonicRows(app, seed, close)
@@ -145,8 +149,10 @@ fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
 fun SoundsLike(app: AppState, song: Song) {
     if (!Sonic.offered) return
     val client = app.connection?.client ?: return
-    val matches by produceState(emptyList<SonicMatch>(), song.id) {
-        value = withContext(Dispatchers.IO) { runCatching { client.sonicSimilar(song.id, 6) }.getOrDefault(emptyList()) }.filter { it.entry.id != song.id }.take(5)
+    val matches by produceState(emptyList<SonicMatch>(), song.id, Ter0Settings.skipTagged, app.library?.index) {
+        val found = withContext(Dispatchers.IO) { runCatching { client.sonicSimilar(song.id, 12) }.getOrDefault(emptyList()) }
+        val safe = found.map { it.entry }.automaticSongs(app.library?.index, listOf(song), mix = true).mapTo(HashSet()) { it.id }
+        value = found.filter { it.entry.id != song.id && it.entry.id in safe }.distinctBy { it.entry.id }.take(5)
     }
     if (matches.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(top = Space.L), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {

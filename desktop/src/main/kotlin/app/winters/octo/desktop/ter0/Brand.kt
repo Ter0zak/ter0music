@@ -118,6 +118,7 @@ object Brand {
 
     val COMPACT_INFO: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val HOME_MIXES: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val AUTOMATIC_FILTER: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val PLAIN_PLAYBACK: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
     // Stars set with a click in song tables; the pink Discord mark (RatingStars.kt).

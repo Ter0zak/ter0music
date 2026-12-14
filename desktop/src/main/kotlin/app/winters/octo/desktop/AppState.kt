@@ -1,5 +1,6 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.automaticSongs
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.ChartCache
 import app.winters.octo.desktop.ter0.MixStore
@@ -736,7 +737,8 @@ class AppState(
         player,
         scope,
         supported = { connection?.supports(OCTO_STATIONS) == true },
-        more = { id, after -> connection?.client?.stationSongs(id, STATION_BATCH, after).orEmpty() },
+        more = { id, after -> connection?.client?.stationSongs(id, STATION_BATCH, after).orEmpty()
+            .automaticSongs(library?.index, player.state.value.queue.map { it.song }) },
     ).also { it.start() }
 
     var activeRadioSession by mutableStateOf<ActiveRadioSession<Song>?>(null)
@@ -1517,28 +1519,41 @@ class AppState(
 
     // `source` names the list for the queue ("OK Computer"); without one,
     // the page it was played from names it (queueNameFor).
-    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: String? = null) {
+    fun play(
+        songs: List<Song>, start: Int = 0, shuffle: Boolean = false, source: String? = null,
+        explicit: Boolean = false, automatic: Boolean = false,
+    ) {
         if (songs.isEmpty()) return
         // A station's page plays the station, which keeps going.
         val page = navigator.current.page
         if (source == null && page is Page.Playlist && isStationId(page.id)) {
             playlists.firstOrNull { it.id == page.id && (it.octoGroup == null || it.octoGroup == "station") }
-                ?.let { return playStation(songs, start, shuffle, page.id, it.name) }
+                ?.let { return playStation(songs, start, shuffle, page.id, it.name, direct = !shuffle && !automatic) }
+        }
+        val picks = if (automatic || (shuffle && !explicit)) songs.automaticSongs(library?.index) else songs
+        if (picks.isEmpty()) {
+            notice = "No tracks left after automatic playback filters."
+            return
         }
         val listName = { id: String -> playlists.firstOrNull { it.id == id }?.name ?: liveLists.byId(id)?.name }
         val name = source ?: queueNameFor(navigator.current.page, songs, listName)
         clearActiveRadioSession()
-        player.play(songs, if (shuffle) (songs.indices).random() else start, shuffle, QueueSource.Played(name))
+        player.play(picks, if (shuffle) picks.indices.random() else start, shuffle, QueueSource.Played(name, Brand.AUTOMATIC_FILTER && explicit))
         jumpList?.let { list -> jumpTargetFor(navigator.current.page, songs, listName)?.let(list::played) }
     }
 
     // Plays a station's songs from one of them, under its name; as they run
     // low, more of its kind are added. Shuffled, its songs are put in a new
     // order, so the songs added later still come after them.
-    fun playStation(songs: List<Song>, start: Int, shuffle: Boolean, id: String, name: String) {
+    fun playStation(songs: List<Song>, start: Int, shuffle: Boolean, id: String, name: String, direct: Boolean = false) {
         if (songs.isEmpty()) return
+        val eligible = if (direct) songs else songs.automaticSongs(library?.index)
+        if (eligible.isEmpty()) {
+            notice = "No eligible tracks for this station."
+            return
+        }
         clearActiveRadioSession()
-        val order = if (shuffle) songs.shuffled() else songs
+        val order = if (shuffle) eligible.shuffled() else eligible
         player.play(order, if (shuffle) 0 else start, false, QueueSource.Station(id, name))
     }
 

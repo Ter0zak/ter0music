@@ -70,7 +70,13 @@ fun queueFileOf(state: PlayerState, max: Int = SAVED_QUEUE_MAX): QueueFile? {
     val repeat = state.repeat.name
     if (state.queue.size <= max) {
         val position = state.queue.withIndex().associate { (i, entry) -> entry.key to i }
-        val order = (state.played + current + state.upcoming).mapNotNull { position[it.key] }
+        val order = (state.played + current + state.upcoming).mapNotNullTo(ArrayList()) { position[it.key] }
+        // Shuffle can hide tracks. Keep a complete permutation for restore
+        // so the queue still has its original album order when unshuffled.
+        if (state.shuffle && order.size < position.size) {
+            val shown = order.toHashSet()
+            order.addAll(state.queue.indices.filterNot { it in shown })
+        }
         return QueueFile(state.queue.map(QueueEntry::song), order, position[current.key] ?: 0, state.shuffle, repeat, state.queue.map { it.source.encoded() })
     }
     val before = state.played.takeLast(minOf(KEEP_PLAYED, max / 4))

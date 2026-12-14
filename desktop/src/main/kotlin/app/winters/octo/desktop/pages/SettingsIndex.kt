@@ -12,6 +12,8 @@ import app.winters.octo.desktop.ter0.BACKUP_CARD
 import app.winters.octo.desktop.ter0.PLAYLIST_OWNER
 import app.winters.octo.desktop.ter0.ROUND_ARTISTS
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.AUTO_FILTER
+import app.winters.octo.desktop.ter0.AUTO_HELP
 import app.winters.octo.animated.AnimatedArtSetting
 import app.winters.octo.covers.PLAYLIST_COVERS_SETTING
 import app.winters.octo.desktop.liveradio.FIND_STATIONS_NEAR
@@ -153,6 +155,9 @@ private val EngineOnly = setOf(SettingsNeed.Engine)
 // Every row and card, page by page, in the order the pages show them.
 val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
     page(SettingsKey.Playback) {
+        if (Brand.AUTOMATIC_FILTER) card("Automatic playback", listed = false) {
+            row(AUTO_FILTER, listOf("genre", "instrumental", "interlude", "nonstop mix", "shuffle", "smart playlist", "automatic playback"), AUTO_HELP)
+        }
         card("When the queue ends", listed = false) {
             row("Autoplay", listOf("similar", "continue", "endless", "radio", "queue"), "Similar songs keep playing when the queue ends")
         }

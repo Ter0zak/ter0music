@@ -54,7 +54,8 @@ class LibraryIndex(val songs: List<Song>, val albums: List<Album>, val artists: 
     // library gets its own lookups, and local-only sessions never build them.
     internal val chartLibrary by lazy { ChartLibrary(this) }
 
-    private val songIds = songs.mapTo(HashSet()) { it.id }
+    private val songsById = songs.associateBy { it.id }
+    internal fun songById(id: String): Song? = songsById[id]
     private val albumIds = albums.mapTo(HashSet()) { it.id }
     private val artistIds = artists.mapTo(HashSet()) { it.id }
     private val byTitle = TitleIndex(songs, { it.title }, { it.artist.orEmpty() })
@@ -105,7 +106,7 @@ class LibraryIndex(val songs: List<Song>, val albums: List<Album>, val artists: 
 
     fun hasArtist(id: String) = id in artistIds
 
-    fun hasSong(id: String) = id in songIds
+    fun hasSong(id: String) = id in songsById
 
     // The index with music the server took in since it was read: `albums`
     // as the server lists them now and `songs`, each in place of the one
@@ -134,7 +135,7 @@ class LibraryIndex(val songs: List<Song>, val albums: List<Album>, val artists: 
     // under a new id), or a song with the same ISRC under another title. The
     // same rules the phone app uses.
     fun holds(song: Song): Boolean {
-        if (song.id in songIds) return true
+        if (song.id in songsById) return true
         val length = knownLengthMs(song)
         val candidates = byTitle.candidates(song.title, song.artist.orEmpty()) + byIsrc.candidates(song.isrc)
         return candidates.any { sameSong(song.title, song.artist.orEmpty(), length, it.title, it.artist.orEmpty(), knownLengthMs(it), song.isrc, it.isrc) }
@@ -143,7 +144,7 @@ class LibraryIndex(val songs: List<Song>, val albums: List<Album>, val artists: 
     // The library's own copy of a song it holds, by the same rules; nothing
     // when it does not hold it.
     fun copyOf(song: Song): Song? {
-        if (song.id in songIds) return songs.firstOrNull { it.id == song.id }
+        songsById[song.id]?.let { return it }
         val length = knownLengthMs(song)
         val candidates = byTitle.candidates(song.title, song.artist.orEmpty()) + byIsrc.candidates(song.isrc)
         return candidates.firstOrNull { sameSong(song.title, song.artist.orEmpty(), length, it.title, it.artist.orEmpty(), knownLengthMs(it), song.isrc, it.isrc) }

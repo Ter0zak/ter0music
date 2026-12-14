@@ -284,7 +284,7 @@ fun SongTable(
     fun picked(): List<Song> = selection.of(rows).map(TableRow::song)
     fun playFrom(key: String) {
         val at = rows.indexOfFirst { it.key == key }
-        if (at >= 0) app.play(songs, at)
+        if (at >= 0) app.play(songs, at, explicit = app.navigator.current.page is Page.Genre)
     }
     fun openMenu(at: IntOffset) {
         // From the keyboard with nothing picked: the row it is on.

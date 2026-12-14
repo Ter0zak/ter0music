@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.ui
 
+import app.winters.octo.desktop.ter0.isGeneratedMix
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.editSmartRules
 import app.winters.octo.desktop.ter0.SmartRules
@@ -193,7 +194,7 @@ fun ColumnScope.SongMenu(
                         fixLabel = fixLabel,
                     )
                     when (action) {
-                        SongAction.Play -> MenuRow(label, { app.play(songs); close() }, OctoIcons.Play)
+                        SongAction.Play -> MenuRow(label, { app.play(songs, explicit = true); close() }, OctoIcons.Play)
                         SongAction.PlayNext -> MenuRow(label, { app.playNext(songs); close() }, OctoIcons.PlayNext)
                         SongAction.AddToQueue -> MenuRow(label, { app.addToQueue(songs); close() }, OctoIcons.AddToQueue)
                         SongAction.StartRadio -> {
@@ -353,6 +354,7 @@ private fun CollectionRow(
     action: CollectionAction,
     songs: suspend () -> List<Song>,
     close: () -> Unit,
+    generated: Boolean = false,
     choose: () -> Unit,
 ) {
     fun withSongs(use: (List<Song>) -> Unit) {
@@ -367,7 +369,7 @@ private fun CollectionRow(
         }
     }
     when (action) {
-        CollectionAction.Play -> MenuRow("Play", { withSongs { app.play(it) } }, OctoIcons.Play)
+        CollectionAction.Play -> MenuRow("Play", { withSongs { app.play(it, automatic = generated) } }, OctoIcons.Play)
         CollectionAction.Shuffle -> MenuRow("Shuffle", { withSongs { app.play(it, shuffle = true) } }, OctoIcons.Shuffle)
         CollectionAction.PlayNext -> MenuRow("Play next", { withSongs { app.playNext(it) } }, OctoIcons.PlayNext)
         CollectionAction.AddToQueue -> MenuRow("Add to queue", { withSongs { app.addToQueue(it) } }, OctoIcons.AddToQueue)
@@ -602,7 +604,7 @@ fun ColumnScope.PlaylistMenu(app: AppState, playlist: Playlist, close: () -> Uni
                     OctoIcons.Share,
                 )
                 CollectionAction.Delete -> MenuRow("Delete", { deleting = true }, OctoIcons.Delete, destructive = true, more = true)
-                else -> CollectionRow(app, action, { app.playlistSongs(playlist.id) }, close) {}
+                else -> CollectionRow(app, action, { app.playlistSongs(playlist.id) }, close, generated = playlist.isGeneratedMix()) {}
             }
         }
     }

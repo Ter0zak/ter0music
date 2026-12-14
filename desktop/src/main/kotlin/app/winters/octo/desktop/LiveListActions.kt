@@ -1,5 +1,7 @@
 package app.winters.octo.desktop
 
+import app.winters.octo.desktop.ter0.automaticFilter
+import app.winters.octo.desktop.ter0.withAutomaticDefaults
 import app.winters.octo.desktop.library.ShownSongFields
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.livelists.LiveList
@@ -33,8 +35,9 @@ fun AppState.createLiveList(name: String, query: LibraryQuery): LiveList {
     return made
 }
 
-// A starter the listener picked, made as it is.
-fun AppState.createStarter(starter: LiveListStarter): LiveList = createLiveList(starter.name, starter.query)
+// Apply the same defaults as the blank editor only at creation.
+fun AppState.createStarter(starter: LiveListStarter): LiveList =
+    createLiveList(starter.name, if (automaticFilter) starter.query.withAutomaticDefaults() else starter.query)
 
 // Keeps a live list's new name and rules.
 fun AppState.updateLiveList(list: LiveList, name: String, query: LibraryQuery) {

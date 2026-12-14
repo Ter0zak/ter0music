@@ -333,3 +333,19 @@ touch the hook lines above; re-apply them, then build and run the tests.
   in the mini player and its station menu. `system/MiniPlayer.kt` uses
   accent icons, a background over artwork and a return button that uses
   the existing main window restoration action.
+
+### 1.4.0
+
+- `ter0/AutomaticPlayback.kt` checks tags and recording IDs behind
+  `Brand.AUTOMATIC_FILTER`. `ter0/PlaylistSort.kt` saves the switch.
+  `pages/SettingsPage.kt` and `pages/SettingsIndex.kt` expose it.
+- `AppState.kt`, `SongActions.kt`, `queue/Autoplay.kt`, `ter0/Sonic.kt`,
+  `ter0/Mixes.kt` and `ter0/MixPage.kt` filter generated queues.
+  `library/LibraryStore.kt` indexes full songs by ID for sparse replies.
+- `pages/GenrePages.kt`, `pages/DetailPages.kt`, `ter0/SidebarLayout.kt`
+  `ui/SongTable.kt` and `ui/Menus.kt` distinguish genre and manual picks from generated lists.
+  `player/PlayQueue.kt` keeps excluded entries for unshuffle.
+  `queue/QueueKeeper.kt` preserves the full saved order and shared
+  `playback/QueueSources.kt` remembers explicit selections.
+- `pages/LiveListPage.kt` and `LiveListActions.kt` seed blank and starter
+  live lists with editable genre rules that the smart playlist exporter supports.

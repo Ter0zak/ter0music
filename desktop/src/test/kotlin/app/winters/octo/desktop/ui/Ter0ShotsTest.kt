@@ -21,6 +21,17 @@ import app.winters.octo.design.ProvideOctoTheme
 import app.winters.octo.design.TypingState
 import app.winters.octo.theme.resolvePalette
 import app.winters.octo.desktop.SidePanel
+import app.winters.octo.desktop.library.LibraryIndex
+import app.winters.octo.desktop.player.PlayQueue
+import app.winters.octo.desktop.player.RepeatMode
+import app.winters.octo.desktop.queue.mixAutoplaySongs
+import app.winters.octo.desktop.radioSongs
+import app.winters.octo.desktop.startRadio
+import app.winters.octo.desktop.queue.queueFileOf
+import app.winters.octo.desktop.ter0.AUTO_FILTER
+import app.winters.octo.playback.QueueSource
+import app.winters.octo.radio.RadioTuning
+import app.winters.octo.subsonic.Song
 import app.winters.octo.desktop.library.LocalCovers
 import app.winters.octo.desktop.system.MiniActions
 import app.winters.octo.desktop.system.MiniPanel
@@ -53,6 +64,83 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun automaticPlayback() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        Ter0Settings.keep = false
+        Ter0Settings.skipTagged(true)
+        val seed = Song("seed", "Song", artist = "A", genres = listOf("Pop"))
+        val excluded = listOf("Instrumental", "Interlude", "Nonstop Mix").map {
+            seed.copy(id = it, title = it, genres = listOf("Pop", it))
+        }
+        val good = seed.copy(id = "good", title = "Another song", artist = "B")
+        val tracks = listOf(seed) + excluded + good
+        val index = LibraryIndex(tracks, emptyList(), emptyList())
+        val sparse = excluded.map { it.copy(genres = emptyList()) } + good
+        for (percent in listOf(0, 50, 100)) {
+            val tuning = RadioTuning(discoveryPercent = percent)
+            val radio = radioSongs(seed, listOf(seed), sparse, index, emptySet(), { 0 }, tuning)
+            val auto = mixAutoplaySongs(seed, setOf(seed.id), sparse, index, tuning = tuning)
+            check((radio + auto).all { it.id == good.id })
+            if (percent == 0) check(radio.isNotEmpty() && auto.isNotEmpty())
+        }
+        val queue = PlayQueue()
+        queue.replace(tracks, 0, false)
+        queue.setShuffle(true)
+        check(queue.upcoming.map { it.song } == listOf(good))
+        check(queue.playOrder == listOf(0, 4))
+        check(queue.nextPosition(RepeatMode.Off) == 4)
+        queue.moveTo(4)
+        check(queue.previousPosition(RepeatMode.Off) == 0)
+        check(queue.nextPosition(RepeatMode.All) == 0)
+        queue.playNext(excluded)
+        check(queue.upcoming.map { it.song } == excluded)
+        queue.setShuffle(false)
+        check(queue.songs.take(5).map { it.song } == tracks)
+        queue.replace(excluded, 0, true, QueueSource.Played("Genre", explicit = true))
+        check(queue.upcoming.size == 2)
+        check(searchDesktopSettings("nonstop mix", SettingsHere(DesktopOs.Linux)).any { it.entry.title == AUTO_FILTER })
+        PolishShotsTest.Rig(folder, PolishData.library(100)).use { rig ->
+            rig.signIn()
+            val app = rig.app
+            SwingUtilities.invokeAndWait {
+                app.play(tracks, shuffle = true)
+                check(app.player.state.value.queue.map { it.song.id } == listOf("seed", "good"))
+                app.play(excluded, shuffle = true)
+                check(app.player.state.value.queue.size == 2)
+                app.play(tracks, start = 2)
+                check(app.player.state.value.current?.song?.id == "Interlude")
+                check(app.player.state.value.queue.size == 5)
+                app.player.setShuffle(true)
+                val saved = checkNotNull(queueFileOf(app.player.state.value))
+                check(saved.order.sorted() == tracks.indices.toList())
+                queue.restore(saved.songs, saved.order, saved.index, saved.shuffle)
+                check(queue.currentEntry?.song?.id == "Interlude")
+                check(queue.upcoming.map { it.song.id }.toSet() == setOf("seed", "good"))
+                queue.setShuffle(false)
+                check(queue.upcoming.map { it.song.id } == listOf("Nonstop Mix", "good"))
+                Ter0Settings.skipTagged(false)
+                app.play(tracks, shuffle = true)
+                check(app.player.state.value.upcoming.size == 4)
+                Ter0Settings.skipTagged(true)
+                app.openSettings(SettingsKey.Playback)
+            }
+            rig.server.answer("getSimilarSongs2", """"similarSongs2":{"song":[{"id":"skip","title":"Mix","genres":[{"name":"Pop"},{"name":"Nonstop Mix"}]},{"id":"ok","title":"Choice"}]}""")
+            SwingUtilities.invokeAndWait { app.startRadio(excluded.first()) }
+            val until = System.currentTimeMillis() + 8000
+            while (app.radioStarting && System.currentTimeMillis() < until) Thread.sleep(25)
+            check(!app.radioStarting)
+            check(app.player.state.value.queue.none { it.song.id == "skip" || it.song.id in tracks.map(Song::id) })
+            check(app.player.state.value.current != null)
+            rig.scene(PolishShotsTest.Size.Hd) { scene ->
+                rig.shot(scene, "ter0/automatic-settings", 900)
+                SwingUtilities.invokeAndWait { app.leaveSettings(); newLiveList(app) }
+                rig.shot(scene, "ter0/automatic-rules", 900)
+            }
+        }
+    }
 
     @Test
     fun miniControls() {

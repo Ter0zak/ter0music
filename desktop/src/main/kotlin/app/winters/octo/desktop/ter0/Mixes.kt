@@ -31,14 +31,8 @@ private val InstrumentalVersion = Regex("""(?i)(?:^|[\[(（【]|[-–—]\s*|\s)
 fun Song.isInstrumental() = genres.any(InstrumentalGenre::containsMatchIn) ||
     genre?.let(InstrumentalGenre::containsMatchIn) == true || InstrumentalVersion.containsMatchIn(title)
 
-// Check both representations. A similarity response can omit the secondary
-// genres that the library copy includes, or carry a newer tag than the copy.
-internal fun List<Song>.withoutInstrumentals(index: LibraryIndex?): List<Song> {
-    val ids = mapTo(HashSet()) { it.id }
-    val excluded = filter { it.isInstrumental() }.mapTo(HashSet()) { it.id }
-    index?.songs?.forEach { if (it.id in ids && it.isInstrumental()) excluded.add(it.id) }
-    return filterNot { it.id in excluded }
-}
+internal fun List<Song>.mixSongs(index: LibraryIndex?): List<Song> =
+    automaticSongs(index, enabled = Ter0Settings.skipTagged, mix = true)
 
 @Serializable
 enum class MixHistory(val label: String) { Auto("Automatic"), Server("Navidrome"), LastFm("Last.fm"), ListenBrainz("ListenBrainz") }
@@ -76,7 +70,7 @@ internal fun mixesOf(
     val recent = history.songs.ifEmpty {
         log.filter { it.at in (now - 14 * DAY)..now }.groupingBy { it.song.id }.eachCount().mapValues { it.value.toLong() }
     }
-    val songs = index.songs.filterNot { it.isInstrumental() }.map(current)
+    val songs = index.songs.filterNot { it.skipMix() }.map(current)
     fun lately(song: Song) = recent[song.id] ?: if ((serverTime(song.played) ?: 0) >= now - 14 * DAY) 1L else 0L
     val played = songs.filter { (it.playCount ?: 0) > 0 || lately(it) > 0 }
     if (played.isEmpty()) return emptyList()
@@ -146,24 +140,28 @@ internal fun assembleMix(
     revision: Int = 0, now: Long = System.currentTimeMillis(), size: Int = 50,
 ): List<MixTrack> {
     val out = LinkedHashMap<String, MixTrack>()
-    fun allowed(s: Song) = !s.isInstrumental() && when (mix.kind) {
+    val seen = Recordings()
+    fun add(track: MixTrack) {
+        if (!Ter0Settings.skipTagged || seen.add(track.song)) out.putIfAbsent(track.song.id, track)
+    }
+    fun allowed(s: Song) = !s.skipMix() && when (mix.kind) {
         MixKind.Discover -> (s.playCount ?: 0) <= 2 && s.id !in mix.recent
         MixKind.Rediscover -> s.oldFavourite(now) && s.id !in mix.recent
         else -> true
     }
     val seedIds = mix.seeds.mapTo(HashSet()) { it.id }
-    val excluded = matches.flatten().filter { it.entry.isInstrumental() }.mapTo(HashSet()) { it.entry.id }
+    val excluded = matches.flatten().filter { it.entry.skipMix() }.mapTo(HashSet()) { it.entry.id }
     val random = Random(mix.day.toEpochDay().toInt() xor mix.id.hashCode() xor revision)
     val lists = mix.seeds.mapIndexed { i, seed ->
         val start = library[seed.id]
-        if (start == null || start.id in excluded || start.isInstrumental() || seed.isInstrumental()) return@mapIndexed emptyList()
+        if (start == null || start.id in excluded || start.skipMix() || seed.skipMix()) return@mapIndexed emptyList()
         if (mix.kind != MixKind.Discover && allowed(start)) {
             val reason = when (mix.kind) {
                 MixKind.Rediscover -> "You used to play this song and haven’t heard it in over 30 days."
                 MixKind.Artist -> "A starting song by ${mix.title.removeSuffix(" Mix")}, chosen from your listening history."
                 else -> "A starting song from your recent or all-time favorites."
             }
-            out[start.id] = MixTrack(start, reason)
+            add(MixTrack(start, reason))
         }
         matches.getOrNull(i).orEmpty().mapIndexedNotNull { rank, match ->
             val song = library[match.entry.id] ?: return@mapIndexedNotNull null
@@ -177,7 +175,7 @@ internal fun assembleMix(
         }.sortedByDescending { it.first }.map { it.second }
     }
     for (row in 0 until (lists.maxOfOrNull { it.size } ?: 0)) {
-        for (list in lists) list.getOrNull(row)?.let { out.putIfAbsent(it.song.id, it) }
+        for (list in lists) list.getOrNull(row)?.let(::add)
         if (out.size >= size) break
     }
     return out.values.take(size)
@@ -192,7 +190,7 @@ internal suspend fun AppState.generate(mix: Mix, index: LibraryIndex, revision: 
     val library = withContext(Dispatchers.Default) { index.songs.associateBy { it.id } }
     val matches = mix.seeds.map { seed ->
         async(Dispatchers.IO) {
-            if (library[seed.id]?.isInstrumental() != false || seed.isInstrumental()) return@async emptyList()
+            if (library[seed.id]?.skipMix() != false || seed.skipMix()) return@async emptyList()
             try {
                 client.sonicSimilar(seed.id, if (mix.kind == MixKind.Discover || mix.kind == MixKind.Rediscover) 100 else 30)
             } catch (e: CancellationException) {

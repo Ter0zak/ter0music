@@ -1,5 +1,8 @@
 package app.winters.octo.desktop.player
 
+import app.winters.octo.desktop.ter0.Recordings
+import app.winters.octo.desktop.ter0.automaticFilter
+import app.winters.octo.desktop.ter0.skipTag
 import app.winters.octo.playback.NoSource
 import app.winters.octo.playback.QueueSource
 import app.winters.octo.playback.insertIntoShuffle
@@ -30,6 +33,22 @@ const val UNDO_DEPTH = 20
 class PlayQueue(private val random: Random = Random.Default) {
     private val entries = ArrayList<QueueEntry>()
     private var order = IntArray(0)
+    // Preserve the underlying order for unshuffle, edits and undo. Only
+    // the engine and the visible playback sequence omit these keys.
+    private var omitted = emptySet<Long>()
+    private fun updateOmissions() {
+        omitted = if (!shuffled || !automaticFilter) emptySet() else buildSet {
+            val seen = Recordings()
+            currentEntry?.let { seen.add(it.song) }
+            for (i in order) {
+                val entry = entries[i]
+                if (i == current || entry.source == QueueSource.You || (entry.source as? QueueSource.Played)?.explicit == true) continue
+                if (entry.song.skipTag() || !seen.add(entry.song)) add(entry.key)
+            }
+        }
+    }
+
+    private fun visible(position: Int) = entries[position].key !in omitted
     private var nextKey = 1L
 
     // The queue position playing, or -1 for none.
@@ -62,7 +81,7 @@ class PlayQueue(private val random: Random = Random.Default) {
     val size: Int get() = entries.size
 
     // Queue positions in the order they play.
-    val playOrder: List<Int> get() = order.toList()
+    val playOrder: List<Int> get() = if (omitted.isEmpty()) order.toList() else order.filter(::visible)
 
     val currentEntry: QueueEntry? get() = entries.getOrNull(current)
 
@@ -73,12 +92,14 @@ class PlayQueue(private val random: Random = Random.Default) {
     val upcoming: List<QueueEntry>
         get() = cachedUpcoming
             ?: (if (current < 0) order.map { entries[it] } else order.drop(rank + 1).map { entries[it] })
+                .let { rows -> if (omitted.isEmpty()) rows else rows.filterNot { it.key in omitted } }
                 .also { cachedUpcoming = it }
 
     // The entries already played before the current one, in play order.
     val played: List<QueueEntry>
         get() = cachedPlayed
             ?: (if (current < 0) emptyList() else order.take(rank).map { entries[it] })
+                .let { rows -> if (omitted.isEmpty()) rows else rows.filterNot { it.key in omitted } }
                 .also { cachedPlayed = it }
 
     // Starts afresh with these songs, playing from `start`. Shuffled, the
@@ -90,6 +111,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         current = if (entries.isEmpty()) -1 else start.coerceIn(0, entries.lastIndex)
         shuffled = shuffle
         order = if (shuffle) shuffledAround(current) else IntArray(entries.size) { it }
+        updateOmissions()
         invalidateSnapshots()
     }
 
@@ -105,6 +127,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val fits = playOrder.size == entries.size && playOrder.sorted() == entries.indices.toList()
         shuffled = shuffle && fits
         order = if (shuffled) playOrder.toIntArray() else IntArray(entries.size) { it }
+        updateOmissions()
         invalidateSnapshots()
     }
 
@@ -113,6 +136,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         changedElsewhere()
         shuffled = on
         order = if (on) shuffledAround(current) else IntArray(entries.size) { it }
+        updateOmissions()
         invalidateSnapshots()
     }
 
@@ -225,8 +249,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         if (position < 0) return
         val wasCurrent = position == current
         val followingKey = if (wasCurrent) {
-            val r = rank
-            (order.getOrNull(r + 1) ?: order.getOrNull(r - 1))?.let { entries[it].key }
+            (nextPosition(RepeatMode.Off) ?: previousPosition(RepeatMode.Off))?.let { entries[it].key }
         } else {
             null
         }
@@ -296,6 +319,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         val position = entries.indexOfFirst { it.key == key }
         if (position < 0) return false
         current = position
+        if (key in omitted) omitted = omitted - key
         invalidateSnapshots()
         return true
     }
@@ -305,21 +329,14 @@ class PlayQueue(private val random: Random = Random.Default) {
     fun nextPosition(repeat: RepeatMode): Int? {
         if (entries.isEmpty()) return null
         val r = rank
-        return when {
-            r + 1 < order.size -> order[r + 1]
-            repeat == RepeatMode.All -> order.first()
-            else -> null
-        }
+        for (i in r + 1 until order.size) if (visible(order[i])) return order[i]
+        return if (repeat == RepeatMode.All) order.firstOrNull(::visible) else null
     }
 
     fun previousPosition(repeat: RepeatMode): Int? {
-        if (entries.isEmpty()) return null
         val r = rank
-        return when {
-            r > 0 -> order[r - 1]
-            repeat == RepeatMode.All -> order.last()
-            else -> null
-        }
+        for (i in r - 1 downTo 0) if (visible(order[i])) return order[i]
+        return if (repeat == RepeatMode.All) order.lastOrNull(::visible) else null
     }
 
     fun moveTo(position: Int) {
@@ -333,6 +350,7 @@ class PlayQueue(private val random: Random = Random.Default) {
         changedElsewhere()
         entries.clear()
         order = IntArray(0)
+        omitted = emptySet()
         current = -1
         invalidateSnapshots()
     }

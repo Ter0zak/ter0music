@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.automaticFilter
+import app.winters.octo.desktop.ter0.withAutomaticDefaults
 import app.winters.octo.desktop.ui.LiveListPicture
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -138,7 +140,10 @@ fun LiveListPage(app: AppState, visit: Visit, id: String, startEditing: Boolean 
 @Composable
 fun NewLiveListPage(app: AppState, visit: Visit, page: Page.NewLiveList) {
     val lists by app.liveLists.lists.collectAsState()
-    val draft = remember(visit.id) { mutableStateOf(LiveListDraft(page.name, page.query)) }
+    val draft = remember(visit.id) {
+        val query = if (automaticFilter) page.query.withAutomaticDefaults() else page.query
+        mutableStateOf(LiveListDraft(page.name, query))
+    }
     // Decided once, so the starters do not vanish while the page is open.
     val starters = remember(visit.id) { lists.isEmpty() && !page.query.filters }
     LiveListBody(

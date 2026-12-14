@@ -153,12 +153,12 @@ fun MixPage(app: AppState, visit: Visit, mix: Mix) {
         var loading by remember(mix) { mutableStateOf(true) }
         var failed by remember(mix) { mutableStateOf(false) }
         val retry: () -> Unit = { request++ }
-        LaunchedEffect(visit, index, request) {
+        LaunchedEffect(visit, index, request, Ter0Settings.skipTagged) {
             val play = mix.playOnOpen
             mix.playOnOpen = false
             loading = true
             failed = false
-            val safe = mix.tracks.map { it.song }.withoutInstrumentals(index).filter { index.hasSong(it.id) }
+            val safe = mix.tracks.map { it.song }.mixSongs(index).filter { index.hasSong(it.id) }
             if (safe.size != mix.tracks.size) mix.tracks = mix.tracks.filter { row -> safe.any { it.id == row.song.id } }
             if (mix.tracks.isEmpty() || request > 0) {
                 val revision = mix.revision + if (request > 0) 1 else 0
@@ -173,11 +173,11 @@ fun MixPage(app: AppState, visit: Visit, mix: Mix) {
             }
             loading = false
             if (play && !failed && app.navigator.current == visit) {
-                app.play(mix.tracks.map { it.song }.withoutInstrumentals(index), source = mix.title)
+                app.play(mix.tracks.map { it.song }.mixSongs(index), source = mix.title)
             }
         }
-        val tracks = remember(mix.tracks, index) {
-            val songs = mix.tracks.map { it.song }.withoutInstrumentals(index)
+        val tracks = remember(mix.tracks, index, Ter0Settings.skipTagged) {
+            val songs = mix.tracks.map { it.song }.mixSongs(index)
             songs.filter { index.hasSong(it.id) }.associateBy { it.id }
         }
         if (tracks.isEmpty()) {

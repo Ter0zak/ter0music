@@ -3,6 +3,22 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.0
+
+- **Settings → Playback → Skip tagged tracks** is on by default. Shuffle,
+  generated mixes, radio and autoplay skip tracks with Instrumental,
+  Interlude or Nonstop Mix in any genre slot. Change the switch before
+  starting a new queue. Mixes still recognize instrumental version names
+  while the switch is on.
+- Automatic queues keep one copy of a recording when different releases
+  share a recording MusicBrainz ID or ISRC. Albums, genre pages, direct
+  playback and manual queue additions keep your own choices.
+- New live lists start with three removable genre exclusions. Keep
+  **Match all** to apply all three. **Save to Navidrome** carries those
+  rules into a smart playlist. Existing playlists stay as they are.
+- The player filters AudioMuse results locally, including Play on
+  playlists ending in `_automatic`. This leaves server playlists intact.
+
 ## 1.3.10
 
 - The mini player follows your theme and accent. The top buttons have a

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.isGeneratedMix
+import app.winters.octo.playback.isStationId
 import app.winters.octo.desktop.ui.playlistCoverStyle
 import app.winters.octo.covers.PlaylistCoverStyle
 import app.winters.octo.desktop.ter0.OwnCovers
@@ -153,7 +155,7 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     } else {
                         playlistDetails(playlist.owner?.takeIf { PlaylistFacts.owner }, all.size, all.sumOf { it.duration }, if (access.family || !PlaylistFacts.owner) null else playlist.public)
                     },
-                    { app.play(songs) },
+                    { app.play(songs, automatic = menuPlaylist.isGeneratedMix() || isStationId(id)) },
                     { app.play(songs, shuffle = true) },
                     playable = songs.isNotEmpty(),
                     picture = { modifier -> EditableCover(app, id, access.rename, modifier) { m -> PlaylistPicture(app, playlist.summary(), m, Corner.ArtLShape) } },
