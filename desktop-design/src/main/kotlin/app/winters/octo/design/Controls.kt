@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -309,6 +311,7 @@ fun <T> GlazeSegments(
     labelWidth: Boolean = false,
     tabPadding: Dp = 14.dp,
 ) {
+    val tonal = System.getProperty("ter0.upstreamLook") != "true"
     GlazeTabs(
         count = options.size,
         selected = options.indexOf(selected),
@@ -316,29 +319,40 @@ fun <T> GlazeSegments(
         modifier = modifier.pointerHoverIcon(PointerIcon.Hand),
         height = 36.dp,
         fillWidth = false,
-        indication = FocusRing(CircleShape),
+        indication = FocusRing(if (tonal) RoundedCornerShape(12.dp) else CircleShape),
         enabled = { enabled(options[it]) },
         labelWidth = labelWidth,
         tabPadding = tabPadding,
+        tonal = tonal,
     ) { index, chosen ->
-        val color = when {
-            !enabled(options[index]) -> OctoColors.TextMuted
-            chosen -> OctoColors.OnAccent
-            else -> OctoColors.TextSecondary
-        }
-        // Every segment takes the same room, so the pill does not change
-        // size as the choice moves: the words keep one weight in every
-        // face, the chosen one wears the check before its words, the others
-        // hold half of that room on each side.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (chosen) {
-                Glyph(OctoIcons.Check, size = SegmentCheck, tint = OctoColors.OnAccent)
-                Spacer(Modifier.width(SegmentCheckGap))
-            } else {
-                Spacer(Modifier.width((SegmentCheck + SegmentCheckGap) / 2))
+        if (tonal) {
+            val color = when {
+                !enabled(options[index]) -> OctoColors.TextMuted
+                chosen -> OctoColors.Accent
+                else -> Color.White.copy(alpha = 0.60f)
             }
-            Txt(label(options[index]), OctoType.label, color)
-            if (!chosen) Spacer(Modifier.width((SegmentCheck + SegmentCheckGap) / 2))
+            val style = if (chosen) OctoType.label.copy(fontWeight = FontWeight.SemiBold) else OctoType.label
+            Txt(label(options[index]), style, color)
+        } else {
+            val color = when {
+                !enabled(options[index]) -> OctoColors.TextMuted
+                chosen -> OctoColors.OnAccent
+                else -> OctoColors.TextSecondary
+            }
+            // Every segment takes the same room, so the pill does not change
+            // size as the choice moves: the words keep one weight in every
+            // face, the chosen one wears the check before its words, the others
+            // hold half of that room on each side.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (chosen) {
+                    Glyph(OctoIcons.Check, size = SegmentCheck, tint = OctoColors.OnAccent)
+                    Spacer(Modifier.width(SegmentCheckGap))
+                } else {
+                    Spacer(Modifier.width((SegmentCheck + SegmentCheckGap) / 2))
+                }
+                Txt(label(options[index]), OctoType.label, color)
+                if (!chosen) Spacer(Modifier.width((SegmentCheck + SegmentCheckGap) / 2))
+            }
         }
     }
 }

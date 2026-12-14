@@ -2,14 +2,18 @@ package app.winters.octo.design
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Indication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +76,7 @@ fun GlazeTabs(
     enabled: (Int) -> Boolean = { true },
     labelWidth: Boolean = false,
     tabPadding: Dp = if (fillWidth) 4.dp else 14.dp,
+    tonal: Boolean = false,
     tab: @Composable (index: Int, chosen: Boolean) -> Unit,
 ) {
     val motion = motionScale()
@@ -83,22 +88,20 @@ fun GlazeTabs(
     // Where each tab starts and how wide it is, when tabs differ in width.
     var starts by remember { mutableStateOf(emptyList<Float>()) }
     var widths by remember { mutableStateOf(emptyList<Float>()) }
-    val pillColor = OctoColors.Accent
+    val pillColor = if (tonal) Color(0xFF1E1D24) else OctoColors.Accent
     val gearColor = OctoColors.GlassAccent
 
-    Glaze(
-        modifier
-            .height(height)
-            .dropShadow(CircleShape, Shadow(radius = shadowBlur(10f), color = shadowColor(0.20f), offset = DpOffset(0.dp, 2.dp))),
-    ) {
-        // Recessed: a shade falling from the top inside edge, and a hairline
-        // of accent round the rim.
-        Box(
-            Modifier
-                .matchParentSize()
-                .innerShadow(CircleShape, Shadow(radius = shadowBlur(2f), spread = 1.6.dp, color = shadowColor(0.15f), offset = DpOffset(0.dp, 3.dp)))
-                .innerShadow(CircleShape, Shadow(radius = 0.dp, spread = 0.5.dp, color = OctoColors.GlassAccent.copy(alpha = 0.25f))),
-        )
+    val content: @Composable () -> Unit = {
+        if (!tonal) {
+            // Recessed: a shade falling from the top inside edge, and a hairline
+            // of accent round the rim.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .innerShadow(CircleShape, Shadow(radius = shadowBlur(2f), spread = 1.6.dp, color = shadowColor(0.15f), offset = DpOffset(0.dp, 3.dp)))
+                    .innerShadow(CircleShape, Shadow(radius = 0.dp, spread = 0.5.dp, color = OctoColors.GlassAccent.copy(alpha = 0.25f))),
+            )
+        }
         Layout(
             content = {
                 repeat(count) { index ->
@@ -126,7 +129,7 @@ fun GlazeTabs(
                 .selectableGroup()
                 .drawBehind {
                     val at = pill.value
-                    val corner = CornerRadius(size.height / 2f)
+                    val corner = if (tonal) CornerRadius(9.dp.toPx()) else CornerRadius(size.height / 2f)
                     if (labelWidth && !fillWidth && starts.size == count && count > 0) {
                         val from = at.toInt().coerceIn(0, count - 1)
                         val to = (from + 1).coerceAtMost(count - 1)
@@ -134,10 +137,12 @@ fun GlazeTabs(
                         val left = starts[from] + (starts[to] - starts[from]) * part
                         val wide = widths[from] + (widths[to] - widths[from]) * part
                         drawRoundRect(pillColor, Offset(left, 0f), Size(wide, size.height), corner)
-                        for (index in 0 until count) {
-                            val tint = if (pill.isRunning) gearShiftTint(index, at, selected) else 0f
-                            if (tint > 0f) {
-                                drawRoundRect(gearColor.copy(alpha = tint), Offset(starts[index], 0f), Size(widths[index], size.height), corner)
+                        if (!tonal) {
+                            for (index in 0 until count) {
+                                val tint = if (pill.isRunning) gearShiftTint(index, at, selected) else 0f
+                                if (tint > 0f) {
+                                    drawRoundRect(gearColor.copy(alpha = tint), Offset(starts[index], 0f), Size(widths[index], size.height), corner)
+                                }
                             }
                         }
                         return@drawBehind
@@ -145,11 +150,13 @@ fun GlazeTabs(
                     if (cell <= 0f) return@drawBehind
                     val left = at * cell
                     drawRoundRect(pillColor, Offset(left, 0f), Size(cell, size.height), corner)
-                    // Gears going by.
-                    for (index in 0 until count) {
-                        val tint = if (pill.isRunning) gearShiftTint(index, at, selected) else 0f
-                        if (tint > 0f) {
-                            drawRoundRect(gearColor.copy(alpha = tint), Offset(index * cell, 0f), Size(cell, size.height), corner)
+                    if (!tonal) {
+                        // Gears going by.
+                        for (index in 0 until count) {
+                            val tint = if (pill.isRunning) gearShiftTint(index, at, selected) else 0f
+                            if (tint > 0f) {
+                                drawRoundRect(gearColor.copy(alpha = tint), Offset(index * cell, 0f), Size(cell, size.height), corner)
+                            }
                         }
                     }
                 },
@@ -182,6 +189,26 @@ fun GlazeTabs(
             layout(width, tall) {
                 placeables.forEachIndexed { index, placeable -> placeable.place((index * each).roundToInt(), 0) }
             }
+        }
+    }
+
+    if (tonal) {
+        val trackShape = RoundedCornerShape(12.dp)
+        Box(
+            modifier
+                .height(height)
+                .background(Color(0xFF101013), trackShape)
+                .border(1.dp, Color(0xFF1E1D23), trackShape),
+        ) {
+            content()
+        }
+    } else {
+        Glaze(
+            modifier
+                .height(height)
+                .dropShadow(CircleShape, Shadow(radius = shadowBlur(10f), color = shadowColor(0.20f), offset = DpOffset(0.dp, 2.dp))),
+        ) {
+            content()
         }
     }
 }

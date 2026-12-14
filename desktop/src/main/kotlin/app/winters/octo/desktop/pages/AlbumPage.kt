@@ -1,6 +1,8 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.Sonic
 import app.winters.octo.desktop.ter0.rememberCoverTint
+import app.winters.octo.desktop.ter0.sonicAlbumMix
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -171,6 +173,9 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                             HeaderIcon(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setAlbumStarred(album.id, !starred) })
                         }
                         HeaderIcon(OctoIcons.AddToQueue, "Add to queue", { app.addToQueue(songs) }, enabled = songs.isNotEmpty())
+                        if (Sonic.offered && songs.isNotEmpty()) {
+                            HeaderIcon(OctoIcons.Wave, "AudioMuse Mix", { app.sonicAlbumMix(album.name, songs) })
+                        }
                         MoreButton(app, "More for this album") { close -> AlbumMenu(app, album.asAlbum(), close, outside = !inLibrary) }
                     }
                 }

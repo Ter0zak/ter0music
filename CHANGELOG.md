@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.4
+
+- Segmented controls (such as Queue | Lyrics | Info) now use a crisp
+  tonal surface with Mocha Pink text and no glow or checkmark.
+- Album pages now include an **AudioMuse Mix** button in the header when
+  AudioMuse is enabled, seeding from up to 4 eligible tracks on the album.
+
 ## 1.4.3
 
 - Artist Mix photos from TheAudioDB are now cached on disk for 14 days so

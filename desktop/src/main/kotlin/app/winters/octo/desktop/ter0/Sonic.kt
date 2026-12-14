@@ -21,6 +21,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
@@ -84,6 +87,63 @@ fun AppState.sonicMix(seed: Song) {
         val songs = (listOf(seed) + matches.map { it.entry }).mixSongs(library?.index ?: index).distinctBy { it.id }
         if (songs.isEmpty()) notice = "No eligible songs for this mix."
         else play(songs, source = "Sounds like ${seed.title}")
+    }
+}
+
+fun AppState.sonicAlbumMix(albumName: String, albumSongs: List<Song>) {
+    val client = connection?.client ?: return
+    val index = library?.index
+    val seeds = albumSongs.mixSongs(index).take(4)
+    if (seeds.isEmpty()) {
+        notice = "No eligible songs on \"$albumName\" for an AudioMuse mix."
+        return
+    }
+    scope.launch {
+        val lists = coroutineScope {
+            seeds.map { seed ->
+                async {
+                    try {
+                        client.sonicSimilar(seed.id, 30).map { it.entry }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            }.awaitAll()
+        }
+        val interleaved = buildList {
+            addAll(seeds)
+            val maxLen = lists.maxOfOrNull { it.size } ?: 0
+            for (i in 0 until maxLen) {
+                for (list in lists) {
+                    list.getOrNull(i)?.let(::add)
+                }
+            }
+        }
+        val filtered = interleaved.mixSongs(library?.index ?: index)
+        val deduped = ArrayList<Song>()
+        val seenIds = HashSet<String>()
+        val seenMbids = HashSet<String>()
+        val seenIsrcs = HashSet<String>()
+        val seenText = HashSet<String>()
+        for (song in filtered) {
+            if (!seenIds.add(song.id)) continue
+            val mbid = song.musicBrainzId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            if (mbid != null && mbid in seenMbids) continue
+            val isrcs = song.isrc.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+            if (isrcs.any { it in seenIsrcs }) continue
+            val textKey = "${song.title.trim().lowercase()}|${song.artist.orEmpty().trim().lowercase()}"
+            if (textKey in seenText) continue
+            if (mbid != null) seenMbids.add(mbid)
+            seenIsrcs.addAll(isrcs)
+            seenText.add(textKey)
+            deduped += song
+            if (deduped.size >= 50) break
+        }
+        if (deduped.isEmpty()) {
+            notice = "AudioMuse found nothing that sounds like \"$albumName\"."
+        } else {
+            play(deduped, source = "Mix from $albumName")
+        }
     }
 }
 
