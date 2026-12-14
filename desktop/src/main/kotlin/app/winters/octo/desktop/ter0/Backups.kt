@@ -50,6 +50,29 @@ data class Ter0Backup(
     val settings: JsonElement? = null,
 )
 
+const val LAYOUT_SCHEMA = "zer0play-layout-v1"
+
+@Serializable
+data class PortableLayoutFolder(
+    val name: String,
+    val playlistNames: List<String> = emptyList(),
+    val playlistServerIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class PortableLayoutPin(
+    val kind: String,
+    val name: String,
+    val serverId: String? = null,
+)
+
+@Serializable
+data class PortableLayout(
+    val schema: String = LAYOUT_SCHEMA,
+    val folders: List<PortableLayoutFolder> = emptyList(),
+    val pinned: List<PortableLayoutPin> = emptyList(),
+)
+
 object Backups {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
@@ -70,6 +93,29 @@ object Backups {
 
     fun read(text: String): Ter0Backup? =
         runCatching { json.decodeFromString(Ter0Backup.serializer(), text) }.getOrNull()?.takeIf { it.app == "ter0music" }
+
+    fun exportLayout(playlists: List<Playlist>, saved: LocalFolderSave, pinnedPlaylistIds: List<String>): PortableLayout {
+        val byId = playlists.associateBy { it.id }
+        val exportFolders = saved.folders
+            .filterNot { it.id.startsWith(YEAR_FOLDER) }
+            .map { folder ->
+                val inside = saved.places.filter { it.folder == folder.id }.mapNotNull { byId[it.playlist] }
+                PortableLayoutFolder(
+                    name = folder.name,
+                    playlistNames = inside.map { it.name },
+                    playlistServerIds = inside.map { it.id },
+                )
+            }
+        val exportPins = pinnedPlaylistIds.distinct().mapNotNull { id ->
+            byId[id]?.let { PortableLayoutPin("playlist", it.name, it.id) }
+        }
+        return PortableLayout(LAYOUT_SCHEMA, exportFolders, exportPins)
+    }
+
+    fun layoutText(layout: PortableLayout): String = json.encodeToString(PortableLayout.serializer(), layout)
+
+    fun readLayout(text: String): PortableLayout? =
+        runCatching { json.decodeFromString(PortableLayout.serializer(), text) }.getOrNull()?.takeIf { it.schema == LAYOUT_SCHEMA }
 
     // A backup's playlist id as this server's: the same id where it's here,
     // else the one playlist here with its name; null when neither.
@@ -148,6 +194,53 @@ fun AppState.importBackup() {
     }
 }
 
+fun AppState.exportPortableLayout() {
+    scope.launch {
+        val file = DesktopServices.files.choose(FileRequest("Export folders & pins", save = true, suggested = "zer0play-layout-${LocalDate.now()}.json")) ?: return@launch
+        val layout = Backups.exportLayout(playlists, LocalFolders.saved, settings.current.frame.pinnedPlaylists)
+        val done = withContext(Dispatchers.IO) { runCatching { file.writeText(Backups.layoutText(layout)) }.isSuccess }
+        notice = if (done) "Exported folders & pins to ${file.name}" else "Couldn't export layout there."
+    }
+}
+
+fun AppState.importPortableLayout() {
+    scope.launch {
+        val file = DesktopServices.files.choose(FileRequest("Import folders & pins", extensions = setOf("json"))) ?: return@launch
+        val layout = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }?.let(Backups::readLayout)
+        if (layout == null) {
+            notice = "That isn't a zer0play-layout-v1 file."
+            return@launch
+        }
+        val byServerId = playlists.associateBy { it.id }
+        val byName = playlists.associateBy { it.name.trim().lowercase() }
+        var foldersApplied = 0
+        for (folder in layout.folders) {
+            val cleanName = folder.name.trim()
+            if (cleanName.isEmpty()) continue
+            val existing = LocalFolders.saved.folders.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+            val folderId = existing?.id ?: "loc:${java.util.UUID.randomUUID()}"
+            if (existing == null) takeFolders(LocalFolders.save(folderId, cleanName, null))
+            val matchedIds = buildList {
+                for (sid in folder.playlistServerIds) byServerId[sid]?.let { add(it.id) }
+                for (name in folder.playlistNames) byName[name.trim().lowercase()]?.let { add(it.id) }
+            }.distinct()
+            if (matchedIds.isNotEmpty()) takeFolders(LocalFolders.place(matchedIds, folderId))
+            foldersApplied++
+        }
+        var pinsApplied = 0
+        for (pin in layout.pinned) {
+            if (pin.kind.equals("playlist", ignoreCase = true)) {
+                val match = pin.serverId?.let(byServerId::get) ?: byName[pin.name.trim().lowercase()]
+                if (match != null) {
+                    setPinned(match.id, true)
+                    pinsApplied++
+                }
+            }
+        }
+        notice = "Imported $foldersApplied folders and $pinsApplied pins."
+    }
+}
+
 // Settings > Across your devices: save a backup, or put one back.
 @Composable
 fun BackupCard(app: AppState) {
@@ -164,6 +257,18 @@ fun BackupCard(app: AppState) {
             "Puts back the folders, order and settings from a backup, in place of these. Playlists are found by name where their ids changed.",
             "Import",
             { app.importBackup() },
+        )
+        ActionRow(
+            "Export folders & pins",
+            "Portable JSON (zer0play-layout-v1) matching playlists by server ID or name for Android & Desktop.",
+            "Export JSON",
+            { app.exportPortableLayout() },
+        )
+        ActionRow(
+            "Import folders & pins",
+            "Loads folders and pinned playlists from a zer0play-layout-v1 JSON file.",
+            "Import JSON",
+            { app.importPortableLayout() },
         )
     }
 }

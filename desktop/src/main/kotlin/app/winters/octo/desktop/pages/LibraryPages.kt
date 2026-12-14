@@ -4,8 +4,12 @@ import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.FavouritesHeader
 import app.winters.octo.desktop.ter0.playCoverResult
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,17 +73,20 @@ import app.winters.octo.query.FilterPresets
 import app.winters.octo.query.LibraryQuery
 import app.winters.octo.sort.AlbumSort
 import app.winters.octo.sort.SongSort
+import app.winters.octo.sort.SortOption
 import app.winters.octo.sort.SortList
 import app.winters.octo.sort.SortOrder
 import app.winters.octo.sort.directionChoices
 import app.winters.octo.sort.sortScale
 import app.winters.octo.subsonic.Artist
+import app.winters.octo.subsonic.Song
 
 // Every song in the library, as a table sorted by any column; the order is
 // kept between runs, the filters only for the visit.
 @Composable
 fun SongsPage(app: AppState, visit: Visit) {
     val list = rememberListState(app.navigator, visit)
+    val scope = rememberCoroutineScope()
     val query = app.navigator.filterOf(visit)
     val filter: (LibraryQuery) -> Unit = { app.navigator.keepFilter(visit, it) }
     val fields = rememberShownFields(app)
@@ -88,6 +95,17 @@ fun SongsPage(app: AppState, visit: Visit) {
         val sorted = rememberSorted(index.songs, order)
         val songs = rememberFiltered(sorted, query, fields)?.songs ?: return@WithLibrary PageLoadingLine()
         val facts = remember(index) { libraryLine(index) }
+        val showBuckets = order.by == SongSort.Rating || order.by == SongSort.Year
+        val stops = remember(songs, order.by) { if (showBuckets) songJumpStops(songs, order.by) else emptyList() }
+        val groupLabel: (Int) -> String? = remember(songs, order.by, showBuckets) {
+            { i ->
+                if (!showBuckets) null
+                else {
+                    val label = songBucketLabel(songs[i], order.by)
+                    if (i == 0 || songBucketLabel(songs[i - 1], order.by) != label) label else null
+                }
+            }
+        }
         SongTable(
             app,
             songs,
@@ -96,6 +114,7 @@ fun SongsPage(app: AppState, visit: Visit) {
             id = "songs",
             order = order,
             onSort = app::sortSongs,
+            groupTitle = groupLabel,
             empty = {
                 if (query.filters && index.songs.isNotEmpty()) NoMatches { filter(query.cleared()) }
                 else NothingHere("No songs yet", "Once your server has music, every song shows here.")
@@ -111,8 +130,44 @@ fun SongsPage(app: AppState, visit: Visit) {
                     actions = { PlayAndShuffle({ app.play(songs) }, { app.play(songs, shuffle = true) }, enabled = songs.isNotEmpty()) },
                 )
             }
+            if (stops.size > 1) {
+                item(key = "jump") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+                    ) {
+                        stops.forEach { (label, rowIndex) ->
+                            TextAction(label, onClick = {
+                                scope.launch { list.animateScrollToItem(rowIndex + 3) }
+                            })
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+private fun songBucketLabel(song: Song, sort: SortOption): String = when (sort) {
+    SongSort.Rating -> song.userRating?.takeIf { it in 1..5 }?.let { "${it}★" } ?: "—"
+    SongSort.Year -> song.year?.takeIf { it > 0 }?.toString() ?: "—"
+    else -> ""
+}
+
+private fun songJumpStops(songs: List<Song>, sort: SortOption): List<Pair<String, Int>> {
+    val stops = ArrayList<Pair<String, Int>>()
+    var last: String? = null
+    songs.forEachIndexed { index, song ->
+        val label = songBucketLabel(song, sort)
+        if (label != last) {
+            stops += label to index
+            last = label
+        }
+    }
+    return stops
 }
 
 // How wide a card in a grid is at least; the grid fits as many as the

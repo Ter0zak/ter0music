@@ -8,7 +8,9 @@ import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.pages.SettingRow
 import app.winters.octo.desktop.pages.SettingsCard
 import app.winters.octo.desktop.pages.SwitchRow
+import app.winters.octo.desktop.settings.AppPlaces
 import app.winters.octo.desktop.ui.ChoiceButton
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -19,6 +21,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -140,9 +145,40 @@ internal class MixStore {
     }
 }
 
+private const val PHOTO_TTL_MS = 14L * 86_400_000L
+
+@Serializable
+private data class CachedArtistPhotos(val urls: List<String>, val fetchedAtMs: Long)
+
 private val photoPace = RequestPace(2100)
-private val photos = LinkedHashMap<String, List<String>>()
+private val photos = LinkedHashMap<String, CachedArtistPhotos>()
+private var photosLoaded = false
+private val photoJson = Json { ignoreUnknownKeys = true }
+private val photoMapSerializer = MapSerializer(String.serializer(), CachedArtistPhotos.serializer())
+private val photoCacheFile: File by lazy { File(AppPlaces.forSystem().cache, "mix-artist-photos.json") }
 private val mbidFormat = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+
+private fun loadPhotoCache(now: Long) {
+    if (photosLoaded) return
+    photosLoaded = true
+    if (!LocalFolders.keep || !photoCacheFile.isFile) return
+    runCatching {
+        val decoded = photoJson.decodeFromString(photoMapSerializer, photoCacheFile.readText())
+        for ((id, entry) in decoded) {
+            if (now - entry.fetchedAtMs <= PHOTO_TTL_MS) {
+                photos[id] = entry
+            }
+        }
+    }
+}
+
+private fun savePhotoCache() {
+    if (!LocalFolders.keep) return
+    runCatching {
+        photoCacheFile.parentFile?.mkdirs()
+        photoCacheFile.writeText(photoJson.encodeToString(photoMapSerializer, photos))
+    }
+}
 
 internal fun artistPhotos(json: String, mbid: String): List<String> {
     val rows = (Json.parseToJsonElement(json) as? JsonObject)?.get("artists") as? JsonArray ?: return emptyList()
@@ -155,12 +191,17 @@ internal fun artistPhotos(json: String, mbid: String): List<String> {
 }
 
 // No name searches or shared profile credentials. Fetch only for visible
-// artists, rotate once a day and let the normal image loader cache the files.
+// artists, rotate once a day and persist in cache with a 14-day TTL.
 internal suspend fun mixPhoto(http: OkHttpClient, mix: Mix): String? {
     val id = mix.artistMbid.identifier()?.takeIf(mbidFormat::matches) ?: return null
-    val options = photos[id] ?: run {
+    val now = System.currentTimeMillis()
+    val cached = synchronized(photos) {
+        loadPhotoCache(now)
+        photos[id]?.takeIf { now - it.fetchedAtMs <= PHOTO_TTL_MS }?.urls
+    }
+    val options = cached ?: run {
         photoPace.waitTurn()
-        photos[id] ?: withContext(Dispatchers.IO) {
+        synchronized(photos) { photos[id]?.takeIf { now - it.fetchedAtMs <= PHOTO_TTL_MS }?.urls } ?: withContext(Dispatchers.IO) {
             val request = Request.Builder().url("https://www.theaudiodb.com/api/v1/json/123/artist-mb.php?i=$id").build()
             try {
                 http.newCall(request).execute().use { response ->
@@ -172,9 +213,14 @@ internal suspend fun mixPhoto(http: OkHttpClient, mix: Mix): String? {
             } catch (_: Exception) {
                 emptyList()
             }
-        }.also {
-            photos[id] = it
-            if (photos.size > 100) photos.remove(photos.keys.first())
+        }.also { fetched ->
+            withContext(Dispatchers.IO) {
+                synchronized(photos) {
+                    photos[id] = CachedArtistPhotos(fetched, System.currentTimeMillis())
+                    while (photos.size > 200) photos.remove(photos.keys.first())
+                    savePhotoCache()
+                }
+            }
         }
     }
     return if (options.isEmpty()) null else options[(mix.day.toEpochDay().toInt() + id.hashCode()).mod(options.size)]

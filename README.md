@@ -101,45 +101,24 @@ Small sidebar covers still play directly.
 
 ## Your mixes and listening history
 
-Click the cover to open and play, or the name to browse. A mix can be
-filtered, shuffled, refreshed or saved as a regular Navidrome playlist.
-Right-click a track and choose **Why this song?** to see how it got in.
+Click the cover to browse a mix, or use the play button on hover to start listening. Right-click a track and choose **Why this song?** to see how it got in.
 
-Home picks starting tracks daily. It adds up Navidrome plays across
-each recording artist’s songs, keeps three leading artists visible and
-rotates through the rest of up to 36 artists. Recent listens and profile
-favourites help choose those artists. Home fetches AudioMuse matches
-when you open a mix. A heart adds 10% to a song’s score. Star ratings
-adjust it by up to 6% either way. Unrated is neutral. Mixes filter out
-instrumental genres and common instrumental version titles, including
-when a match is missing tags that appear in the library.
+### Mixes
+- **Daily, Discover, and Rediscover Mixes:** Home picks starting tracks daily using Navidrome plays, recent listens, and profile favorites. Discover looks for songs with at most two plays outside recent listening; Rediscover picks tracks not heard in over 30 days.
+- **Artist Mixes:** Sums Navidrome plays across each artist, keeps three leading artists visible, and rotates through up to 36 artists daily.
+- **AudioMuse & Filtering:** Fetches AudioMuse matches when a mix opens. Hearts add 10% and star ratings adjust score by ±6%. Mixes filter out instrumental genres and instrumental version titles.
+- **Save & Customize:** Any mix can be filtered, shuffled, refreshed, or saved as a regular Navidrome playlist.
 
-Discover looks for songs with at most two plays outside your recent
-listening. Rediscover picks songs you played before whose last Navidrome
-play was over 30 days ago. These cards need eligible songs in the library.
+### Listening History
+- **Read-Only Integrations:** In **Settings → Plays and sync**, enter a public Last.fm username/API key or ListenBrainz username (both read-only; Navidrome handles scrobbling).
+- **Reviews & Timeframes:** Stats cover the last 7 days, calendar months, calendar years, and all time, matching MusicBrainz IDs first.
+- **Mix History Source:** **Settings → Home → Your mixes** lets you choose a history source independently (Automatic tries Last.fm, then ListenBrainz, then Navidrome). Recent listening covers 14 days without double-counting overlapping sources.
 
-In **Settings → Plays and sync**, enter a public Last.fm username and API
-key or a public ListenBrainz username, or configure both. Leave the
-ListenBrainz field blank to disable it. Both integrations are read-only.
-Stats shows the last seven days, calendar months, calendar years and
-all time. It matches MusicBrainz IDs first and keeps unmatched listens
-in the charts. Listening time on remote profiles is an estimate.
-ListenBrainz calendar reviews page through the actual listens, so an
-older year can take longer. Reviews stay in memory for five minutes, or
-up to a day for completed periods. Navidrome’s all-time totals cover
-all devices. Its dated reviews use the play log on this computer.
+### TheAudioDB Artist Photos
+- **14-Day Disk Cache:** Artist photos are on by default. MusicBrainz IDs are looked up on TheAudioDB, rotated daily, and cached locally for 14 days so artist artwork appears immediately on launch. Turn off **Artist photos** to use library covers only.
 
-**Settings → Home → Your mixes** lets you choose a listening history
-source independently. Automatic tries the configured Last.fm profile
-first, otherwise ListenBrainz, otherwise Navidrome. Recent listening
-covers 14 days. Last.fm also supplies its top artists from the past year.
-When a profile is unavailable, the app can still use the library and
-local history. Counts from overlapping sources are never added together.
-
-Artist photos are on by default. The app sends artist MusicBrainz IDs
-to TheAudioDB to look up photos. It rotates available photos daily and
-falls back to covers from your library. Turn off **Artist photos** to
-keep the artwork local.
+### Cross-Device Folders & Pins Sync
+- **Portable JSON:** Use **Settings → Across your devices → Folders and order → Export / Import folders & pins** (`zer0play-layout-v1`) to share playlist folders and pinned items between Desktop and zer0play for Android.
 
 ## Install
 
@@ -183,7 +162,7 @@ Quit ter0music from the tray first. Closing the window can leave it
 running. On the computer you want to uninstall it from, run these
 commands as the user who installed it. No sudo is needed.
 
-```fish
+```sh
 rm -f ~/.local/bin/ter0music
 rm -f ~/.local/share/applications/ter0music.desktop
 rm -f ~/.local/share/icons/hicolor/scalable/apps/ter0music.svg
@@ -222,9 +201,7 @@ The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
 
 ## What's different from Octo
 
-- **Desktop only.** Octo's Android and iOS apps, F-Droid files and release
-  workflows are not part of this repo (they're kept under the tag
-  `ter0-archive-mobile`).
+- **Android (Beta):** The Android companion app (**zer0play**) lives on the [`android-alpha`](../../tree/android-alpha) branch (with OLED `0ledpuccin` styling, romanized lyrics, AudioMuse mixes, Android Auto, and portable `zer0play-layout-v1` folder/pin sync). Octo's original mobile apps and release workflows are archived under tag `ter0-archive-mobile`.
 - **Octo server features** (Made for you, mixes, charts, stations,
   Discovery radio) need Octo's own server next to Navidrome. They're hidden
   by default: Settings › Home › Octo server extras.

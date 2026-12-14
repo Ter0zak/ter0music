@@ -48,10 +48,12 @@ fun shownName(name: String, years: Set<Int>): String {
 const val YEAR_FOLDER = "ter0y:"
 
 private val separators = Regex("""\s*_+\s*""")
+private val HofName = Regex("""^(\d{2})[\s_]+HoF$""", RegexOption.IGNORE_CASE)
 
 internal fun playlistLabel(name: String, years: Set<Int>): String {
     // AudioMuse uses the raw suffix to replace generated playlists.
     val clean = name.removeSuffix("_automatic").trimEnd().ifBlank { name }
+    HofName.matchEntire(clean.trim())?.let { return "HoF 20${it.groupValues[1]}" }
     val label = shownName(clean, years)
     // Keep visible date prefixes intact when year folders are disabled.
     if ('_' !in label || datedName(label) != null) return label

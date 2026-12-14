@@ -3,6 +3,18 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.3
+
+- Artist Mix photos from TheAudioDB are now cached on disk for 14 days so
+  they appear immediately on launch without re-querying every restart.
+- Playlists named `YY HoF` (such as `25 HoF`) now display as `HoF 2025`
+  without changing the name stored on Navidrome.
+- **Settings → Folders and order** adds portable **Export / Import folders & pins**
+  (`zer0play-layout-v1` JSON) to share folders and pinned playlists with
+  zer0play for Android.
+- **Songs** sorted by **Rating** or **Year** now show section headings and
+  quick-jump chips at the top of the table.
+
 ## 1.4.2
 
 - Click a mix cover or title to browse it. Use the play button to start listening.
