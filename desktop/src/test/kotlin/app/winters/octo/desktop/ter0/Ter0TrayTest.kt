@@ -13,12 +13,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class Ter0TrayTest {
-    // The menu is Octo's, with Open ter0music, then Restart before Quit.
+    // The menu is Octo's, with Open zer0play, then Restart before Quit.
     @Test
     fun theMenuEndsWithOpenRestartAndQuit() {
         val lines = ter0TrayMenu(trayMenu(null, miniPlayerOpen = false), canRestart = true)
         val labels = lines.map { (it as? TrayLine.Act)?.label ?: (it as? TrayLine.Heading)?.label ?: "-" }
-        assertEquals(listOf("Nothing playing", "-", "Play", "Next", "Previous", "-", "Open ter0music", "Mini player", "-", "Restart", "Quit"), labels)
+        assertEquals(listOf("Nothing playing", "-", "Play", "Next", "Previous", "-", "Open zer0play", "Mini player", "-", "Restart", "Quit"), labels)
     }
 
     @Test
@@ -52,12 +52,12 @@ class Ter0TrayTest {
             val service = "org.kde.StatusNotifierItem-${ProcessHandle.current().pid()}-1"
             val layout = busctl("call", service, "/MenuBar", "com.canonical.dbusmenu", "GetLayout", "--", "iias", "0", "-1", "0")
             println("layout: $layout")
-            assertTrue(layout, "Open ter0music" in layout && "Restart" in layout && "Quit" in layout)
+            assertTrue(layout, "Open zer0play" in layout && "Restart" in layout && "Quit" in layout)
             val tip = busctl("get-property", service, "/StatusNotifierItem", "org.kde.StatusNotifierItem", "ToolTip")
             println("tooltip: $tip")
             assertTrue(tip, "Song · Artist" in tip || "Song \\302\\267 Artist" in tip)
             println("title: " + busctl("get-property", service, "/StatusNotifierItem", "org.kde.StatusNotifierItem", "Title"))
-            // Line 7 is Open ter0music (1 heading, 2 divider, 3 play, 4 next, 5 previous, 6 divider).
+            // Line 7 is Open zer0play (1 heading, 2 divider, 3 play, 4 next, 5 previous, 6 divider).
             println("event: " + busctl("call", service, "/MenuBar", "com.canonical.dbusmenu", "Event", "isvu", "7", "clicked", "s", "", "0"))
             assertTrue("the click arrived", done.await(5, TimeUnit.SECONDS))
             assertEquals(TrayAction.ShowWindow, acted.get())

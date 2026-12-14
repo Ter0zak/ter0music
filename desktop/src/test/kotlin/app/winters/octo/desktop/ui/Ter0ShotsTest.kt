@@ -521,7 +521,7 @@ class Ter0ShotsTest {
                         }
                         continue
                     }
-                    rig.clickText(scene, "Daily Mix")
+                    rig.clickText(scene, "Play and open Daily Mix", offset = Offset(44f, 0f))
                     rig.shot(scene, "ter0/mix-detail", 1_600)
                     val opened = rig.app.navigator.current.page as Page.MixDetail
                     check(opened.mix.tracks.isNotEmpty())

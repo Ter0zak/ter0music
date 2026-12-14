@@ -7,7 +7,7 @@ import app.winters.octo.theme.ThemeChoice
 // logo belong to their owner, so nothing the user sees carries them.
 object Brand {
     // What the window, tray, MPRIS and notifications show.
-    const val NAME = "ter0music"
+    const val NAME = "zer0play"
 
     // The credit on the About page. GPL-3.0 keeps the original notices.
     const val CREDIT = "Based on Octo Player by Brandon Winters. Licensed under the GPL, version 3 or later."

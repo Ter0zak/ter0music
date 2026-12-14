@@ -224,7 +224,7 @@ fun TitleUpdateButton(app: AppState) {
     Box(Modifier.onGloballyPositioned { anchor = it.windowRect() }) {
         GlazeCapsule(OctoIcons.Download, "Update", {
             app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
-                MenuTitle("ter0music $version is out")
+                MenuTitle("${Brand.NAME} $version is out")
                 MenuRow("Update and restart", { close(); Updater.updateNow(app, release) }, OctoIcons.Download, detail = "About a minute")
                 MenuRow("What's new", { close(); app.openUrl("https://github.com/${Updater.REPO}/releases/tag/$tag") }, OctoIcons.Info)
                 MenuRow("Later", { close() }, OctoIcons.Close)

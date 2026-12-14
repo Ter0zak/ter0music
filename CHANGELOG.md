@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.2
+
+- Click a mix cover or title to browse it. Use the play button to start listening.
+- The app is now called zer0play. Your existing installation and settings carry over.
+
 ## 1.4.1
 
 - Zero Play is the new desktop icon in the launcher, title bar and tray.

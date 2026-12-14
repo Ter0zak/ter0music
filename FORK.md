@@ -353,3 +353,8 @@ touch the hook lines above; re-apply them, then build and run the tests.
 ### 1.4.1
 
 - Zero Play replaces the desktop tile and transparent mark. `ter0/Ter0Icon.kt` scales the new 376-unit mark for title and tray buttons.
+
+### 1.4.2
+
+- Mix cards in `ter0/MixPage.kt` use a dedicated play button.
+- `Brand.NAME`, `Ter0Words.kt` and the launcher display zer0play. Paths, package names and update assets keep their existing names.

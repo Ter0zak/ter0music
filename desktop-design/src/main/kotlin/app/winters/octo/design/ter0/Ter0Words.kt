@@ -15,4 +15,4 @@ private val OctoWord = Regex("""\bOcto\b(?! Player)""")
 private val swapping = System.getProperty("ter0.upstreamLook") != "true"
 
 fun ter0Words(text: String): String =
-    if (swapping && "Octo" in text) text.replace(OctoWord, "ter0music") else text
+    if (swapping && "Octo" in text) text.replace(OctoWord, "zer0play") else text

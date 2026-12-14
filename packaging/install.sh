@@ -63,7 +63,7 @@ mkdir -p "$apps"
 cat > "$apps/ter0music.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=ter0music
+Name=zer0play
 GenericName=Music Player
 Comment=Navidrome player
 Exec=env MALLOC_ARENA_MAX=2 $dest/bin/ter0music %U
