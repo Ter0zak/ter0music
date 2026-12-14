@@ -75,6 +75,7 @@ object Brand {
     // The player as a strip along the window's foot, Sonor's way, in place
     // of the floating bar; the queue's clearing and Autoplay as buttons.
     val PLAYER_STRIP: Boolean = System.getProperty("ter0.upstreamLook") != "true"
+    val MINI_CONTROLS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
     val QUEUE_BUTTONS: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
     // Sidebar entries hidden and moved by the listener; a playlist's cover there plays it.

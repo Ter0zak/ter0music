@@ -21,6 +21,10 @@ import app.winters.octo.design.ProvideOctoTheme
 import app.winters.octo.design.TypingState
 import app.winters.octo.theme.resolvePalette
 import app.winters.octo.desktop.SidePanel
+import app.winters.octo.desktop.library.LocalCovers
+import app.winters.octo.desktop.system.MiniActions
+import app.winters.octo.desktop.system.MiniPanel
+import app.winters.octo.desktop.system.MiniPlayerView
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.SettingsKey
 import app.winters.octo.desktop.pages.PlaylistShelf
@@ -49,6 +53,51 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun miniControls() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        PolishShotsTest.Rig(folder, PolishData.library(100)).use { rig ->
+            rig.signIn()
+            rig.playLong()
+            fun draw(width: Int, height: Int, panel: MiniPanel? = null) {
+                var returns = 0
+                val actions = MiniActions({}, { _, _ -> }, {}, { returns++ })
+                val scene = ImageComposeScene(width, height, Density(1f)) {
+                    OverArtWindow(rig.app) {
+                        CompositionLocalProvider(LocalCovers provides rig.app.connection?.client) {
+                            MiniPlayerView(rig.app, panel, pinned = panel != null, actions = actions) {}
+                        }
+                    }
+                }
+                try {
+                    for (theme in listOf(ThemeChoice.Ter0, ThemeChoice.Daylight)) {
+                        SwingUtilities.invokeAndWait { rig.app.settings.pickTheme(theme) }
+                        rig.shot(scene, "ter0/mini-$height-${theme.name}", 700)
+                        val before = returns
+                        rig.clickText(scene, "Back to main player")
+                        check(returns == before + 1)
+                    }
+                    if (height == 488) {
+                        SwingUtilities.invokeAndWait {
+                            rig.app.settings.update { it.copy(appearance = it.appearance.copy(accent = AccentChoice.Mint)) }
+                        }
+                        rig.shot(scene, "ter0/mini-mint", 700)
+                        SwingUtilities.invokeAndWait {
+                            rig.app.settings.update { it.copy(appearance = it.appearance.copy(accent = AccentChoice.Octo)) }
+                        }
+                    }
+                } finally {
+                    scene.close()
+                }
+            }
+            draw(320, 488)
+            draw(380, 124)
+            draw(360, 560, MiniPanel.Queue)
+            draw(300, 220)
+        }
+    }
 
     @Test
     fun volumeAccent() {

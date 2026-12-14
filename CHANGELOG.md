@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.10
+
+- The mini player follows your theme and accent. The top buttons have a
+  background over cover art so you can see them on busy covers.
+- Click the outward arrows in the top right to return to the main player.
+  This replaces the × button. Escape still works.
+
 ## 1.3.9
 
 - The default black and pink theme is **0ledpuccin**. The separate theme

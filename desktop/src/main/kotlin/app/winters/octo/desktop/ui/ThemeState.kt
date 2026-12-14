@@ -9,6 +9,7 @@ import app.winters.octo.design.OctoDefaultPalette
 import app.winters.octo.design.OverArt
 import app.winters.octo.design.ProvideOctoTheme
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.player.PlayerState
 import app.winters.octo.desktop.player.wash.WashCovers
 import app.winters.octo.desktop.server.Connection
@@ -64,12 +65,12 @@ private fun chosenIn(settings: AppSettings) = Chosen(settings.appearance.themes,
 val OverArtPage = Color(OctoDefaultPalette.page)
 
 // A window of its own whose face sits over a cover or the dark backdrop
-// (the mini player and its station menu): the app's palette, drawn in
-// Octo's dark look.
+// (the mini player and its station menu): follow the selected theme in ter0music and
+// keep Octo’s dark look upstream.
 @Composable
 fun OverArtWindow(app: AppState, content: @Composable () -> Unit) {
     val palette by app.palette.collectAsState()
-    ProvideOctoTheme(palette) { OverArt(content = content) }
+    ProvideOctoTheme(palette) { OverArt(enabled = !Brand.MINI_CONTROLS, content = content) }
 }
 
 // The palette for these settings and this mode of the computer, with no

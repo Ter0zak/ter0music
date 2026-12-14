@@ -326,3 +326,10 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `pages/ThemeRow.kt` and both searches use `Brand.themeLabel` so Octo
   appears as Midnight. Ter0 keeps its own label, 0ledpuccin, and remains
   the default. Both stored names are unchanged.
+
+### 1.3.10
+
+- With `Brand.MINI_CONTROLS`, `ui/ThemeState.kt` keeps the active palette
+  in the mini player and its station menu. `system/MiniPlayer.kt` uses
+  accent icons, a background over artwork and a return button that uses
+  the existing main window restoration action.

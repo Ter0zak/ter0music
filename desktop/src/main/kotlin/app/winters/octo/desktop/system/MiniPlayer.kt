@@ -489,9 +489,20 @@ private fun MiniCover(app: AppState, state: PlayerState, panel: MiniPanel?, pinn
             val side = minOf(maxWidth, maxHeight)
             Box(Modifier.size(side)) {
                 MiniArt(app, state, Modifier.fillMaxSize(), Corner.ArtLShape)
-                // A soft shade at the top, so the buttons read on any cover.
-                Box(Modifier.fillMaxWidth().height(ControlHeight.L + Space.Xl).background(TopShade, Corner.ArtLShape))
-                Box(Modifier.align(Alignment.TopEnd).padding(Space.Xs)) { WindowButtons(pinned, bar = false, actions) }
+                if (!Brand.MINI_CONTROLS) {
+                    Box(Modifier.fillMaxWidth().height(ControlHeight.L + Space.Xl).background(TopShade, Corner.ArtLShape))
+                    Box(Modifier.align(Alignment.TopEnd).padding(Space.Xs)) { WindowButtons(pinned, bar = false, actions) }
+                }
+            }
+            if (Brand.MINI_CONTROLS) {
+                // Keep all three targets reachable even when the cover shrinks.
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(end = Space.Xs, top = if (maxHeight >= ControlHeight.Xs + Space.Xs) Space.Xs else 0.dp)
+                        .background(OctoColors.Background.copy(alpha = 0.94f), CircleShape)
+                        .padding(horizontal = Space.Xxs),
+                ) {
+                    WindowButtons(pinned, bar = false, actions)
+                }
             }
         }
         // The heart (and a station's More) on the middle of the title's
@@ -584,16 +595,30 @@ private fun SongWords(state: PlayerState, modifier: Modifier) {
 @Composable
 private fun WindowButtons(pinned: Boolean, bar: Boolean, actions: MiniActions) {
     Row(horizontalArrangement = Arrangement.spacedBy(Space.Xxs), verticalAlignment = Alignment.CenterVertically) {
-        val quiet = OctoColors.TextSecondary
+        val quiet = if (Brand.MINI_CONTROLS) OctoColors.Accent else OctoColors.TextSecondary
         if (LocalSystem.current?.nativeHost != true) {
-            IconAction(if (pinned) OctoIcons.Pinned else OctoIcons.Pin, if (pinned) "Unpin so it can move" else "Pin it in place", actions.pin, size = ControlHeight.Xs, iconSize = IconSize.Inline, active = pinned, tint = if (pinned) OctoColors.TextPrimary else quiet)
+            IconAction(
+                if (pinned) OctoIcons.Pinned else OctoIcons.Pin,
+                if (pinned) "Unpin so it can move" else "Pin it in place",
+                actions.pin,
+                size = ControlHeight.Xs,
+                iconSize = IconSize.Inline,
+                active = pinned,
+                tint = if (pinned && !Brand.MINI_CONTROLS) OctoColors.TextPrimary else quiet,
+                toggled = pinned.takeIf { Brand.MINI_CONTROLS },
+                filledWhenOn = Brand.MINI_CONTROLS,
+            )
         }
         if (bar) {
             IconAction(OctoIcons.Expand, "Show the cover large", { actions.resize(MINI_SQUARE_WIDTH, MINI_SQUARE_HEIGHT) }, size = ControlHeight.Xs, iconSize = IconSize.Inline, tint = quiet)
         } else {
             IconAction(OctoIcons.Collapse, "Make it a bar", { actions.resize(MINI_WIDTH, MINI_HEIGHT) }, size = ControlHeight.Xs, iconSize = IconSize.Inline, tint = quiet)
         }
-        IconAction(OctoIcons.Close, "Back to Octo", actions.close, size = ControlHeight.Xs, iconSize = IconSize.Inline, tint = quiet)
+        if (Brand.MINI_CONTROLS) {
+            IconAction(OctoIcons.Enlarge, "Back to main player", actions.close, size = ControlHeight.Xs, iconSize = IconSize.Toolbar, tint = quiet)
+        } else {
+            IconAction(OctoIcons.Close, "Back to Octo", actions.close, size = ControlHeight.Xs, iconSize = IconSize.Inline, tint = quiet)
+        }
     }
 }
 
