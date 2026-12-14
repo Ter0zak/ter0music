@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.8
+
+- The volume bar gradually takes on your accent color as you turn it up.
+  At full volume it matches the accent exactly, including in the mini player.
+- The default black theme is now called **Midnight**. Your saved theme
+  and accent stay the same.
+
 ## 1.3.7
 
 - On artist pages, **Play** queues the full Popular list in the selected

@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.semantics.Role
@@ -155,6 +157,11 @@ private fun PanelButton(app: AppState, panel: SidePanel, icon: androidx.compose.
     )
 }
 
+@Composable
+internal fun volumeColor(volume: Float): Color =
+    if (Brand.PLAYER_STRIP) lerp(OctoColors.TextPrimary, OctoColors.Accent, volume.coerceIn(0f, 1f))
+    else OctoColors.TextPrimary
+
 // The speaker (a click mutes, and unmutes to where it was) and the volume
 // line beside it, always there; the wheel over either turns it.
 @OptIn(ExperimentalComposeUiApi::class)
@@ -189,7 +196,7 @@ private fun VolumeLine(app: AppState, volume: Float) {
             onSeek = app::setVolume,
             modifier = Modifier.width(VolumeLength),
             live = true,
-            fill = OctoColors.TextPrimary,
+            color = volumeColor(volume),
             hoverLabel = { "${(it * 100).roundToInt()}%" },
             label = "Volume",
             reading = { "${(it * 100).roundToInt()}%" },

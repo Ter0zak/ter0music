@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.search
 
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.liveradio.LIVE_RADIO_NEAR
 import app.winters.octo.desktop.nav.Page
@@ -62,7 +63,7 @@ fun commandsFor(app: AppState): List<Command> = buildList {
     settingsPages(app.os == DesktopOs.Windows, discordAppId() != null).forEach { page -> setting(page.name, "Settings", page.words, page.key) }
     setting("Crossfade", "Settings", "between songs gapless automix blend transitions smart transitions fade songs together", SettingsKey.Playback, BETWEEN_SONGS_CARD)
     setting("Equalizer", "Settings", "eq bass treble presets bands", SettingsKey.Sound, "eq")
-    setting("Theme", "Settings", "light mode dark mode night day colors colours palette appearance moss dusk daylight paper match system", SettingsKey.Look, "theme")
+    setting("Theme", "Settings", "light mode dark mode night day colors colours palette appearance match system " + Brand.themeLabels.joinToString(" ") { it.lowercase() }, SettingsKey.Look, "theme")
     setting("Accent color", "Settings", "colour tint highlight appearance album art cover", SettingsKey.Look)
     setting("Song radio settings", go, "radio start radio autoplay discovery adventure artist variety favorites more often tuning similar songs", SettingsKey.Radio)
     setting(STATIONS_ON_SERVER, go, "radio live radio internet radio stations streams add a station edit fm", SettingsKey.Radio)

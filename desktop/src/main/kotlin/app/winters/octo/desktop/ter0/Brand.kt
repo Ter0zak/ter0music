@@ -129,6 +129,7 @@ object Brand {
     val UPDATER: Boolean = System.getProperty("ter0.upstreamLook") != "true"
 
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
+    val themeLabels = ThemeChoice.entries.filter(::themeShown).map { it.label }
 
     // Sound and Settings sit in the title bar at the top right, not at the
     // foot of the sidebar. Octo's tests (ter0.upstreamLook) keep them in the sidebar.

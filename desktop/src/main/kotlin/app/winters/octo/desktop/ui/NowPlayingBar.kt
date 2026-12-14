@@ -4,6 +4,7 @@ import app.winters.octo.desktop.ter0.scrobbleInk
 import app.winters.octo.desktop.ter0.scrobbleGlow
 import app.winters.octo.desktop.ter0.rememberCounted
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.volumeColor
 import app.winters.octo.desktop.ter0.QualityBadge
 import app.winters.octo.desktop.ter0.ArtistAlbumLine
 import app.winters.octo.design.OctoDuration
@@ -675,6 +676,7 @@ private fun ColumnScope.VolumeMenu(app: AppState, before: MutableFloatState) {
         onSeek = app::setVolume,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.L, vertical = Space.M),
         live = true,
+        color = volumeColor(volume),
         label = "Volume",
     )
     MenuRow(

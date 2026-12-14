@@ -2,6 +2,7 @@ package app.winters.octo.desktop.ui
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import app.winters.octo.desktop.nav.KeyPress
@@ -47,6 +48,37 @@ import org.junit.rules.TemporaryFolder
 // loaded and nothing is written to the real settings.
 class Ter0ShotsTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun volumeAccent() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        check(ThemeChoice.named("Ter0")?.label == "Midnight")
+        check(searchDesktopSettings("midnight", SettingsHere(DesktopOs.Linux)).any { it.entry.title == "Theme" })
+        PolishShotsTest.Rig(folder, PolishData.library(100)).use { rig ->
+            rig.signIn()
+            val scene = ImageComposeScene(1440, 900, Density(1f)) {
+                ProvideOctoTheme(rig.app.theme.palette.collectAsState().value) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                }
+            }
+            try {
+                for (theme in listOf(ThemeChoice.Ter0, ThemeChoice.Daylight)) {
+                    SwingUtilities.invokeAndWait { rig.app.settings.pickTheme(theme) }
+                    for (percent in listOf(20, 60, 100)) {
+                        SwingUtilities.invokeAndWait { rig.app.setVolume(percent / 100f) }
+                        rig.shot(scene, "ter0/volume-${theme.label}-$percent", 800)
+                    }
+                }
+                SwingUtilities.invokeAndWait {
+                    rig.app.settings.update { it.copy(appearance = it.appearance.copy(accent = AccentChoice.Mint)) }
+                }
+                rig.shot(scene, "ter0/volume-mint", 800)
+            } finally {
+                scene.close()
+            }
+        }
+    }
 
     @Test
     fun artistPopularAndAudioMuse() {

@@ -312,3 +312,11 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `ter0/Charts.kt` owns the bounded in-memory daily history in
   `ter0/ReviewHistory.kt`. `ter0/Stats.kt` shares it between periods in
   `ter0/LastFm.kt` and `ter0/ListenBrainz.kt`.
+
+### 1.3.8
+
+- The strip, `ui/NowPlayingBar.kt` volume popup and `system/MiniPlayer.kt`
+  use `volumeColor` in `ter0/PlayerStrip.kt` behind `Brand.PLAYER_STRIP`.
+- `shared/core/.../theme/Themes.kt` displays Ter0 as Midnight.
+  `pages/SettingsIndex.kt` and `search/Commands.kt` use the visible theme
+  labels from Brand for search.

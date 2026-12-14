@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.system
 
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.volumeColor
 import app.winters.octo.desktop.window.appTextPixels
 import app.winters.octo.desktop.window.useTextPixels
 import app.winters.octo.desktop.ui.MarkedTitle
@@ -706,7 +707,14 @@ private fun VolumeButton(app: AppState, volume: Float) {
 private fun VolumeLine(app: AppState, volume: Float) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S)) {
         VolumeButton(app, volume)
-        LineSlider(fraction = { app.player.state.value.volume }, onSeek = app::setVolume, modifier = Modifier.weight(1f), live = true, wheelStep = 0.05f)
+        LineSlider(
+            fraction = { app.player.state.value.volume },
+            onSeek = app::setVolume,
+            modifier = Modifier.weight(1f),
+            live = true,
+            wheelStep = 0.05f,
+            color = volumeColor(volume),
+        )
     }
 }
 
