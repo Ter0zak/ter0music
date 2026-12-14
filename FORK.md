@@ -349,3 +349,7 @@ touch the hook lines above; re-apply them, then build and run the tests.
   `playback/QueueSources.kt` remembers explicit selections.
 - `pages/LiveListPage.kt` and `LiveListActions.kt` seed blank and starter
   live lists with editable genre rules that the smart playlist exporter supports.
+
+### 1.4.1
+
+- Zero Play replaces the desktop tile and transparent mark. `ter0/Ter0Icon.kt` scales the new 376-unit mark for title and tray buttons.

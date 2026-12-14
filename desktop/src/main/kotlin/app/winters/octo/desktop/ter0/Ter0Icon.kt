@@ -14,9 +14,8 @@ object Ter0Icon {
     // Octo's tests measure Octo's own octopus.
     private val drawing = System.getProperty("ter0.upstreamLook") != "true"
 
-    // How far the mark's ink reaches inside its box: the ring's outer edge,
-    // radius 150 plus half the 44-wide stroke, on both sides.
-    private const val MarkInk = (150f + 22f) * 2f
+    // Zero Play spans x = 68 to x = 444.
+    private const val MarkInk = 376f
 
     private val tile: SVGDOM by lazy { load("/ter0music-icon.svg") }
     private val mark: SVGDOM by lazy { load("/ter0music-mark.svg") }

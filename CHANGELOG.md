@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.1
+
+- Zero Play is the new desktop icon in the launcher, title bar and tray.
+  The app name and settings stay the same.
+
 ## 1.4.0
 
 - **Settings → Playback → Skip tagged tracks** is on by default. Shuffle,
