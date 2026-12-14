@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ThemeChoice(val label: String, val light: Boolean) {
     // ter0music's own: OLED black, white words, Catppuccin's pink (ter0music fork).
-    Ter0("Midnight", false),
+    Ter0("0ledpuccin", false),
     Octo("Octo", false),
     Moss("Moss", false),
     Dusk("Dusk", false),
@@ -55,5 +55,5 @@ fun setMatch(settings: ThemeSettings, on: Boolean, deviceDark: Boolean): ThemeSe
     if (on) settings.copy(match = true) else settings.copy(theme = activeTheme(settings, deviceDark), match = false)
 
 // The line under the Match switch.
-fun matchHelp(settings: ThemeSettings): String =
-    "By day: ${settings.light.label}. By night: ${settings.dark.label}."
+fun matchHelp(settings: ThemeSettings, label: (ThemeChoice) -> String = ThemeChoice::label): String =
+    "By day: ${label(settings.light)}. By night: ${label(settings.dark)}."

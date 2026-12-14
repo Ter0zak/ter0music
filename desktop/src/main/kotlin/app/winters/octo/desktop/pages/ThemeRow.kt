@@ -60,7 +60,7 @@ internal fun ThemeRows(app: AppState, settings: AppSettings) {
     ThemeRow(themes.match, themes.light, themes.dark, showing.theme, settings.appearance.accent) { choice -> app.settings.pickTheme(choice) }
     val heard by (app.portal?.answered ?: Heard).collectAsState()
     val unsaid = app.os == DesktopOs.Linux && app.portal != null && !heard
-    SwitchRow(MATCH_THE_SYSTEM, matchHelp(themes) + if (unsaid) " $NO_DESKTOP_ANSWER" else "", themes.match) { on ->
+    SwitchRow(MATCH_THE_SYSTEM, matchHelp(themes, Brand::themeLabel) + if (unsaid) " $NO_DESKTOP_ANSWER" else "", themes.match) { on ->
         app.settings.setThemeMatch(on, app.theme.deviceDark.value)
     }
 }
@@ -96,7 +96,7 @@ internal fun ThemeRow(
                 choice == night -> "Night"
                 else -> null
             }
-            OctoTooltip(choice.label, Modifier.weight(1f)) {
+            OctoTooltip(Brand.themeLabel(choice), Modifier.weight(1f)) {
                 ThemeCard(choice, resolvePalette(choice, accent, null, false), choice == shown, tag, { onPick(choice) })
             }
         }
@@ -119,7 +119,7 @@ private fun ThemeCard(choice: ThemeChoice, look: ResolvedPalette, chosen: Boolea
             .border(if (chosen) SettingsSize.PictureRing else FrameSize.Hairline, ring, shape)
             .hoverLift(shape, lifted = false)
             .selectable(selected = chosen, interactionSource = null, indication = null, role = Role.RadioButton, onClick = onPick)
-            .semantics { contentDescription = choice.label },
+            .semantics { contentDescription = Brand.themeLabel(choice) },
     ) {
         Box(Modifier.fillMaxWidth().height(SettingsSize.PictureThumb)) {
             ThemePage(look)
@@ -129,7 +129,7 @@ private fun ThemeCard(choice: ThemeChoice, look: ResolvedPalette, chosen: Boolea
             Modifier.fillMaxWidth().background(if (chosen) OctoColors.Accent else Color.Transparent).padding(horizontal = Space.M, vertical = Space.S),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt(choice.label, NameWords, if (chosen) OctoColors.OnAccent else OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 2)
+            Txt(Brand.themeLabel(choice), NameWords, if (chosen) OctoColors.OnAccent else OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 2)
             if (chosen) ChosenCheck(OctoColors.OnAccent)
         }
     }

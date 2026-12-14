@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.3.9
+
+- The default black and pink theme is **0ledpuccin**. The separate theme
+  previously shown as ter0music is **Midnight**. Your colors stay the same.
+
 ## 1.3.8
 
 - The volume bar gradually takes on your accent color as you turn it up.

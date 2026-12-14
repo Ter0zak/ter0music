@@ -24,6 +24,7 @@ import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.SettingsKey
 import app.winters.octo.desktop.pages.PlaylistShelf
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.LocalFolders
 import app.winters.octo.desktop.ter0.homePlaylists
 import app.winters.octo.desktop.pages.SettingsHere
@@ -53,8 +54,12 @@ class Ter0ShotsTest {
     fun volumeAccent() {
         assumeTrue(System.getenv("TER0_SHOTS") == "1")
         System.setProperty("ter0.upstreamLook", "false")
-        check(ThemeChoice.named("Ter0")?.label == "Midnight")
-        check(searchDesktopSettings("midnight", SettingsHere(DesktopOs.Linux)).any { it.entry.title == "Theme" })
+        check(Brand.DEFAULT_THEME == ThemeChoice.Ter0)
+        check(Brand.themeLabel(ThemeChoice.Ter0) == "0ledpuccin")
+        check(Brand.themeLabel(ThemeChoice.Octo) == "Midnight")
+        for (name in listOf("0ledpuccin", "midnight")) {
+            check(searchDesktopSettings(name, SettingsHere(DesktopOs.Linux)).any { it.entry.title == "Theme" })
+        }
         PolishShotsTest.Rig(folder, PolishData.library(100)).use { rig ->
             rig.signIn()
             val scene = ImageComposeScene(1440, 900, Density(1f)) {
@@ -74,6 +79,13 @@ class Ter0ShotsTest {
                     rig.app.settings.update { it.copy(appearance = it.appearance.copy(accent = AccentChoice.Mint)) }
                 }
                 rig.shot(scene, "ter0/volume-mint", 800)
+                SwingUtilities.invokeAndWait {
+                    rig.app.settings.pickTheme(ThemeChoice.Ter0)
+                    rig.app.openSettings(SettingsKey.Look)
+                }
+                rig.shot(scene, "ter0/theme-names", 1200)
+                SwingUtilities.invokeAndWait { rig.app.settings.pickTheme(ThemeChoice.Octo) }
+                rig.shot(scene, "ter0/theme-midnight", 800)
             } finally {
                 scene.close()
             }

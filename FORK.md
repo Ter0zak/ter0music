@@ -320,3 +320,9 @@ touch the hook lines above; re-apply them, then build and run the tests.
 - `shared/core/.../theme/Themes.kt` displays Ter0 as Midnight.
   `pages/SettingsIndex.kt` and `search/Commands.kt` use the visible theme
   labels from Brand for search.
+
+### 1.3.9
+
+- `pages/ThemeRow.kt` and both searches use `Brand.themeLabel` so Octo
+  appears as Midnight. Ter0 keeps its own label, 0ledpuccin, and remains
+  the default. Both stored names are unchanged.
