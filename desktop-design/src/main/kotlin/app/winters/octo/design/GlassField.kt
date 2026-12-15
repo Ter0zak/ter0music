@@ -1,7 +1,9 @@
 package app.winters.octo.design
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,15 +99,8 @@ fun GlassField(
     val ring by animateFloatAsState(if (focused) 1f else 0f, octoTween(motionScale(), OctoDuration.Card), label = "field ring")
     // The whole field is the target: a click on its edge puts the caret in too.
     val inner = focusRequester ?: remember { FocusRequester() }
-    GlazeInset(
-        fill = fill ?: glassFilm(0.30f),
-        shape = FieldShape,
-        modifier = modifier
-            .height(if (single) 40.dp else (lines * 20 + 20).dp)
-            .then(if (edge != null) Modifier.border(FrameSize.Hairline, edge, FieldShape) else Modifier)
-            .focusRing(FieldShape, { ring }, width = 1.5.dp, color = OctoColors.Accent.copy(alpha = 0.60f))
-            .pointerInput(inner) { detectTapGestures { runCatching { inner.requestFocus() } } },
-    ) {
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+    val fieldContent: @Composable () -> Unit = {
         Row(
             // A control inside sits closer to the edge, as far in as it is from the top.
             Modifier
@@ -163,5 +158,30 @@ fun GlassField(
             }
             trailing?.invoke()
         }
+    }
+    if (tonal) {
+        Box(
+            modifier
+                .height(if (single) 40.dp else (lines * 20 + 20).dp)
+                .clip(FieldShape)
+                .background(fill ?: Color(0xFF101013))
+                .border(1.dp, if (focused) OctoColors.Accent.copy(alpha = 0.65f) else (edge ?: Color(0xFF1E1D23)), FieldShape)
+                .pointerInput(inner) { detectTapGestures { runCatching { inner.requestFocus() } } },
+            contentAlignment = if (single) Alignment.CenterStart else Alignment.TopStart,
+        ) {
+            fieldContent()
+        }
+        return
+    }
+    GlazeInset(
+        fill = fill ?: glassFilm(0.30f),
+        shape = FieldShape,
+        modifier = modifier
+            .height(if (single) 40.dp else (lines * 20 + 20).dp)
+            .then(if (edge != null) Modifier.border(FrameSize.Hairline, edge, FieldShape) else Modifier)
+            .focusRing(FieldShape, { ring }, width = 1.5.dp, color = OctoColors.Accent.copy(alpha = 0.60f))
+            .pointerInput(inner) { detectTapGestures { runCatching { inner.requestFocus() } } },
+    ) {
+        fieldContent()
     }
 }

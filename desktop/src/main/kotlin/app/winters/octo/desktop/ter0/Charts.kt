@@ -175,7 +175,14 @@ internal class ChartCache {
         history = ReviewHistory()
     }
 
-    suspend fun review(index: LibraryIndex, source: StatsSource, user: List<String>, range: StatsRange?, load: suspend (ReviewHistory) -> StatsView): StatsView {
+    suspend fun review(
+        index: LibraryIndex,
+        source: StatsSource,
+        user: List<String>,
+        range: StatsRange?,
+        forceRefresh: Boolean = false,
+        load: suspend (ReviewHistory) -> StatsView,
+    ): StatsView {
         val account = user + ZoneId.systemDefault().id
         if (library !== index || profile != account) {
             clear()
@@ -183,11 +190,13 @@ internal class ChartCache {
             profile = account
         }
         val key = source to range
+        if (forceRefresh) views.remove(key)
         val lifetime = if (range != null && range.end <= LocalDate.now()) 86_400_000L else 300_000L
         views[key]?.let { if (System.currentTimeMillis() - it.time < lifetime) return it.view }
         val active = history
         val view = load(active)
-        if (history === active && library === index && profile == account) {
+        val empty = view.plays == 0L && view.topArtists.isEmpty() && view.topAlbums.isEmpty() && view.topSongs.isEmpty()
+        if (!empty && history === active && library === index && profile == account) {
             views[key] = Saved(System.currentTimeMillis(), view)
             if (views.size > 12) views.remove(views.keys.first())
         }

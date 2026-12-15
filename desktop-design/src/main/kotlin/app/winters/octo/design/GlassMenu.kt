@@ -1,6 +1,8 @@
 package app.winters.octo.design
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -440,34 +442,24 @@ private fun PopupCard(host: PopupHost, request: PopupRequest, backdrop: HazeStat
             layout(constraints.maxWidth, constraints.maxHeight) { shade.place(area.left, area.top) }
         }
     }
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
     Layout(
         content = {
-            // The menu plate's halo and inner hairline keep its words
-            // legible over a busy page, on the same floating glass.
-            // A question over a shaded page is frosted from the page as it is
-            // unshaded under a card's own film, so it stands as a solid card
-            // of the page's card color above the shade.
-            FloatingGlaze(
-                backdrop = backdrop,
-                shape = MenuShape,
-                film = if (request.over != null) raised else MenuFilm,
-                frost = MenuFrost,
-                halo = true,
-                modifier = Modifier
-                    .graphicsLayer {
-                        val shown = grow.value * showing.value
-                        // With motion reduced it only fades.
-                        val scale = motion.scale(0.94f + 0.06f * shown)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = shown
-                        transformOrigin = origin
-                    }
-                    .then(if (request.width != null) Modifier.width(request.width) else Modifier.widthIn(min = 200.dp, max = 420.dp))
-                    // Clicks on the card stay on the card.
-                    .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
-                    .testTag(POPUP_TAG),
-            ) {
+            val cardModifier = Modifier
+                .graphicsLayer {
+                    val shown = grow.value * showing.value
+                    // With motion reduced it only fades.
+                    val scale = motion.scale(0.94f + 0.06f * shown)
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = shown
+                    transformOrigin = origin
+                }
+                .then(if (request.width != null) Modifier.width(request.width) else Modifier.widthIn(min = 200.dp, max = 420.dp))
+                // Clicks on the card stay on the card.
+                .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
+                .testTag(POPUP_TAG)
+            val cardBody: @Composable () -> Unit = {
                 val scroll = rememberScrollState()
                 Column(
                     Modifier
@@ -484,6 +476,33 @@ private fun PopupCard(host: PopupHost, request: PopupRequest, backdrop: HazeStat
                         .padding(vertical = 6.dp),
                 ) {
                     CompositionLocalProvider(LocalPopupRequest provides request) { request.content(this) { host.close(request) } }
+                }
+            }
+            if (tonal) {
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    cardModifier
+                        .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black, clip = false)
+                        .background(Color(0xFF08080A), shape)
+                        .border(1.dp, Color(0xFF3B2D38), shape),
+                ) {
+                    cardBody()
+                }
+            } else {
+                // The menu plate's halo and inner hairline keep its words
+                // legible over a busy page, on the same floating glass.
+                // A question over a shaded page is frosted from the page as it is
+                // unshaded under a card's own film, so it stands as a solid card
+                // of the page's card color above the shade.
+                FloatingGlaze(
+                    backdrop = backdrop,
+                    shape = MenuShape,
+                    film = if (request.over != null) raised else MenuFilm,
+                    frost = MenuFrost,
+                    halo = true,
+                    modifier = cardModifier,
+                ) {
+                    cardBody()
                 }
             }
         },
@@ -586,13 +605,27 @@ fun MenuRow(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val press = OctoColors.MenuPress
-    SelectedFill(selected) {
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+    val active = (hovered || pressed || focused) && enabled
+    val rowTint = when {
+        !enabled -> OctoColors.TextMuted
+        destructive -> OctoColors.Destructive
+        tonal && (active || selected) -> OctoColors.Accent
+        else -> OctoColors.TextPrimary
+    }
+    SelectedFill(selected && !tonal) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp)
-                .then(if (selected) Modifier.background(OctoColors.AccentSelected, MenuRowShape) else Modifier)
-                .menuRowPress(MenuRowShape, press) { if ((hovered || pressed || focused) && enabled) 1f else 0f }
+                .then(
+                    when {
+                        tonal && (active || selected) -> Modifier.background(Color(0xFF1E1D24), MenuRowShape)
+                        selected -> Modifier.background(OctoColors.AccentSelected, MenuRowShape)
+                        else -> Modifier
+                    },
+                )
+                .then(if (tonal) Modifier else Modifier.menuRowPress(MenuRowShape, press) { if (active) 1f else 0f })
                 .hoverable(interaction, enabled = enabled)
                 .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
                 .clickable(
@@ -611,20 +644,16 @@ fun MenuRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (leading != null) leading() else if (icon != null) Glyph(icon, size = IconSize.Table, tint = if (enabled) OctoColors.TextPrimary else OctoColors.TextMuted)
+            if (leading != null) leading() else if (icon != null) Glyph(icon, size = IconSize.Table, tint = rowTint)
             Txt(
                 text,
                 if (selected) OctoType.bodySmall.copy(fontWeight = FontWeight.Medium) else OctoType.bodySmall,
-                when {
-                    !enabled -> OctoColors.TextMuted
-                    destructive -> OctoColors.Destructive
-                    else -> OctoColors.TextPrimary
-                },
+                rowTint,
                 Modifier.weight(1f),
             )
             if (detail != null) Txt(detail, OctoType.caption, OctoColors.TextMuted)
-            if (checked || selected) Glyph(OctoIcons.Check, size = IconSize.Table, tint = OctoColors.TextPrimary)
-            if (more) Glyph(OctoIcons.Chevron, size = IconSize.Table, tint = OctoColors.TextMuted)
+            if (checked || selected) Glyph(OctoIcons.Check, size = IconSize.Table, tint = if (tonal) OctoColors.Accent else OctoColors.TextPrimary)
+            if (more) Glyph(OctoIcons.Chevron, size = IconSize.Table, tint = if (tonal && active) OctoColors.Accent else OctoColors.TextMuted)
         }
     }
 }
@@ -664,7 +693,11 @@ fun MenuBack(title: String, onBack: () -> Unit) {
 // The hairline between groups of menu rows.
 @Composable
 fun MenuSeparator() {
-    Separator(Modifier.padding(vertical = 4.dp))
+    if (System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Color(0xFF1E1C22)))
+    } else {
+        Separator(Modifier.padding(vertical = 4.dp))
+    }
 }
 
 // Room at the bottom of a pop-up form.

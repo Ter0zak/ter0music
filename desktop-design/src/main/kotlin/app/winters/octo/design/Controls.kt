@@ -6,6 +6,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.hoverable
@@ -139,6 +140,7 @@ fun GlazeCapsule(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val look = rememberButtonLook(interaction)
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
     if (quiet) {
         val held = look.hovered || look.pressed
         val ink = if (held) OctoColors.TextPrimary else OctoColors.TextSecondary
@@ -161,6 +163,35 @@ fun GlazeCapsule(
             if (icon != null) Glyph(icon, size = IconSize.Table, tint = ink)
             Txt(text, OctoType.label, ink, control = true)
             Glyph(OctoIcons.Chevron, Modifier.rotate(90f), size = IconSize.Inline - Space.Xxs, tint = OctoColors.TextMuted, exact = true)
+        }
+        return
+    }
+    if (tonal) {
+        val fill = if (lit) {
+            OctoColors.Accent.copy(alpha = if (look.pressed) 0.82f else if (look.hovered) 0.92f else 1f)
+        } else {
+            if (look.pressed || look.hovered) Color(0xFF222228) else Color(0xFF18181C)
+        }
+        val ink = if (lit) OctoColors.OnAccent else OctoColors.TextPrimary
+        Row(
+            modifier
+                .height(height)
+                .buttonMotion(look, CircleShape, OctoColors.FocusRing)
+                .alpha(if (enabled) 1f else OctoInk.DisabledAlpha)
+                .clip(CircleShape)
+                .background(fill)
+                .then(if (lit) Modifier else Modifier.border(1.dp, Color(0xFF2A2630), CircleShape))
+                .hoverable(interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .tabStop(LocalTabStops.current)
+                .clickable(interactionSource = interaction, indication = FocusRing(CircleShape), enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = text }
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) Glyph(icon, size = IconSize.Transport, tint = ink)
+            Txt(text, OctoType.label, ink, control = true)
         }
         return
     }
@@ -202,8 +233,37 @@ fun GlazeRound(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val look = rememberButtonLook(interaction)
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
     // With no words of its own, resting the pointer on it says what it does.
     val tip = rememberTooltipState()
+    if (tonal) {
+        val fill = if (lit) {
+            OctoColors.Accent.copy(alpha = if (look.pressed) 0.82f else if (look.hovered) 0.92f else 1f)
+        } else {
+            if (look.pressed || look.hovered) Color(0xFF222228) else Color(0xFF18181C)
+        }
+        val ink = if (lit) OctoColors.OnAccent else OctoColors.TextPrimary
+        Box(
+            modifier
+                .size(size)
+                .buttonMotion(look, CircleShape, OctoColors.FocusRing)
+                .alpha(if (enabled) 1f else OctoInk.DisabledAlpha)
+                .clip(CircleShape)
+                .background(fill)
+                .then(if (lit) Modifier else Modifier.border(1.dp, Color(0xFF2A2630), CircleShape))
+                .hoverable(interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .tabStop(LocalTabStops.current)
+                .tooltipTarget(tip)
+                .clickable(interactionSource = interaction, indication = FocusRing(CircleShape), enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(icon, size = IconSize.Toolbar, tint = ink)
+            TooltipPopup(tip, description)
+        }
+        return
+    }
     Glaze(
         modifier
             .size(size)

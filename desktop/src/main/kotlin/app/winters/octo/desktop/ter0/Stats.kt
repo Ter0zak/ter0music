@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,9 +59,14 @@ import app.winters.octo.desktop.nav.Visit
 import app.winters.octo.desktop.pages.NothingHere
 import app.winters.octo.desktop.pages.PlayAndShuffle
 import app.winters.octo.desktop.pages.WithLibrary
+import app.winters.octo.desktop.ui.AlbumMenu
+import app.winters.octo.desktop.ui.ArtistMenu
+import app.winters.octo.desktop.ui.LocalPointer
 import app.winters.octo.desktop.ui.PageHeader
 import app.winters.octo.desktop.ui.PageSide
 import app.winters.octo.desktop.ui.SectionTitle
+import app.winters.octo.desktop.ui.SongMenu
+import app.winters.octo.desktop.ui.onRightClick
 import app.winters.octo.desktop.ui.rememberListState
 import app.winters.octo.subsonic.Song
 import java.time.LocalDate
@@ -237,17 +243,22 @@ fun StatsPage(app: AppState, visit: Visit) {
     var open by remember { mutableStateOf(emptySet<String>()) }
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
     var problem by remember { mutableStateOf<String?>(null) }
+    var reloadNonce by remember { mutableIntStateOf(0) }
+    var lastNonce by remember { mutableIntStateOf(0) }
+    val pointer = LocalPointer.current
     WithLibrary(app) { index ->
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
             .collectAsState(app.player.state.value.current?.song?.id)
-        val view by produceState<StatsView?>(null, index, range, period, source, profiles, if (remote) null else playing) {
+        val view by produceState<StatsView?>(null, index, range, period, source, profiles, reloadNonce, if (remote) null else playing) {
             value = null
             problem = null
+            val forceRefresh = reloadNonce != lastNonce
+            lastNonce = reloadNonce
             val zone = ZoneId.systemDefault()
             if (remote) {
                 try {
-                    value = app.chartCache.review(index, source, profiles, range) { history ->
+                    value = app.chartCache.review(index, source, profiles, range, forceRefresh = forceRefresh) { history ->
                         withContext(Dispatchers.IO) {
                             if (source == StatsSource.ListenBrainz) ListenBrainz(app.http, brainz).review(index, range, zone, history = history)
                             else lastFmStats(LastFm(app.http, lastFm, Ter0Settings.lastFmKey.trim()), range, index, zone, history = history)
@@ -282,6 +293,26 @@ fun StatsPage(app: AppState, visit: Visit) {
             val song = item.song
             if (song != null) app.play(songs, start = songs.indexOf(song).coerceAtLeast(0), source = "Your top songs") else openItem(item)
         }
+        fun openMenu(item: StatItem) {
+            val song = item.song
+            if (song != null) {
+                app.popups.showAt(pointer.point) { close -> SongMenu(app, listOf(song), close = close) }
+                return
+            }
+            when (val target = item.open) {
+                is Page.Album -> {
+                    val album = index.albums.firstOrNull { it.id == target.id } ?: return
+                    app.popups.showAt(pointer.point) { close -> AlbumMenu(app, album, close = close) }
+                }
+                is Page.Artist -> {
+                    val artist = index.artists.firstOrNull { it.id == target.id }
+                    app.popups.showAt(pointer.point) { close ->
+                        ArtistMenu(app, target.id, artist?.name ?: item.title, artist?.starred, close = close)
+                    }
+                }
+                else -> {}
+            }
+        }
         LazyColumn(Modifier.fillMaxSize().scrollbar(list), list, contentPadding = PaddingValues(start = PageSide, end = PageSide, top = Space.L, bottom = Space.Xl)) {
             item(key = "head") {
                 PageHeader(
@@ -289,7 +320,7 @@ fun StatsPage(app: AppState, visit: Visit) {
                     detail = when {
                         remote -> "From your ${source.label} profile (${if (source == StatsSource.ListenBrainz) brainz else lastFm}), across devices."
                         range == null -> "Every device, from Navidrome's play counts."
-                        else -> "Played on this computer (counted since ter0music first played)."
+                        else -> "Played on this computer (counted since ${Brand.SHOWN_NAME} first played)."
                     },
                     control = {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.S)) {
@@ -299,6 +330,7 @@ fun StatsPage(app: AppState, visit: Visit) {
                                     IconAction(OctoIcons.Back, "Earlier", { back++ }, size = ControlHeight.M, iconSize = IconSize.Toolbar)
                                     IconAction(OctoIcons.Forward, "Later", { if (back > 0) back-- }, size = ControlHeight.M, iconSize = IconSize.Toolbar, enabled = back > 0)
                                 }
+                                IconAction(RefreshIcon, "Refresh stats", { reloadNonce++ }, size = ControlHeight.M, iconSize = IconSize.Toolbar, enabled = shown != null || problem != null)
                             }
                             if (sources.size > 1) GlazeSegments(sources, source, { it.label }, { Ter0Settings.statsSource(it) })
                         }
@@ -333,9 +365,9 @@ fun StatsPage(app: AppState, visit: Visit) {
                     if (!shown.chartsPending || shown.artists > 0) Fact("%,d".format(shown.artists), "artists")
                 }
             }
-            section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }) { item -> openItem(item) }
-            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }) { item -> openItem(item) }
-            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }) { item -> playItem(item) }
+            section("artists", "Top artists", shown.topArtists, ArtistShapes.small, "artists" in open, { toggle("artists") }, ::openMenu) { item -> openItem(item) }
+            section("albums", "Top albums", shown.topAlbums, Corner.ArtSShape, "albums" in open, { toggle("albums") }, ::openMenu) { item -> openItem(item) }
+            section("songs", "Top songs", shown.topSongs, Corner.ArtSShape, "songs" in open, { toggle("songs") }, ::openMenu) { item -> playItem(item) }
         }
     }
 }
@@ -404,7 +436,16 @@ private fun Fact(value: String, label: String) {
 }
 
 // A top list in two columns, read down: its rank, picture, name and plays.
-private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, title: String, all: List<StatItem>, shape: Shape, whole: Boolean, onWhole: () -> Unit, onClick: (StatItem) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    key: String,
+    title: String,
+    all: List<StatItem>,
+    shape: Shape,
+    whole: Boolean,
+    onWhole: () -> Unit,
+    onContext: ((StatItem) -> Unit)? = null,
+    onClick: (StatItem) -> Unit,
+) {
     if (all.isEmpty()) return
     val items = if (whole) all else all.take(10)
     item(key = "$key-title") {
@@ -420,7 +461,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, 
         val pair = listOfNotNull(IndexedValue(row, items[row]), items.getOrNull(row + rows)?.let { IndexedValue(row + rows, it) })
         item(key = "$key-$row") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
-                pair.forEach { (at, item) -> StatRow(at + 1, item, shape, Modifier.weight(1f)) { onClick(item) } }
+                pair.forEach { (at, item) ->
+                    StatRow(
+                        at + 1,
+                        item,
+                        shape,
+                        Modifier.weight(1f),
+                        onRightClick = onContext?.let { ctx -> { ctx(item) } },
+                    ) { onClick(item) }
+                }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -429,10 +478,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(key: String, 
 }
 
 @Composable
-private fun StatRow(rank: Int, item: StatItem, shape: Shape, modifier: Modifier, onClick: () -> Unit) {
+private fun StatRow(
+    rank: Int,
+    item: StatItem,
+    shape: Shape,
+    modifier: Modifier,
+    onRightClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Row(
         modifier
             .pointerHoverIcon(PointerIcon.Hand)
+            .then(if (onRightClick != null) Modifier.onRightClick(onRightClick) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = Space.Xs),
         verticalAlignment = Alignment.CenterVertically,

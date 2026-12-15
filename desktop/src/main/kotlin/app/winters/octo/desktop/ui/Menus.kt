@@ -2,6 +2,8 @@ package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.isGeneratedMix
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.monthlyYears
+import app.winters.octo.desktop.ter0.playlistLabel
 import app.winters.octo.desktop.ter0.editSmartRules
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.octoExtrasOn
@@ -188,7 +190,7 @@ fun ColumnScope.SongMenu(
                     val label = songActionLabel(
                         action,
                         if (action == SongAction.AddToLibrary) saved else starred,
-                        last?.name,
+                        last?.name?.let { playlistLabel(it, monthlyYears(app.playlists.map { p -> p.name })) },
                         family.addLabel,
                         kept,
                         fixLabel = fixLabel,

@@ -3,6 +3,20 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.10
+
+- **Flat 0ledpuccin controls**: `GlazeRound`, `GlazeCapsule`, and `GlassField`
+  search/input bars now use crisp flat tonal surfaces (`#F5C2E7` solid pink
+  for primary Play/Resume actions, `#18181C` + `#2A2630` border for secondary
+  actions, `#101013` + `#1E1D23` border for search fields) with zero glow.
+- **Pitch-black context menus**: Right-click menus now render on an opaque
+  `#08080A` card with a `#3B2D38` hairline border, `#1E1C22` dividers, and
+  Style B hover pills (`#1E1D24` + Mocha Pink text/icons).
+- **Stats**: Added a Refresh button (bypassing the chart cache and skipping
+  empty remote results) and right-click context menus on Top Artists, Top
+  Albums, and Top Songs rows.
+- **"Add to last playlist"** now formats the playlist name for display.
+
 ## 1.4.9
 
 - Moved **Mixes** into the **Library** sidebar group (at the top, above
