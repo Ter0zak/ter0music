@@ -18,6 +18,7 @@ import app.winters.octo.data.HeaderDraft
 import app.winters.octo.desktop.secrets.RunOnlySecrets
 import app.winters.octo.desktop.secrets.SecretStore
 import app.winters.octo.desktop.secrets.SecretStoreException
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.secrets.secretAccount
 import app.winters.octo.desktop.settings.CertFile
 import app.winters.octo.desktop.settings.SavedServer
@@ -723,7 +724,7 @@ class Accounts(
             is CertificateLoad.Unreadable -> return ClientOpen.NoPassword
         }
         val own = checkClient(listOfNotNull(main, home), headers, certificate)
-        val client = SubsonicClient(main, Credentials(saved.username, secret, saved.authMode), own.http, clientName = "Octo", route = { main })
+        val client = SubsonicClient(main, Credentials(saved.username, secret, saved.authMode), own.http, clientName = if (Brand.SHOWN_NAME == "Octo") "Octo" else "zer0play Desktop", route = { main })
         val mainUrl = main
         val homeUrl = home
         return ClientOpen.Ready(
@@ -1440,7 +1441,7 @@ class Accounts(
         activeGeneration = generation
         // "Octo" as the client name, as the phone app sends: Octo then
         // serves covers of songs found online plain, without its mark.
-        val client = SubsonicClient(main, creds, http, clientName = "Octo", route = { chooser?.activeUrl() ?: main })
+        val client = SubsonicClient(main, creds, http, clientName = if (Brand.SHOWN_NAME == "Octo") "Octo" else "zer0play Desktop", route = { chooser?.activeUrl() ?: main })
         return Connection(client, saved, headers, generation, gatewayOrigins(main, home))
     }
 

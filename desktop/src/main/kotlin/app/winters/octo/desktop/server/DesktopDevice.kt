@@ -30,7 +30,7 @@ fun computerName(env: (String) -> String? = System::getenv): String =
     env("COMPUTERNAME")?.takeIf(String::isNotBlank)
         ?: env("HOSTNAME")?.takeIf(String::isNotBlank)
         ?: runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.takeIf(String::isNotBlank)?.removeSuffix(".local")
-        ?: "Octo for ${osName(currentOs())}"
+        ?: "${Brand.SHOWN_NAME} for ${osName(currentOs())}"
 
 // The system as Octo's server names it.
 fun osName(os: DesktopOs): String = when (os) {

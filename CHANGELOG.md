@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.5
+
+- Navidrome now sees this player as **zer0play Desktop** instead of
+  `Octo` or `ter0music`, and ListenBrainz / HTTP requests identify as
+  `zer0play/`.
+- Home's "Pick up where you left off" banner now shows legacy `ter0music`
+  or `Octo` device names as `zer0play`.
+
 ## 1.4.4
 
 - Segmented controls (such as Queue | Lyrics | Info) now use a crisp

@@ -70,7 +70,7 @@ internal class ListenBrainz(
             addPathSegment("user").addPathSegment(username).addPathSegment(path)
             params.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
-        val request = Request.Builder().url(url).header("User-Agent", "ter0music/1.3 (https://github.com/Ter0zak/ter0music)").build()
+        val request = Request.Builder().url(url).header("User-Agent", "zer0play/1.4 (https://github.com/Ter0zak/ter0music)").build()
         pace.waitTurn()
         val (response, body) = runInterruptible(Dispatchers.IO) {
             http.newCall(request).execute().use { it to if (it.code == 200) it.body.string() else "" }

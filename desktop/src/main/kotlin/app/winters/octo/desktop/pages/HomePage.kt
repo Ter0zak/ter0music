@@ -7,6 +7,7 @@ import app.winters.octo.desktop.ter0.offersSection
 import app.winters.octo.desktop.ter0.QuickTiles
 import app.winters.octo.desktop.ter0.ResumeRow
 import app.winters.octo.desktop.ter0.GreetingTitle
+import app.winters.octo.desktop.ter0.displayDeviceName
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.NewReleasesShelf
@@ -379,7 +380,7 @@ private fun ResumeCard(app: AppState, offer: ResumeOffer) {
     ) {
         Cover(offer.remote.current?.coverArt, Modifier.size(FrameSize.PlayerCover), shape = Corner.ArtMShape, placeholder = OctoIcons.Songs)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.Xxs)) {
-            Txt(offer.device?.let { "Pick up where you left off on $it" } ?: "Pick up where you left off", OctoType.caption, OctoColors.TextMuted)
+            Txt(displayDeviceName(offer.device)?.let { "Pick up where you left off on $it" } ?: "Pick up where you left off", OctoType.caption, OctoColors.TextMuted)
             Txt(offer.title, OctoType.label)
             offer.artist?.let { Txt(it, OctoType.bodySmall, OctoColors.TextSecondary) }
         }

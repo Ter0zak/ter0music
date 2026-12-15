@@ -81,6 +81,10 @@ fun greeting(name: String?, now: LocalDateTime = LocalDateTime.now()): String {
 
 fun greetingName(app: AppState): String? = Ter0Settings.greetingName.ifBlank { app.connection?.client?.username.orEmpty() }.takeIf(String::isNotBlank)
 
+fun displayDeviceName(device: String?): String? = device?.trim()?.takeIf(String::isNotEmpty)?.let {
+    if (it.equals("ter0music", ignoreCase = true) || it.equals("Octo", ignoreCase = true)) Brand.SHOWN_NAME else it
+}
+
 private val GreetingType by lazy {
     val bytes = Brand::class.java.getResourceAsStream("/octo-fonts/outfit.ttf")!!.use { it.readBytes() }
     DesktopType.pageTitle.copy(fontFamily = FontFamily(Font("Outfit Bold", bytes, FontWeight.Bold)),
@@ -154,7 +158,7 @@ fun ResumeRow(app: AppState, offer: ResumeOffer) {
     ) {
         Cover(offer.remote.current?.coverArt, Modifier.size(56.dp), shape = TileArt, placeholder = OctoIcons.Songs)
         Column(Modifier.weight(1f)) {
-            val caption = offer.device?.let { "Pick up where you left off on $it" } ?: "Pick up where you left off"
+            val caption = displayDeviceName(offer.device)?.let { "Pick up where you left off on $it" } ?: "Pick up where you left off"
             CutTxt(caption, DesktopType.meta, OctoColors.TextMuted)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CutTxt(offer.title, DesktopType.emphasis, modifier = Modifier.weight(1f, fill = false))

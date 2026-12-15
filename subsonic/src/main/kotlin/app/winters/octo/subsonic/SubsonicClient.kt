@@ -62,7 +62,7 @@ class SubsonicClient(
     // the client, from the security installed on it, so every route keeps
     // to the same rules.
     private val http: OkHttpClient,
-    private val clientName: String = "ter0music",
+    private val clientName: String = "zer0play Desktop",
     // The library folder calls are limited to, or null for all of them.
     val musicFolderId: String? = null,
     // Where calls go right now, when the server has more than one address.
