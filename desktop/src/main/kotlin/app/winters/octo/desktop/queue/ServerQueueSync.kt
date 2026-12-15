@@ -219,7 +219,12 @@ class ServerQueueSync(
         val current = found?.current ?: return null
         if (!shouldOfferResume(found, marks.savedAt, marks.answeredAt, marks.ownStamp)) return null
         // Octo on another device calls itself Octo too; that says nothing.
-        val device = found.changedBy?.trim()?.takeIf { it.isNotEmpty() && !it.equals("Octo", ignoreCase = true) }
+        val device = found.changedBy?.trim()?.takeIf {
+            it.isNotEmpty() &&
+                !it.equals("Octo", ignoreCase = true) &&
+                !it.equals("ter0music", ignoreCase = true) &&
+                !it.equals("zer0play Desktop", ignoreCase = true)
+        }
         return ResumeOffer(device, current.title, current.displayArtist ?: current.artist, found)
     }
 

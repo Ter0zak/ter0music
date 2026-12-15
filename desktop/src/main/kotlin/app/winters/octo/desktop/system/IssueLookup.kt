@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -60,7 +61,7 @@ object GitHubIssues {
 
     // The request, with no sign-in of any kind.
     fun request(signature: String, repo: String): Request =
-        Request.Builder().url(searchUrl(signature, repo)).header("Accept", "application/vnd.github+json").header("User-Agent", "Octo").build()
+        Request.Builder().url(searchUrl(signature, repo)).header("Accept", "application/vnd.github+json").header("User-Agent", Brand.SHOWN_NAME).build()
 
     internal val http: OkHttpClient by lazy {
         OkHttpClient.Builder()

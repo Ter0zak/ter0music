@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.system
 
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.ShownTray
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,15 +60,15 @@ fun trayMenu(now: NowPlaying?, miniPlayerOpen: Boolean): List<TrayEntry> = listO
     TrayEntry.Action(TrayAction.ShowWindow, "Show Octo"),
     TrayEntry.Action(TrayAction.MiniPlayer, if (miniPlayerOpen) "Close the mini player" else "Mini player"),
     TrayEntry.Divider,
-    TrayEntry.Action(TrayAction.Quit, "Quit Octo"),
+    TrayEntry.Action(TrayAction.Quit, "Quit ${Brand.SHOWN_NAME}"),
 )
 
 // The words shown when the pointer rests on the tray icon: the read of the
 // library while one runs and the window is hidden (`read`), its step and
 // count, and otherwise what plays.
 fun trayTooltip(now: NowPlaying?, read: CopyRunState? = null): String {
-    if (read != null) return "Octo: " + readLine(read)
-    return now?.let { "Octo: " + shortLabel(songLine(it), 100) } ?: "Octo"
+    if (read != null) return "${Brand.SHOWN_NAME}: " + readLine(read)
+    return now?.let { "${Brand.SHOWN_NAME}: " + shortLabel(songLine(it), 100) } ?: Brand.SHOWN_NAME
 }
 
 // Whether closing the window leaves Octo in the tray: only with the setting
@@ -170,7 +171,7 @@ class TrayKeeper(
 class AwtTray(private val onAction: (TrayAction) -> Unit) : ShownTray {
     private var icon: TrayIcon? = null
     private var image: Image? = null
-    private var tooltip = "Octo"
+    private var tooltip = Brand.SHOWN_NAME
     private var entries: List<TrayEntry> = emptyList()
 
     // Passes on the system's word that its tray is there (true) or gone.

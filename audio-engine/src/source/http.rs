@@ -191,7 +191,7 @@ fn agent_with_parts(
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_send_request(Some(Duration::from_secs(10)))
         .timeout_recv_response(Some(Duration::from_secs(15)))
-        .user_agent("Octo")
+        .user_agent("zer0play Desktop")
         .build();
     // ureq's usual chain, with a cancellable TCP socket, TLS that also knows
     // the pins, old SHOUTcast servers' ICY answers read as HTTP, and a limit

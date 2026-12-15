@@ -3,6 +3,16 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.6
+
+- The audio engine's stream requests now identify as **zer0play Desktop**
+  instead of `Octo` on Navidrome's Players page.
+- Queue sync now ignores `zer0play Desktop` (and legacy `ter0music` / `Octo`)
+  as its own device so it doesn't offer "Pick up where you left off" for
+  desktop's own playback.
+- Updated system tray tooltips, tray Quit label, and issue lookup User-Agent
+  to use `zer0play`.
+
 ## 1.4.5
 
 - Navidrome now sees this player as **zer0play Desktop** instead of
