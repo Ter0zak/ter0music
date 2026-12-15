@@ -13,6 +13,7 @@ import app.winters.octo.desktop.ter0.Mix
 // Every page the main area can show.
 sealed interface Page {
     data object Home : Page
+    data object Mixes : Page
     data object Search : Page
     data object Songs : Page
     data object Albums : Page
@@ -71,7 +72,7 @@ sealed interface SidebarItem {
 // that is not in it (an album, an artist), which keeps the item of the page
 // it was opened from.
 fun sidebarItemOf(page: Page): SidebarItem? = when (page) {
-    Page.Home, Page.Search, Page.Songs, Page.Albums, Page.Artists, Page.Genres, Page.Folders,
+    Page.Home, Page.Mixes, Page.Search, Page.Songs, Page.Albums, Page.Artists, Page.Genres, Page.Folders,
     Page.Favourites, Page.History, Page.RecentlyAdded, Page.LibraryHealth, Page.Imports, Page.Charts, Page.Family, Page.LiveRadio, Page.Settings, Page.Stats, Page.Downloaded,
     -> SidebarItem.Top(page)
     is Page.Playlist -> SidebarItem.PlaylistItem(page.id)

@@ -6,11 +6,16 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import app.winters.octo.design.scrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
@@ -34,6 +40,7 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.OctoTooltip
 import app.winters.octo.design.Space
 import app.winters.octo.design.TooltipSide
+import app.winters.octo.design.loadIcon
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.CoverOrder
@@ -45,6 +52,7 @@ import app.winters.octo.desktop.nav.Visit
 import app.winters.octo.desktop.pages.HeaderIcon
 import app.winters.octo.desktop.pages.ListHeader
 import app.winters.octo.desktop.pages.WithLibrary
+import app.winters.octo.desktop.pages.cardColumns
 import app.winters.octo.desktop.pages.songsLine
 import app.winters.octo.desktop.ui.DesignedCover
 import app.winters.octo.desktop.ui.FailedLine
@@ -53,6 +61,7 @@ import app.winters.octo.desktop.ui.MediaCard
 import app.winters.octo.desktop.ui.NoMatches
 import app.winters.octo.desktop.ui.PageLoadingLine
 import app.winters.octo.desktop.ui.PageSide
+import app.winters.octo.desktop.ui.PageTitle
 import app.winters.octo.desktop.ui.SectionTitle
 import app.winters.octo.desktop.ui.ShelfCardWidth
 import app.winters.octo.desktop.ui.SongTable
@@ -139,6 +148,88 @@ private fun MixCover(app: AppState, mix: Mix, modifier: Modifier, shape: Shape) 
     Box(modifier.clip(shape)) {
         Cover(mix.coverArt, Modifier.fillMaxSize(), shape = shape, placeholder = OctoIcons.Artist)
         url?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+internal val MixesIcon: ImageVector by lazy { loadIcon("sym_sparkle").toImageVector() }
+
+@Composable
+fun MixesPage(app: AppState, visit: Visit) {
+    val list = rememberListState(app.navigator, visit)
+    val day by produceState(LocalDate.now()) {
+        while (true) {
+            delay(60_000)
+            value = LocalDate.now()
+        }
+    }
+    var refresh by remember { mutableStateOf(0) }
+    val options = Ter0Settings.profileVersion to Ter0Settings.mixHistory
+    WithLibrary(app) { index ->
+        val mixes by key(index, day, options, refresh) {
+            produceState<List<Mix>?>(null) {
+                app.mixStore.cards(app, index, day) { next ->
+                    value = next
+                }
+                if (value == null) value = emptyList()
+            }
+        }
+        val items = mixes
+        if (items == null) {
+            PageLoadingLine("Loading mixes…")
+            return@WithLibrary
+        }
+        if (items.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = PageSide)) {
+                PageTitle("Mixes", trailing = {
+                    HeaderIcon(RefreshIcon, "Refresh mixes", { refresh++ })
+                })
+                FailedLine("No mixes available yet.", { refresh++ })
+            }
+            return@WithLibrary
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val fit = cardColumns(maxWidth)
+            val rows = items.chunked(fit)
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize().scrollbar(list),
+                contentPadding = PaddingValues(horizontal = PageSide, vertical = Space.L),
+            ) {
+                item(key = "title") {
+                    PageTitle(
+                        "Mixes",
+                        detail = "${items.size} mixes",
+                        trailing = { HeaderIcon(RefreshIcon, "Refresh mixes", { refresh++ }) },
+                    )
+                }
+                items(rows, key = { row -> row.joinToString(",") { it.id } }) { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { mix ->
+                            key(mix.id) {
+                                Box(Modifier.weight(1f)) {
+                                    fun open(play: Boolean) {
+                                        mix.visited = true
+                                        mix.playOnOpen = play
+                                        app.navigator.go(Page.MixDetail(mix))
+                                    }
+                                    MediaCard(
+                                        mix.title,
+                                        mix.sub,
+                                        null,
+                                        onOpen = { open(false) },
+                                        onPlayCover = { open(true) },
+                                        picture = { modifier, shape -> MixCover(app, mix, modifier, shape) },
+                                    )
+                                }
+                            }
+                        }
+                        repeat(fit - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

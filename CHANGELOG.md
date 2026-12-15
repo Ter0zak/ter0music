@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.8
+
+- Added a dedicated **Mixes** entry at the top of the sidebar (including in
+  collapsed icon-rail mode) opening the new **Mixes** grid page with a
+  header Refresh button.
+- Updated active sidebar navigation rows to Style B (solid `#1E1D24` tonal
+  pill with Mocha Pink icon and label, zero glow).
+
 ## 1.4.7
 
 - Artist pages now open immediately from Navidrome's core artist/album data,

@@ -22,6 +22,7 @@ import app.winters.octo.desktop.ter0.sortPlaylists
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.PlaylistSortButton
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.MixesIcon
 import app.winters.octo.desktop.pages.capsMiddle
 import app.winters.octo.desktop.pages.serverUpdateWaits
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,7 +67,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -188,6 +191,12 @@ fun Sidebar(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollbar(list), list) {
             if (!Brand.HOME_IN_TITLE_BAR) item(key = "home") { NavRow("Home", OctoIcons.Home, lit == SidebarItem.Top(Page.Home), rail) { go(Page.Home) } }
+            if (Brand.HOME_MIXES) {
+                item(key = "mixes") {
+                    val page = app.navigator.current.page
+                    NavRow("Mixes", MixesIcon, lit == SidebarItem.Top(Page.Mixes) || page is Page.MixDetail, rail) { go(Page.Mixes) }
+                }
+            }
             // The charts, from an Octo server that has them; asked once per server.
             val charts = app.search?.charts
             if (charts != null) {
@@ -513,15 +522,23 @@ private fun NavRow(
                 },
             contentAlignment = if (rail) Alignment.Center else Alignment.CenterStart,
         ) {
-            if (selected) GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
+            val tonalSelected = selected && !LocalOctoSurfaces.current.light
+            if (selected) {
+                if (tonalSelected) {
+                    Box(Modifier.matchParentSize().clip(Corner.ControlShape).background(Color(0xFF1E1D24)))
+                } else {
+                    GlazeSelected(Modifier.matchParentSize(), Corner.ControlShape)
+                }
+            }
+            val selectedTint = if (tonalSelected) OctoColors.Accent else OctoColors.TextPrimary
             SelectedFill(selected && LocalOctoSurfaces.current.light) {
                 Row(Modifier.padding(horizontal = if (rail) Space.None else Space.M), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                     Box {
-                        Glyph(icon, size = IconSize.Toolbar, tint = if (selected) OctoColors.TextPrimary else OctoColors.TextSecondary)
+                        Glyph(icon, size = IconSize.Toolbar, tint = if (selected) selectedTint else OctoColors.TextSecondary)
                         // On the rail the dot sits on the icon's corner.
                         if (mark != null && rail) NavMark(Modifier.align(Alignment.TopEnd))
                     }
-                    if (!rail) Txt(label, DesktopType.body, if (selected) OctoColors.TextPrimary else OctoColors.TextSecondary, Modifier.weight(1f, fill = trailing != null))
+                    if (!rail) Txt(label, DesktopType.body, if (selected) selectedTint else OctoColors.TextSecondary, Modifier.weight(1f, fill = trailing != null))
                     if (mark != null && !rail) NavMark()
                     if (trailing != null && !rail) trailing()
                 }

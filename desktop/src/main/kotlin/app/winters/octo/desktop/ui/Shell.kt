@@ -4,6 +4,7 @@ import app.winters.octo.desktop.ter0.Updater
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.DownloadedPage
 import app.winters.octo.desktop.ter0.MixPage
+import app.winters.octo.desktop.ter0.MixesPage
 import app.winters.octo.desktop.ter0.FollowPlayedPlaylists
 import app.winters.octo.desktop.ter0.AlbumDates
 import app.winters.octo.desktop.ter0.Sonic
@@ -1032,6 +1033,7 @@ private fun PageHost(app: AppState) {
 private fun PageFor(app: AppState, visit: Visit) {
     when (val page = visit.page) {
         Page.Home -> HomePage(app, visit)
+        Page.Mixes -> MixesPage(app, visit)
         Page.Search -> SearchPage(app, visit)
         Page.Songs -> SongsPage(app, visit)
         Page.Albums -> AlbumsPage(app, visit)

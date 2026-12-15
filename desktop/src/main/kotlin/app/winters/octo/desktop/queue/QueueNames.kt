@@ -13,6 +13,7 @@ fun queueNameFor(page: Page, songs: List<Song>, playlistName: (String) -> String
     return when (page) {
         is Page.Playlist -> playlistName(page.id)
         is Page.MixDetail -> page.mix.title
+        Page.Mixes -> "Mixes"
         // A live list's name, looked up the same way.
         is Page.LiveList -> playlistName(page.id)
         is Page.Artist -> page.name.ifBlank { null } ?: album
