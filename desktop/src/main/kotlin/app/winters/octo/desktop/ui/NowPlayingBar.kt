@@ -261,11 +261,29 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, comp
         } else if (song != null && landed != null && isOutside(app, song)) {
             val copy = song.copy(id = landed)
             val starred = app.isStarred(copy)
-            IconAction(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setStarred(listOf(copy), !starred) }, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = if (starred) OctoColors.Highlight else OctoColors.TextPrimary)
+            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+            IconAction(
+                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                if (starred) "Remove from favorites" else "Add to favorites",
+                { app.setStarred(listOf(copy), !starred) },
+                size = ControlHeight.M,
+                iconSize = IconSize.Toolbar,
+                active = heartLit,
+                tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
+            )
             if (!compact) RatingStars(app, copy, app.ratingOf(copy))
         } else if (song != null) {
             val starred = app.isStarred(song)
-            IconAction(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setStarred(listOf(song), !starred) }, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = if (starred) OctoColors.Highlight else OctoColors.TextPrimary)
+            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+            IconAction(
+                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                if (starred) "Remove from favorites" else "Add to favorites",
+                { app.setStarred(listOf(song), !starred) },
+                size = ControlHeight.M,
+                iconSize = IconSize.Toolbar,
+                active = heartLit,
+                tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
+            )
             if (!compact) RatingStars(app, song, app.ratingOf(song))
         }
     }

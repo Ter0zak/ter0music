@@ -334,7 +334,14 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                 ) {
                     PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty() || ranked.isNotEmpty())
                     val starred = app.isArtistStarred(id, index?.artists?.firstOrNull { it.id == id }?.starred)
-                    HeaderIcon(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setArtistStarred(id, !starred) })
+                    val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+                    HeaderIcon(
+                        if (starred) OctoIcons.Liked else OctoIcons.Like,
+                        if (starred) "Remove from favorites" else "Add to favorites",
+                        { app.setArtistStarred(id, !starred) },
+                        active = heartLit,
+                        tint = if (heartLit) OctoColors.Accent else OctoColors.TextSecondary,
+                    )
                     HeaderIcon(OctoIcons.Radio, "Start radio", { app.startArtistRadio(id, name) })
                     if (!settings.libraryOnly && app.connection != null && besideName) {
                         TextAction(

@@ -182,7 +182,14 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                         PlayAndShuffle({ app.play(songs) }, { app.play(songs, shuffle = true) }, enabled = songs.isNotEmpty())
                         if (inLibrary) {
                             val starred = app.isAlbumStarred(album.id, album.starred ?: app.library?.index?.albums?.firstOrNull { it.id == album.id }?.starred)
-                            HeaderIcon(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setAlbumStarred(album.id, !starred) })
+                            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+                            HeaderIcon(
+                                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                                if (starred) "Remove from favorites" else "Add to favorites",
+                                { app.setAlbumStarred(album.id, !starred) },
+                                active = heartLit,
+                                tint = if (heartLit) OctoColors.Accent else OctoColors.TextSecondary,
+                            )
                         }
                         HeaderIcon(OctoIcons.AddToQueue, "Add to queue", { app.addToQueue(songs) }, enabled = songs.isNotEmpty())
                         if (Sonic.offered && songs.isNotEmpty()) {

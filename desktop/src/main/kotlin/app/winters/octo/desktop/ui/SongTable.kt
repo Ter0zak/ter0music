@@ -942,6 +942,7 @@ private fun SongCell(
         SongColumn.Size -> Txt(song.size?.takeIf { it > 0 }?.let { sizeText(it) }.orEmpty(), numbers, muted, align = TextAlign.End)
         SongColumn.Favourite -> if (!outside) {
             val starred = app.isStarred(song)
+            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
             if (starred || hovered) {
                 IconAction(
                     if (starred) OctoIcons.Liked else OctoIcons.Like,
@@ -949,7 +950,8 @@ private fun SongCell(
                     { app.setStarred(listOf(song), !starred) },
                     size = ControlHeight.S,
                     iconSize = IconSize.Table,
-                    tint = if (starred) OctoColors.TextSecondary else muted,
+                    active = heartLit,
+                    tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.TextSecondary) else muted,
                 )
             }
         }

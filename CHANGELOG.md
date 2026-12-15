@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.14
+
+- Liked hearts across tracklists, the bottom player bar, and Album/Artist
+  headers now shine with a Mocha Pink (`#F5C2E7`) tint and subtle pink glow,
+  matching 5-star ratings.
+
 ## 1.4.13
 
 - **Bottom player bar**: Play/Pause is now a solid Mocha Pink squircle with a

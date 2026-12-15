@@ -166,8 +166,16 @@ fun PlayAndShuffle(onPlay: () -> Unit, onShuffle: () -> Unit, enabled: Boolean =
 
 // An action as an icon beside them: the heart, Add to queue, a radio.
 @Composable
-fun HeaderIcon(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    IconAction(icon, description, onClick, modifier, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = enabled, tint = OctoColors.TextSecondary)
+fun HeaderIcon(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    tint: Color = OctoColors.TextSecondary,
+) =
+    IconAction(icon, description, onClick, modifier, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = enabled, active = active, tint = tint)
 
 // More, opening the page's menu under itself.
 @Composable
