@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +36,7 @@ import app.winters.octo.desktop.artistSongs
 import app.winters.octo.desktop.library.isOutsideSong
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.playlistSongs
+import app.winters.octo.desktop.playlistView
 import app.winters.octo.desktop.ratingOf
 import app.winters.octo.desktop.removeFromPlaylist
 import app.winters.octo.desktop.removeFromQueue
@@ -698,9 +700,13 @@ fun ColumnScope.PlaylistChooser(app: AppState, songs: suspend () -> List<Song>, 
         AddAgainMenu(app, question, close) { asking = null }
         return
     }
+    val years = remember(app.playlists) { monthlyYears(app.playlists.map { it.name }) }
+    val targetIds by produceState<Set<String>>(emptySet(), songs) {
+        value = gathered().mapTo(HashSet()) { it.id }
+    }
     MenuBack("Add to playlist", back)
     adding?.let {
-        MenuRow("Adding to ${it.name}", {}, OctoIcons.AddToPlaylist, enabled = false)
+        MenuRow("Adding to ${playlistLabel(it.name, years)}", {}, OctoIcons.AddToPlaylist, enabled = false)
         return
     }
     if (naming) {
@@ -735,9 +741,15 @@ fun ColumnScope.PlaylistChooser(app: AppState, songs: suspend () -> List<Song>, 
             Txt(it, OctoType.label, OctoColors.TextSecondary, Modifier.padding(start = Space.Xl, end = Space.Xl, top = Space.L - Space.Xxs, bottom = Space.Xxs).semantics { heading() })
         }
         group.items.forEach { playlist ->
-            MenuRow(playlist.name, { pick(playlist) }, detail = "${playlist.songCount}", leading = {
-                PlaylistPicture(app, playlist, Modifier.size(FrameSize.MenuArt), Corner.ArtSShape)
-            })
+            val existingIds = app.playlistView(playlist.id)?.entry?.mapTo(HashSet()) { it.id }.orEmpty()
+            val alreadyIn = targetIds.isNotEmpty() && targetIds.all { it in existingIds }
+            MenuRow(
+                playlistLabel(playlist.name, years),
+                { pick(playlist) },
+                detail = "${playlist.songCount}",
+                leading = { PlaylistPicture(app, playlist, Modifier.size(FrameSize.MenuArt), Corner.ArtSShape) },
+                checked = alreadyIn,
+            )
         }
     }
 }

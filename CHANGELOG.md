@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.11
+
+- **Add to playlist picker** now shows a Mocha Pink checkmark beside the
+  song count for cached playlists that already contain the selected song(s),
+  and formats playlist names for display (`YY_MM`, `_automatic`, `YY HoF`).
+
 ## 1.4.10
 
 - **Flat 0ledpuccin controls**: `GlazeRound`, `GlazeCapsule`, and `GlassField`
