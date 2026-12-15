@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.7
+
+- Artist pages now open immediately from Navidrome's core artist/album data,
+  while external biography, similar artists, and top songs load
+  asynchronously in the background (with an 8s timeout and a 100-entry
+  session cache for instant revisits).
+
 ## 1.4.6
 
 - The audio engine's stream requests now identify as **zer0play Desktop**

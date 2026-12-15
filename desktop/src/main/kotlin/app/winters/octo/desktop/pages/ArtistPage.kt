@@ -98,6 +98,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // What an artist page shows, as the server answers for them: their own
 // albums newest first, their most played songs, artists like them, their
@@ -132,28 +133,41 @@ fun ArtistPage(app: AppState, visit: Visit, id: String, name: String) {
     loaded.show(Modifier.padding(horizontal = PageSide)) { artist -> ArtistBody(app, visit, id, name, artist, list) }
 }
 
-private suspend fun loadArtist(connection: Connection, id: String): ArtistView = coroutineScope {
-    val artist = connection.client.artist(id)
-    val info = async { runCatching { connection.client.artistInfo(id, similar = 12) }.getOrNull() }
-    val byId = connection.supports("topSongsByArtistId")
-    val top = async {
-        try {
-            connection.client.topSongs(artist.name, 10, if (byId) id else null)
-        } catch (e: SubsonicException) {
-            emptyList()
-        }
+private data class ArtistExtras(
+    val top: List<Song> = emptyList(),
+    val similar: List<Artist> = emptyList(),
+    val picture: String? = null,
+    val about: String? = null,
+    val lastFm: String? = null,
+    val musicBrainz: String? = null,
+)
+
+private object ArtistExtrasCache {
+    private const val MAX_ENTRIES = 100
+    private val entries = object : LinkedHashMap<Pair<String, String>, ArtistExtras>(MAX_ENTRIES + 1, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, String>, ArtistExtras>?): Boolean =
+            size > MAX_ENTRIES
     }
-    val found = info.await()
-    ArtistView(
-        artist.name,
-        artist.coverArt,
-        sortAlbums(artist.album, SortList.ArtistAlbums.default),
-        top.await(),
-        found?.similarArtist.orEmpty().filter { it.id.isNotEmpty() },
-        found?.largeImageUrl?.takeIf(String::isNotBlank),
-        found?.biography?.let(::cleanBiography),
-        found?.lastFmUrl,
-        found?.musicBrainzId,
+
+    @Synchronized
+    fun get(serverKey: String, artistId: String): ArtistExtras? = entries[serverKey to artistId]
+
+    @Synchronized
+    fun put(serverKey: String, artistId: String, extras: ArtistExtras) {
+        entries[serverKey to artistId] = extras
+    }
+}
+
+private suspend fun loadArtist(connection: Connection, id: String): ArtistView {
+    val artist = connection.client.artist(id)
+    return ArtistView(
+        name = artist.name,
+        coverArt = artist.coverArt,
+        albums = sortAlbums(artist.album, SortList.ArtistAlbums.default),
+        top = emptyList(),
+        similar = emptyList(),
+        picture = null,
+        about = null,
     )
 }
 
@@ -161,10 +175,43 @@ private suspend fun loadArtist(connection: Connection, id: String): ArtistView =
 private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: String, artist: ArtistView, list: androidx.compose.foundation.lazy.LazyListState) {
     val name = artist.name.ifEmpty { fallbackName }
     val index = rememberIndex(app)
+    val connection = app.connection
+    val serverKey = connection?.client?.primaryUrl?.toString().orEmpty()
+    val extras by produceState(ArtistExtrasCache.get(serverKey, id) ?: ArtistExtras(), connection, id, name) {
+        if (connection == null) return@produceState
+        ArtistExtrasCache.get(serverKey, id)?.let {
+            value = it
+            return@produceState
+        }
+        val byId = connection.supports("topSongsByArtistId")
+        val loaded = withContext(Dispatchers.IO) {
+            coroutineScope {
+                val info = async {
+                    withTimeoutOrNull(8_000) { runCatching { connection.client.artistInfo(id, similar = 12) }.getOrNull() }
+                }
+                val topSongs = async {
+                    withTimeoutOrNull(8_000) {
+                        runCatching { connection.client.topSongs(name, 10, if (byId) id else null) }.getOrElse { emptyList() }
+                    } ?: emptyList()
+                }
+                val found = info.await()
+                ArtistExtras(
+                    top = topSongs.await(),
+                    similar = found?.similarArtist.orEmpty().filter { it.id.isNotEmpty() },
+                    picture = found?.largeImageUrl?.takeIf(String::isNotBlank),
+                    about = found?.biography?.let(::cleanBiography),
+                    lastFm = found?.lastFmUrl,
+                    musicBrainz = found?.musicBrainzId,
+                )
+            }
+        }
+        ArtistExtrasCache.put(serverKey, id, loaded)
+        value = loaded
+    }
     // Top songs found online are left out with "Library songs only" on.
     val settings by app.settings.state.collectAsState()
-    val topOutside = rememberOutside(app, artist.top)
-    val top = remember(artist, topOutside, settings.libraryOnly) { librarySongs(artist.top, topOutside, settings.libraryOnly) }
+    val topOutside = rememberOutside(app, extras.top)
+    val top = remember(extras.top, topOutside, settings.libraryOnly) { librarySongs(extras.top, topOutside, settings.libraryOnly) }
     val own = remember(artist) { artist.albums.mapTo(HashSet()) { it.id } }
     // What the page counts and plays (the library's albums, or an online
     // artist's), and what its shelves show (outside albums marked).
@@ -266,7 +313,7 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
             page.item("head") {
                 EntityHeader(
                     name,
-                    picture = { ArtistPicture(name, artist.coverArt, artist.picture, it) },
+                    picture = { ArtistPicture(name, artist.coverArt, extras.picture, it) },
                     tint = rememberCoverTint(artist.coverArt ?: playAlbums.firstOrNull()?.coverArt),
                     facts = artistFacts(artist.albums, settings.libraryOnly, known),
                     control = {
@@ -277,13 +324,13 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                                 // The shelves found online share one link, to the first of them.
                                 groups.filterNot { it.outside }.forEach { shelf -> add(shelf.title to { jump("group-${shelf.key}") }) }
                                 groups.firstOrNull { it.outside }?.let { first -> add("Not in your library" to { jump("group-${first.key}") }) }
-                                if (artist.similar.isNotEmpty()) add(similarTitle to { jump("similar-title") })
-                                if (aboutAtFoot && artist.about != null) add("About" to { jump("about-title") })
+                                if (extras.similar.isNotEmpty()) add(similarTitle to { jump("similar-title") })
+                                if (aboutAtFoot && extras.about != null) add("About" to { jump("about-title") })
                                 if (playAlbums.isNotEmpty()) add("All songs" to { jump("all-title") })
                             },
                         )
                     },
-                    aside = artist.about?.takeIf { besideName && !aboutAtFoot }?.let { about -> { Biography(about, beside = true) } },
+                    aside = extras.about?.takeIf { besideName && !aboutAtFoot }?.let { about -> { Biography(about, beside = true) } },
                 ) {
                     PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty() || ranked.isNotEmpty())
                     val starred = app.isArtistStarred(id, index?.artists?.firstOrNull { it.id == id }?.starred)
@@ -310,7 +357,7 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                     }
                 }
             }
-            artist.about?.takeIf { !besideName && !aboutAtFoot }?.let { about -> page.item("about") { Biography(about) } }
+            extras.about?.takeIf { !besideName && !aboutAtFoot }?.let { about -> page.item("about") { Biography(about) } }
             if (popular.isNotEmpty() || (Brand.ARTIST_EXTRAS && (top.isNotEmpty() || ownSongs.isNotEmpty()))) {
                 val action = when {
                     popular.size <= topShown -> null
@@ -351,31 +398,32 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                 }
                 page.cards("group-${shelf.key}-cards", shelf.albums, columns) { AlbumCard(app, it, outside = it.isExternal) }
             }
-            if (artist.similar.isNotEmpty()) {
+            if (extras.similar.isNotEmpty()) {
                 page.item("similar-title") {
                     GroupTitle(
                         similarTitle,
                         action = when {
-                            artist.similar.size <= artistColumns -> null
+                            extras.similar.size <= artistColumns -> null
                             similarAll -> "Show fewer"
-                            else -> "Show all ${artist.similar.size}"
+                            else -> "Show all ${extras.similar.size}"
                         },
                     ) { similarAll = !similarAll }
                 }
                 // ter0music: the ones not in the library dimmed (ter0/ArtistExtras.kt).
                 val knownArtists = index?.artists?.mapTo(HashSet()) { it.id }.orEmpty()
-                page.cards("similar", if (similarAll) artist.similar else artist.similar.take(artistColumns), artistColumns) { if (Brand.ARTIST_EXTRAS) FanCard(app, it, knownArtists) else ArtistCard(app, it) }
+                page.cards("similar", if (similarAll) extras.similar else extras.similar.take(artistColumns), artistColumns) { if (Brand.ARTIST_EXTRAS) FanCard(app, it, knownArtists) else ArtistCard(app, it) }
             }
-            if (aboutAtFoot && artist.about != null) {
+            val aboutText = extras.about
+            if (aboutAtFoot && aboutText != null) {
                 page.item("about-title") { GroupTitle("About") }
                 page.item("about") {
                     Column {
-                        Biography(artist.about)
-                        ArtistLinks(app, artistLinks(name, artist.lastFm, artist.musicBrainz))
+                        Biography(aboutText)
+                        ArtistLinks(app, artistLinks(name, extras.lastFm, extras.musicBrainz))
                     }
                 }
             } else if (aboutAtFoot) {
-                page.item("about-links") { ArtistLinks(app, artistLinks(name, artist.lastFm, artist.musicBrainz)) }
+                page.item("about-links") { ArtistLinks(app, artistLinks(name, extras.lastFm, extras.musicBrainz)) }
             }
             if (playAlbums.isNotEmpty()) page.item("all-title") {
                 if (Brand.ARTIST_EXTRAS) {
