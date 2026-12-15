@@ -30,16 +30,16 @@ class SidebarLayoutTest {
         assertEquals(SidebarLayout.Library, shown())
         SidebarLayout.move("Artists", shown(), -1)
         SidebarLayout.move("Artists", shown(), -1)
-        assertEquals(listOf("Artists", "Songs", "Albums", "Genres", "Library health"), shown())
+        assertEquals(listOf("Mixes", "Artists", "Songs", "Albums", "Genres", "Library health"), shown())
         SidebarLayout.hide("Genres", true)
-        assertEquals(listOf("Artists", "Songs", "Albums", "Library health"), shown())
+        assertEquals(listOf("Mixes", "Artists", "Songs", "Albums", "Library health"), shown())
         // The first can't go further up, the last no further down.
-        SidebarLayout.move("Artists", shown(), -1)
+        SidebarLayout.move("Mixes", shown(), -1)
         SidebarLayout.move("Library health", shown(), 1)
-        assertEquals(listOf("Artists", "Songs", "Albums", "Library health"), shown())
+        assertEquals(listOf("Mixes", "Artists", "Songs", "Albums", "Library health"), shown())
         // Shown again, it comes back where it was.
         SidebarLayout.hide("Genres", false)
-        assertEquals(listOf("Artists", "Songs", "Albums", "Genres", "Library health"), shown())
+        assertEquals(listOf("Mixes", "Artists", "Songs", "Albums", "Genres", "Library health"), shown())
     }
 
     // The other group's order is its own.
@@ -48,6 +48,6 @@ class SidebarLayoutTest {
         SidebarLayout.move("Recently added", SidebarLayout.arrange(SidebarLayout.Yours) { it }, -1)
         SidebarLayout.move("Albums", shown(), -1)
         assertEquals(listOf("Recently added", "Recently played", "Stats", "Downloaded"), SidebarLayout.arrange(SidebarLayout.Yours) { it })
-        assertEquals(listOf("Albums", "Songs", "Artists", "Genres", "Library health"), shown())
+        assertEquals(listOf("Mixes", "Albums", "Songs", "Artists", "Genres", "Library health"), shown())
     }
 }

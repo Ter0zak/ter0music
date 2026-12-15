@@ -143,6 +143,7 @@ import app.winters.octo.playlists.PlaylistFolderWords
 private class Place(val page: Page, val label: String, val icon: ImageVector)
 
 private val LibraryPlaces = listOf(
+    Place(Page.Mixes, "Mixes", MixesIcon),
     Place(Page.Songs, "Songs", OctoIcons.Songs),
     Place(Page.Albums, "Albums", OctoIcons.Album),
     Place(Page.Artists, "Artists", OctoIcons.Artist),
@@ -191,12 +192,6 @@ fun Sidebar(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollbar(list), list) {
             if (!Brand.HOME_IN_TITLE_BAR) item(key = "home") { NavRow("Home", OctoIcons.Home, lit == SidebarItem.Top(Page.Home), rail) { go(Page.Home) } }
-            if (Brand.HOME_MIXES) {
-                item(key = "mixes") {
-                    val page = app.navigator.current.page
-                    NavRow("Mixes", MixesIcon, lit == SidebarItem.Top(Page.Mixes) || page is Page.MixDetail, rail) { go(Page.Mixes) }
-                }
-            }
             // The charts, from an Octo server that has them; asked once per server.
             val charts = app.search?.charts
             if (charts != null) {
@@ -205,10 +200,13 @@ fun Sidebar(
                     item(key = "charts") { NavRow("Charts", OctoIcons.Star, lit == SidebarItem.Top(Page.Charts), rail) { go(Page.Charts) } }
                 }
             }
-            val library = LibraryPlaces.filter { Brand.FOLDERS_PAGE || it.page != Page.Folders }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
+            val library = LibraryPlaces.filter { (Brand.FOLDERS_PAGE || it.page != Page.Folders) && (Brand.HOME_MIXES || it.page != Page.Mixes) }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }
             if (library.isNotEmpty()) group(app, "library", "Library", rail, frame.foldedGroups) {
                 library.forEach { place ->
-                    item(key = "p:${place.label}") { SidebarEntry(app, place.label, library.map { it.label }) { NavRow(place.label, place.icon, lit == SidebarItem.Top(place.page), rail) { go(place.page) } } }
+                    item(key = "p:${place.label}") {
+                        val selected = lit == SidebarItem.Top(place.page) || (place.page == Page.Mixes && app.navigator.current.page is Page.MixDetail)
+                        SidebarEntry(app, place.label, library.map { it.label }) { NavRow(place.label, place.icon, selected, rail) { go(place.page) } }
+                    }
                 }
             }
             val yours = (YourPlaces + if (Brand.STATS_PAGE) listOf(Place(Page.Stats, "Stats", OctoIcons.Wave), Place(Page.Downloaded, "Downloaded", OctoIcons.Downloaded)) else emptyList()).filter { !Brand.FAVOURITES_AS_PLAYLIST || it.page != Page.Favourites }.let { if (Brand.SIDEBAR_LAYOUT) SidebarLayout.arrange(it) { p -> p.label } else it }

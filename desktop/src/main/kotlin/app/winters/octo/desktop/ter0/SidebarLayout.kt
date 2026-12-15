@@ -46,7 +46,7 @@ import app.winters.octo.subsonic.Song
 // down or hides it; Settings > Appearance > Sidebar shows them again.
 object SidebarLayout {
     // Every entry that can be hidden, by group, in Octo's order.
-    val Library = listOf("Songs", "Albums", "Artists", "Genres", "Library health")
+    val Library = listOf("Mixes", "Songs", "Albums", "Artists", "Genres", "Library health")
     val Yours = listOf("Recently played", "Recently added", "Stats", "Downloaded")
     const val FAVOURITES = "Favorites"
 

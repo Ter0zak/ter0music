@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.9
+
+- Moved **Mixes** into the **Library** sidebar group (at the top, above
+  Songs) so it can be reordered or hidden in **Settings → Appearance →
+  Sidebar** just like other Library items.
+
 ## 1.4.8
 
 - Added a dedicated **Mixes** entry at the top of the sidebar (including in
