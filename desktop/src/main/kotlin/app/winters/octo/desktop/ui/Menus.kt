@@ -18,11 +18,19 @@ import app.winters.octo.ui.family.outsideActions
 import androidx.compose.foundation.layout.size
 import app.winters.octo.design.Corner
 import app.winters.octo.design.FrameSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -746,9 +754,32 @@ fun ColumnScope.PlaylistChooser(app: AppState, songs: suspend () -> List<Song>, 
             MenuRow(
                 playlistLabel(playlist.name, years),
                 { pick(playlist) },
-                detail = "${playlist.songCount}",
                 leading = { PlaylistPicture(app, playlist, Modifier.size(FrameSize.MenuArt), Corner.ArtSShape) },
-                checked = alreadyIn,
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (alreadyIn) {
+                            Box(
+                                Modifier
+                                    .size(18.dp)
+                                    .background(OctoColors.Accent, CircleShape)
+                                    .semantics { contentDescription = "Already in playlist" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Glyph(OctoIcons.Check, size = 12.dp, tint = OctoColors.OnAccent)
+                            }
+                        }
+                        Txt(
+                            "${playlist.songCount}",
+                            OctoType.caption,
+                            OctoColors.TextMuted,
+                            Modifier.widthIn(min = 28.dp),
+                            align = TextAlign.End,
+                        )
+                    }
+                },
             )
         }
     }

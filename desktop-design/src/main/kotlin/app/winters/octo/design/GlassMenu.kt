@@ -599,6 +599,7 @@ fun MenuRow(
     leading: (@Composable () -> Unit)? = null,
     checked: Boolean = false,
     selected: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -651,6 +652,7 @@ fun MenuRow(
                 rowTint,
                 Modifier.weight(1f),
             )
+            if (trailing != null) trailing()
             if (detail != null) Txt(detail, OctoType.caption, OctoColors.TextMuted)
             if (checked || selected) Glyph(OctoIcons.Check, size = IconSize.Table, tint = if (tonal) OctoColors.Accent else OctoColors.TextPrimary)
             if (more) Glyph(OctoIcons.Chevron, size = IconSize.Table, tint = if (tonal && active) OctoColors.Accent else OctoColors.TextMuted)

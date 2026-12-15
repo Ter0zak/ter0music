@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.12
+
+- **Album headers** with multiple credited artists now render each artist as
+  an individually clickable link (e.g., `CHUU · Heize`).
+- **Add to playlist picker** now displays a high-visibility Mocha Pink check
+  badge beside a fixed-width right-aligned song count column so counts stay
+  vertically aligned.
+
 ## 1.4.11
 
 - **Add to playlist picker** now shows a Mocha Pink checkmark beside the

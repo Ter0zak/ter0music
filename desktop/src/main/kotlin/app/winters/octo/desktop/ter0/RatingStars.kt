@@ -28,6 +28,7 @@ import app.winters.octo.design.IconSize
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.Space
+import app.winters.octo.subsonic.AlbumWithSongs
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.setRating
 import app.winters.octo.subsonic.Song
@@ -79,6 +80,43 @@ fun SongArtistLinks(app: AppState, song: Song, single: @Composable () -> Unit) {
                 OctoColors.TextSecondary,
                 Modifier.weight(1f, fill = false).pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { app.navigator.go(Page.Artist(artist.id, artist.name)) },
             )
+        }
+    }
+}
+
+@Composable
+fun AlbumArtistLinks(
+    app: AppState,
+    album: AlbumWithSongs,
+    link: @Composable (name: String, id: String?) -> Unit,
+    single: @Composable () -> Unit,
+) {
+    val index = app.library?.index
+    val structured = index?.albums?.firstOrNull { it.id == album.id }?.artists.orEmpty()
+        .filter { it.id.isNotBlank() && it.name.isNotBlank() }
+    val resolved = if (structured.size >= 2) {
+        structured.map { it.name to it.id }
+    } else {
+        val raw = (album.displayArtist ?: album.artist).trim()
+        val parts = raw.split(Regex("""\s*(?:,|·|•|/|&|\bfeat\.|\bft\.)\s*""", RegexOption.IGNORE_CASE))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (parts.size < 2) emptyList()
+        else {
+            val byName = index?.artists.orEmpty().associateBy { it.name.lowercase() }
+            val songByName = album.song.flatMap { it.artists }.filter { it.id.isNotBlank() && it.name.isNotBlank() }.associateBy { it.name.lowercase() }
+            parts.map { part ->
+                val key = part.lowercase()
+                val id = byName[key]?.id ?: songByName[key]?.id ?: album.artistId?.takeIf { part.equals(album.artist, ignoreCase = true) }
+                part to id
+            }
+        }
+    }
+    if (resolved.size < 2) return single()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        resolved.forEachIndexed { at, (artistName, artistId) ->
+            if (at > 0) Txt(" · ", DesktopType.body, OctoColors.TextSecondary)
+            link(artistName, artistId)
         }
     }
 }

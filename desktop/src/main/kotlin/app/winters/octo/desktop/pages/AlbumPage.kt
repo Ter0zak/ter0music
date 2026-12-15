@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.AlbumArtistLinks
 import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.sonicAlbumMix
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -151,7 +152,18 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                         tint = rememberCoverTint(album.coverArt),
                         picture = { modifier -> AlbumArt(app, album, modifier, online = !inLibrary) },
                         // No line at all for an album with no artist, rather than an empty one.
-                        subtitle = artistName?.takeIf(String::isNotBlank)?.let { name -> { LinkText(name, album.artistId) { app.navigator.go(Page.Artist(it, album.artist)) } } },
+                        subtitle = artistName?.takeIf(String::isNotBlank)?.let { name ->
+                            {
+                                AlbumArtistLinks(
+                                    app,
+                                    album,
+                                    link = { part, artistId ->
+                                        LinkText(part, artistId) { app.navigator.go(Page.Artist(it, part)) }
+                                    },
+                                    single = { LinkText(name, album.artistId) { app.navigator.go(Page.Artist(it, album.artist)) } },
+                                )
+                            }
+                        },
                         facts = albumFacts(app, album, songs.size, songs.sumOf { it.duration }, format),
                         control = share?.let {
                             {
