@@ -23,6 +23,10 @@ changed, and [FORK.md](FORK.md) for every change to Octo's own files.
 <td><img src="docs/screenshots/queue.jpg" alt="Queue panel"></td>
 <td><img src="docs/screenshots/info.jpg" alt="Info panel"></td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/mixes.jpg" alt="Mixes page"></td>
+<td><img src="docs/screenshots/playlist.jpg" alt="Playlist page"></td>
+</tr>
 </table>
 
 <sub>The screenshots come from the app's own picture tests, so the covers

@@ -50,6 +50,8 @@ import app.winters.octo.theme.ThemeChoice
 import app.winters.octo.desktop.ter0.followTyping
 import javax.swing.SwingUtilities
 import org.junit.Assume.assumeTrue
+import java.io.File
+import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Rule
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.Sonic
@@ -674,6 +676,79 @@ class Ter0ShotsTest {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun readmeGallery() {
+        assumeTrue(System.getenv("TER0_SHOTS") == "1")
+        System.setProperty("ter0.upstreamLook", "false")
+        Ter0Settings.keep = false
+        val prevGreeting = Ter0Settings.greetingName
+        val prevStats = Ter0Settings.statsPeriod
+        Ter0Settings.greetingName("Ter0")
+        Ter0Settings.statsPeriod(StatsPeriod.AllTime)
+        val library = PolishData.library(900)
+        PolishShotsTest.Rig(folder, library).use { rig ->
+            rig.server.answer("getOpenSubsonicExtensions", """"openSubsonicExtensions":[{"name":"sonicSimilarity","versions":[1]}]""")
+            val matches = library.songs.take(30).joinToString(",") { """{"entry":${it.json()},"similarity":0.86}""" }
+            rig.server.answer("getSonicSimilarTracks", """"sonicMatch":[$matches]""")
+            rig.signIn()
+            rig.playLong()
+            SwingUtilities.invokeAndWait { rig.app.settings.pickTheme(ThemeChoice.Ter0) }
+            val palette = resolvePalette(ThemeChoice.Ter0, AccentChoice.Octo, null, false)
+            val scene = ImageComposeScene(1440, 810, Density(1f)) {
+                ProvideOctoTheme(palette) {
+                    CompositionLocalProvider(LocalTyping provides TypingState()) { Shell(rig.app, null) {} }
+                }
+            }
+            val outDir = File("build/shots/polish/ter0/readme").apply { mkdirs() }
+            fun saveJpg(name: String, settleMs: Long) {
+                val begin = System.currentTimeMillis()
+                var t = 0L
+                while (System.currentTimeMillis() < begin + settleMs) {
+                    SwingUtilities.invokeAndWait { scene.render(t).close() }
+                    Thread.sleep(30)
+                    t = (System.currentTimeMillis() - begin) * 1_000_000
+                }
+                val image = scene.render(t)
+                File(outDir, "$name.jpg").writeBytes(image.encodeToData(EncodedImageFormat.JPEG, 92)!!.bytes)
+                image.close()
+            }
+            try {
+                // 1. Home
+                saveJpg("home", 2_500)
+                // 2. Mixes page
+                SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Mixes) }
+                saveJpg("mixes", 2_000)
+                // 3. Artist page
+                SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Artist("ar-radiohead", "Radiohead")) }
+                saveJpg("artist", 2_000)
+                // 4. Search page
+                SwingUtilities.invokeAndWait {
+                    rig.app.navigator.go(Page.Search)
+                    rig.app.search?.type("ra")
+                }
+                saveJpg("search", 1_500)
+                // 5. Stats page
+                SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Stats) }
+                saveJpg("stats", 2_000)
+                // 6. Album page
+                val albumId = rig.app.library?.index?.albums?.firstOrNull { it.name.startsWith("OK") }?.id ?: PolishData.EXPLICIT_ALBUM
+                SwingUtilities.invokeAndWait { rig.app.navigator.go(Page.Album(albumId)) }
+                saveJpg("album", 2_000)
+                // 7. Queue panel (over Album)
+                SwingUtilities.invokeAndWait { rig.app.showSidePanel(SidePanel.Queue) }
+                saveJpg("queue", 1_200)
+                // 8. Info panel (over Album)
+                SwingUtilities.invokeAndWait { rig.app.showSidePanel(SidePanel.Info) }
+                saveJpg("info", 1_500)
+                SwingUtilities.invokeAndWait { rig.app.showSidePanel(null) }
+            } finally {
+                scene.close()
+                Ter0Settings.greetingName(prevGreeting)
+                Ter0Settings.statsPeriod(prevStats)
             }
         }
     }
