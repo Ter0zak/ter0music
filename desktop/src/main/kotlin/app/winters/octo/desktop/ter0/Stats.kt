@@ -34,6 +34,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntRect
+import app.winters.octo.design.Glyph
+import app.winters.octo.desktop.ui.windowRect
+import java.time.Month
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -98,7 +107,7 @@ val ShownPeriods = listOf(StatsPeriod.Week, StatsPeriod.Month, StatsPeriod.Year,
 
 // Where the Stats page counts from.
 @Serializable
-enum class StatsSource(val label: String) { Library("Navidrome"), LastFm("Last.fm"), ListenBrainz("ListenBrainz") }
+enum class StatsSource(val label: String) { Library("Local"), LastFm("Last.fm"), ListenBrainz("ListenBrainz") }
 
 // A stretch of days: from `start` up to (not including) `end`, its name,
 // and its bars (a day each for a week or month, a month each for a year).
@@ -246,6 +255,7 @@ fun StatsPage(app: AppState, visit: Visit) {
     var reloadNonce by remember { mutableIntStateOf(0) }
     var lastNonce by remember { mutableIntStateOf(0) }
     val pointer = LocalPointer.current
+    var monthAnchor by remember { mutableStateOf(IntRect.Zero) }
     WithLibrary(app) { index ->
         // Read again when the song changes, as a play counts then.
         val playing by remember(app.player) { app.player.state.map { it.current?.song?.id }.distinctUntilChanged() }
@@ -326,7 +336,40 @@ fun StatsPage(app: AppState, visit: Visit) {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.S)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
                                 GlazeSegments(ShownPeriods, period, { it.label }, { Ter0Settings.statsPeriod(it) })
-                                if (period == StatsPeriod.Month || period == StatsPeriod.Year) {
+                                if (period == StatsPeriod.Month) {
+                                    Row(
+                                        Modifier
+                                            .height(ControlHeight.M)
+                                            .onGloballyPositioned { monthAnchor = it.windowRect() }
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFF101013))
+                                            .border(1.dp, Color(0xFF1E1D23), RoundedCornerShape(10.dp))
+                                            .padding(horizontal = Space.Xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        IconAction(OctoIcons.Back, "Earlier month", { back++ }, size = ControlHeight.S, iconSize = IconSize.Inline)
+                                        Txt(
+                                            "${range?.title.orEmpty()} ▾",
+                                            DesktopType.body.copy(fontWeight = FontWeight.Medium),
+                                            OctoColors.Accent,
+                                            Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable(role = Role.Button) {
+                                                    val currentStart = range?.start ?: LocalDate.now().withDayOfMonth(1)
+                                                    app.popups.showUnder(monthAnchor, width = 260.dp) { close ->
+                                                        MonthGridPopover(currentStart, onPick = { pickedYear, pickedMonth ->
+                                                            val now = LocalDate.now()
+                                                            back = ((now.year - pickedYear) * 12 + (now.monthValue - pickedMonth.value)).coerceAtLeast(0)
+                                                            close()
+                                                        })
+                                                    }
+                                                }
+                                                .padding(horizontal = Space.S, vertical = Space.Xxs),
+                                        )
+                                        IconAction(OctoIcons.Forward, "Later month", { if (back > 0) back-- }, size = ControlHeight.S, iconSize = IconSize.Inline, enabled = back > 0)
+                                    }
+                                } else if (period == StatsPeriod.Year) {
                                     IconAction(OctoIcons.Back, "Earlier", { back++ }, size = ControlHeight.M, iconSize = IconSize.Toolbar)
                                     IconAction(OctoIcons.Forward, "Later", { if (back > 0) back-- }, size = ControlHeight.M, iconSize = IconSize.Toolbar, enabled = back > 0)
                                 }
@@ -500,6 +543,51 @@ private fun StatRow(
         Column(Modifier.weight(1f)) {
             CutTxt(item.title, DesktopType.body, OctoColors.TextPrimary, Modifier)
             item.sub?.let { CutTxt(it, DesktopType.meta, OctoColors.TextSecondary, Modifier) }
+        }
+    }
+}
+
+@Composable
+private fun MonthGridPopover(currentStart: LocalDate, onPick: (Int, Month) -> Unit) {
+    val now = LocalDate.now()
+    var year by remember(currentStart) { mutableIntStateOf(currentStart.year) }
+    Column(Modifier.padding(horizontal = Space.M, vertical = Space.S), verticalArrangement = Arrangement.spacedBy(Space.S)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            IconAction(OctoIcons.Back, "Previous year", { year-- }, size = ControlHeight.S, iconSize = IconSize.Inline)
+            Txt("$year", DesktopType.emphasis, OctoColors.TextPrimary)
+            IconAction(OctoIcons.Forward, "Next year", { if (year < now.year) year++ }, size = ControlHeight.S, iconSize = IconSize.Inline, enabled = year < now.year)
+        }
+        Month.entries.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
+                row.forEach { month ->
+                    val future = year > now.year || (year == now.year && month.value > now.monthValue)
+                    val selected = year == currentStart.year && month == currentStart.month
+                    val label = month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(ControlHeight.S)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color(0xFF1E1D24) else Color.Transparent)
+                            .then(
+                                if (!future) {
+                                    Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(role = Role.Button) { onPick(year, month) }
+                                } else Modifier,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Txt(
+                            label,
+                            if (selected) DesktopType.body.copy(fontWeight = FontWeight.SemiBold) else DesktopType.body,
+                            when {
+                                future -> OctoColors.TextMuted.copy(alpha = 0.35f)
+                                selected -> OctoColors.Accent
+                                else -> OctoColors.TextPrimary
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

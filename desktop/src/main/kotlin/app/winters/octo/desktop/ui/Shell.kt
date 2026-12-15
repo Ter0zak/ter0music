@@ -41,7 +41,11 @@ import app.winters.octo.desktop.pages.capsMiddle
 import androidx.compose.ui.layout.FirstBaseline
 import app.winters.octo.desktop.pages.settingsListNeeds
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import app.winters.octo.design.LocalOctoSurfaces
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.SideEffect
@@ -959,14 +963,12 @@ internal fun Notice(
     val focused = LocalWindowFocused.current
     LaunchedEffect(focused) { if (!focused) onHover(false) }
     DisposableEffect(Unit) { onDispose { onHover(false) } }
-    FloatingGlaze(
-        backdrop,
-        modifier
-            .widthIn(max = FrameSize.CardMax)
-            .onPointerEvent(PointerEventType.Enter) { onHover(true) }
-            .onPointerEvent(PointerEventType.Exit) { onHover(false) },
-        shape = RoundedCornerShape(Corner.Panel * 2),
-    ) {
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+    val boxModifier = modifier
+        .widthIn(max = FrameSize.CardMax)
+        .onPointerEvent(PointerEventType.Enter) { onHover(true) }
+        .onPointerEvent(PointerEventType.Exit) { onHover(false) }
+    val noticeContent: @Composable () -> Unit = {
         // A screen reader that follows live regions reads a new notice out.
         Column(
             Modifier
@@ -994,6 +996,25 @@ internal fun Notice(
             }
             if (open && detail != null) Txt(detail, OctoType.caption, OctoColors.TextMuted, Modifier.padding(top = Space.S), maxLines = Int.MAX_VALUE)
         }
+    }
+    if (tonal) {
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            boxModifier
+                .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black, clip = false)
+                .background(Color(0xFF08080A), shape)
+                .border(1.dp, Color(0xFF3B2D38), shape),
+        ) {
+            noticeContent()
+        }
+        return
+    }
+    FloatingGlaze(
+        backdrop,
+        boxModifier,
+        shape = RoundedCornerShape(Corner.Panel * 2),
+    ) {
+        noticeContent()
     }
 }
 

@@ -84,6 +84,8 @@ fun IconAction(
     val motion = motionScale()
     val press by animateFloatAsState(if (pressed) motion.scale(0.9f) else 1f, octoTween(motion, OctoDuration.Press), label = "press")
     val filled = filledWhenOn && toggled == true
+    val tonal = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+    val minimalDot = filled && tonal
     // However small the glyph, the button is never less than the least a
     // pointer should have to hit.
     Box(
@@ -107,17 +109,25 @@ fun IconAction(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val glyphModifier = if (filled) {
+        val glyphModifier = if (filled && !minimalDot) {
             Modifier.size(iconSize + 10.dp).background(tint, CircleShape).padding(5.dp)
         } else {
             Modifier.size(iconSize)
         }
+        val glyphTint = when {
+            minimalDot -> OctoColors.Accent
+            filled -> contentColorFor(tint)
+            else -> tint
+        }
         GlowIcon(
             if (exact) exactPainter(icon) else crispPainter(icon),
-            tint = if (filled) contentColorFor(tint) else tint,
+            tint = glyphTint,
             lit = active && !filled,
             modifier = glyphModifier,
         )
+        if (minimalDot) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(4.dp).background(OctoColors.Accent, CircleShape))
+        }
         TooltipPopup(tip, tooltip)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,11 +24,13 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.winters.octo.design.GlowIcon
 import app.winters.octo.design.Glyph
 import app.winters.octo.design.IconSize
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.Space
+import app.winters.octo.design.crispPainter
 import app.winters.octo.subsonic.AlbumWithSongs
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.setRating
@@ -47,19 +50,22 @@ fun RatingStars(app: AppState, song: Song, rating: Int) {
         (1..5).forEach { star ->
             val shown = if (hover > 0) hover else rating
             val lit = star <= shown
-            Glyph(
-                if (lit) OctoIcons.StarFilled else OctoIcons.Star,
-                Modifier
+            val starTint = when {
+                shown == 5 && lit -> OctoColors.Accent
+                hover > 0 && lit -> OctoColors.Accent
+                lit -> OctoColors.TextPrimary
+                else -> OctoColors.TextMuted.copy(alpha = 0.35f)
+            }
+            GlowIcon(
+                crispPainter(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
+                tint = starTint,
+                lit = lit && shown >= 4,
+                modifier = Modifier
+                    .size(IconSize.Inline)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .onPointerEvent(PointerEventType.Enter) { hover = star }
                     .clickable(role = Role.Button) { app.setRating(listOf(song), if (star == rating) 0 else star) }
                     .semantics { contentDescription = if (star == rating) "Clear the rating" else "Rate $star" },
-                size = IconSize.Inline,
-                tint = when {
-                    hover > 0 && lit -> OctoColors.Accent
-                    lit -> OctoColors.TextSecondary
-                    else -> OctoColors.TextMuted.copy(alpha = 0.35f)
-                },
             )
         }
     }

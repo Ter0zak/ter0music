@@ -3,6 +3,21 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.13
+
+- **Bottom player bar**: Play/Pause is now a solid Mocha Pink squircle with a
+  black icon, and active Shuffle, Repeat, Lyrics, and Queue toggles use a
+  minimal Mocha Pink icon + 4 dp dot underneath (keeping the quality badge
+  unchanged).
+- **Bottom-bar star ratings**: Added the interactive 5-star rating bar beside
+  the Favorites heart with soft 4-star glow and Mocha Pink 5-star glow.
+- **Stats**: Renamed the `Navidrome` source tab to **Local**, and replaced the
+  Month period arrows with a `< Month Year ▾ >` chip opening a pitch-black
+  3×4 month-grid popover with a year stepper.
+- **Toast notifications**: Restyled to opaque pitch-black `#08080A` with a
+  `#3B2D38` hairline border and formatted playlist names (`YY_MM`,
+  `_automatic`, `YY HoF`).
+
 ## 1.4.12
 
 - **Album headers** with multiple credited artists now render each artist as

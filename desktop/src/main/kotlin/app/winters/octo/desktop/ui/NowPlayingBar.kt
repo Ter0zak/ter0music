@@ -7,6 +7,11 @@ import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.volumeColor
 import app.winters.octo.desktop.ter0.QualityBadge
 import app.winters.octo.desktop.ter0.ArtistAlbumLine
+import app.winters.octo.desktop.ter0.RatingStars
+import app.winters.octo.desktop.ratingOf
+import app.winters.octo.design.LocalOctoSurfaces
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.draw.clip
 import app.winters.octo.design.OctoDuration
 import app.winters.octo.design.octoTween
 import app.winters.octo.design.motionScale
@@ -193,7 +198,7 @@ fun PlayerBar(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifier
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (live != null && song != null) LiveSongZone(app, song, live) else SongZone(app, song) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (live != null && song != null) LiveSongZone(app, song, live) else SongZone(app, song, compact = compact) }
                     if (live != null) {
                         Box(Modifier.padding(horizontal = Space.M)) {
                             LiveTransport(app, state, live, playSize = PlayTarget, stepSize = ControlHeight.L, stepIcon = IconSize.Transport, tint = OctoColors.TextPrimary)
@@ -219,7 +224,7 @@ private const val PlayerDrop = "player"
 // The song's title (which opens its album), the artist as a link, and the
 // heart, or the "+" for a song found online.
 @Composable
-internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false) {
+internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, compact: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
         // Far enough apart that the title and the artist are two targets.
         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(if (stacked) Space.Xxs else Space.Xs)) {
@@ -257,9 +262,11 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false) {
             val copy = song.copy(id = landed)
             val starred = app.isStarred(copy)
             IconAction(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setStarred(listOf(copy), !starred) }, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = if (starred) OctoColors.Highlight else OctoColors.TextPrimary)
+            if (!compact) RatingStars(app, copy, app.ratingOf(copy))
         } else if (song != null) {
             val starred = app.isStarred(song)
             IconAction(if (starred) OctoIcons.Liked else OctoIcons.Like, if (starred) "Remove from favorites" else "Add to favorites", { app.setStarred(listOf(song), !starred) }, size = ControlHeight.M, iconSize = IconSize.Toolbar, tint = if (starred) OctoColors.Highlight else OctoColors.TextPrimary)
+            if (!compact) RatingStars(app, song, app.ratingOf(song))
         }
     }
 }
@@ -291,7 +298,14 @@ internal fun Transport(app: AppState, state: PlayerState) {
             filledWhenOn = true,
         )
         IconAction(OctoIcons.Previous, "Previous", app.player::previous, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
-        PlayButton(state.playing, enabled = song != null, size = PlayTarget, glyph = IconSize.Lead, waiting = state.buffering) { app.player.togglePlay() }
+        PlayButton(
+            state.playing,
+            enabled = song != null,
+            size = PlayTarget,
+            glyph = IconSize.Lead,
+            waiting = state.buffering,
+            squircle = System.getProperty("ter0.upstreamLook") != "true",
+        ) { app.player.togglePlay() }
         IconAction(OctoIcons.Next, "Next", app.player::next, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
         val repeat = state.repeat
         IconAction(
@@ -560,33 +574,47 @@ fun PlayButton(
     stop: Boolean = false,
     tint: Color = OctoColors.TextPrimary,
     exact: Boolean = false,
+    squircle: Boolean = false,
     onClick: () -> Unit,
 ) {
     val tip = rememberTooltipState()
     val words = if (!playing) "Play" else if (stop) "Stop" else "Pause"
     val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val motion = motionScale()
     val press by animateFloatAsState(if (pressed) motion.scale(0.9f) else 1f, octoTween(motion, OctoDuration.Press), label = "press")
+    val useSquircle = squircle && !LocalOctoSurfaces.current.light
+    val shape = if (useSquircle) RoundedCornerShape(10.dp) else CircleShape
+    val iconTint = if (useSquircle) OctoColors.OnAccent else tint
+    val boxSize = if (useSquircle) 38.dp else size.coerceAtLeast(Focus.MinTarget)
     Box(
         Modifier
-            .size(size.coerceAtLeast(Focus.MinTarget))
+            .size(boxSize)
             .graphicsLayer {
                 scaleX = press
                 scaleY = press
             }
             .alpha(if (enabled) 1f else 0.35f)
-            .hoverLift(CircleShape, clickable = enabled)
+            .then(
+                if (useSquircle) {
+                    Modifier.clip(shape).background(
+                        OctoColors.Accent.copy(alpha = if (pressed) 0.82f else if (hovered) 0.92f else 1f),
+                    )
+                } else {
+                    Modifier.hoverLift(CircleShape, clickable = enabled)
+                },
+            )
             .tooltipTarget(tip)
-            .clickable(interactionSource = interaction, indication = FocusRing(CircleShape), enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = FocusRing(shape), enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label ?: words },
         contentAlignment = Alignment.Center,
     ) {
         when {
-            waiting && playing -> Spinner(size = glyph * 0.8f, color = tint)
-            playing && stop -> StopGlyph(tint, size = glyph)
-            playing -> Glyph(OctoIcons.Pause, size = glyph, tint = tint, exact = exact)
-            else -> Glyph(OctoIcons.Play, size = glyph, tint = tint, exact = exact)
+            waiting && playing -> Spinner(size = glyph * 0.8f, color = iconTint)
+            playing && stop -> StopGlyph(iconTint, size = glyph)
+            playing -> Glyph(OctoIcons.Pause, size = glyph, tint = iconTint, exact = exact)
+            else -> Glyph(OctoIcons.Play, size = glyph, tint = iconTint, exact = exact)
         }
         TooltipPopup(tip, words)
     }

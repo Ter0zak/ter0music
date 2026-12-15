@@ -1,6 +1,8 @@
 package app.winters.octo.desktop
 
 import app.winters.octo.desktop.nav.Page
+import app.winters.octo.desktop.ter0.monthlyYears
+import app.winters.octo.desktop.ter0.playlistLabel
 import app.winters.octo.desktop.playlists.PlaylistMove
 import app.winters.octo.desktop.playlists.SongMove
 import app.winters.octo.desktop.playlists.importPlaylist
@@ -275,9 +277,9 @@ fun AppState.deletePlaylist(playlist: Playlist) {
 // Songs picked to go on a playlist, some of which are on it already. Nothing
 // is added until the listener picks: all of them (`all`), only the ones not
 // there yet (`fresh`), or none.
-class AddQuestion(val playlist: Playlist, val plan: AddPlan, songs: List<Song>) {
+class AddQuestion(val playlist: Playlist, val plan: AddPlan, songs: List<Song>, private val shownName: String = playlist.name) {
     private val byId = songs.associateBy { it.id }
-    val words: String get() = addAgainQuestion(playlist.name, plan)
+    val words: String get() = addAgainQuestion(shownName, plan)
     val all: List<Song> get() = plan.songs.mapNotNull(byId::get)
     val fresh: List<Song> get() = plan.fresh.mapNotNull(byId::get)
 }
@@ -302,9 +304,10 @@ private fun AppState.usedPlaylist(id: String) =
 suspend fun AppState.checkAdd(playlist: Playlist, songs: List<Song>): AddQuestion? {
     val client = connection?.client ?: return null
     if (songs.isEmpty()) return null
+    val shownName = playlistLabel(playlist.name, monthlyYears(playlists.map { it.name }))
     val access = access(playlist)
     if (!access.add) {
-        notice = if (access.family) "Your plan lets you listen to family playlists, not change them." else "Only its owner can change ${playlist.name}"
+        notice = if (access.family) "Your plan lets you listen to family playlists, not change them." else "Only its owner can change $shownName"
         return null
     }
     val taken = songsFor(playlist, songs, playlistSongs)
@@ -317,7 +320,7 @@ suspend fun AppState.checkAdd(playlist: Playlist, songs: List<Song>): AddQuestio
     } catch (e: SubsonicException) {
         playlistView(playlist.id)?.entry.orEmpty()
     }.mapTo(HashSet()) { it.id }
-    val question = AddQuestion(playlist, planAdd(taken.map { it.id }, onIt), taken)
+    val question = AddQuestion(playlist, planAdd(taken.map { it.id }, onIt), taken, shownName)
     if (question.plan.asks) return question
     addSongsToPlaylist(playlist, question.all)
     return null
@@ -347,7 +350,8 @@ fun AppState.addSongsToPlaylist(playlist: Playlist, songs: List<Song>) {
             val skipped = ArrayList<String>()
             client.updatePlaylist(playlist.id, songIdsToAdd = taken.map { it.id }, formPost = formPost, skipped = { skipped += it })
             // Songs the server could not keep (octoSkipped) are named once.
-            notice = if (skipped.isEmpty()) addedMessage(playlist.name, taken.size) else PlaylistFolderWords.SKIPPED_SONGS
+            val shownName = playlistLabel(playlist.name, monthlyYears(playlists.map { it.name }))
+            notice = if (skipped.isEmpty()) addedMessage(shownName, taken.size) else PlaylistFolderWords.SKIPPED_SONGS
             refreshPlaylists()
         } catch (e: SubsonicException) {
             notice = "Couldn't add to the playlist: ${playlistFailure(e)}"
@@ -361,7 +365,8 @@ fun AppState.newPlaylistWith(name: String, songs: List<Song>, then: (String?) ->
     createPlaylist(name, songs) { id ->
         if (id != null) {
             usedPlaylist(id)
-            if (songs.isNotEmpty()) notice = addedMessage(name.trim(), songs.size)
+            val shownName = playlistLabel(name.trim(), monthlyYears(playlists.map { it.name }))
+            if (songs.isNotEmpty()) notice = addedMessage(shownName, songs.size)
         }
         then(id)
     }
