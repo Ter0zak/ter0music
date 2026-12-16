@@ -79,6 +79,7 @@ import app.winters.octo.desktop.artistSongs
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.lengthText
 import app.winters.octo.desktop.nav.Page
+import app.winters.octo.desktop.pages.genreCounts
 import app.winters.octo.desktop.playlistSongs
 import app.winters.octo.desktop.search.OmniItem
 import app.winters.octo.desktop.search.OmniSection
@@ -288,6 +289,7 @@ private fun keyOf(item: OmniItem): String = when (item) {
     is OmniItem.AlbumHit -> "a:${item.album.id}"
     is OmniItem.ArtistHit -> "t:${item.artist.id}"
     is OmniItem.PlaylistHit -> "p:${item.playlist.id}"
+    is OmniItem.GenreHit -> "g:${item.genre.name.lowercase()}"
     is OmniItem.SeeAll -> "all"
 }
 
@@ -330,6 +332,7 @@ private fun OmniLine(app: AppState, item: OmniItem, lit: Boolean, onHover: () ->
                 is OmniItem.AlbumHit -> Cover(item.album.coverArt, Modifier.size(OmniArt), shape = Corner.ArtSShape, online = item.outside)
                 is OmniItem.ArtistHit -> Cover(item.artist.coverArt, Modifier.size(OmniArt), shape = ArtistShapes.small, placeholder = OctoIcons.Artist, online = item.outside)
                 is OmniItem.PlaylistHit -> PlaylistPicture(app, item.playlist, Modifier.size(OmniArt), Corner.ArtSShape)
+                is OmniItem.GenreHit -> IconBox(OctoIcons.Genres)
                 is OmniItem.Recent -> IconBox(OctoIcons.History)
                 is OmniItem.Run -> IconBox(OctoIcons.Chevron)
                 is OmniItem.SeeAll -> IconBox(OctoIcons.Search)
@@ -359,6 +362,7 @@ private fun wordsFor(item: OmniItem): Triple<String, String, String> = when (ite
     is OmniItem.AlbumHit -> Triple(item.album.name, listOfNotNull("Album", item.album.displayArtist ?: item.album.artist, item.album.year?.takeIf { it > 0 }?.toString()).joinToString(" · "), "Open")
     is OmniItem.ArtistHit -> Triple(item.artist.name, "Artist", "Open")
     is OmniItem.PlaylistHit -> Triple(item.playlist.name, "Playlist · ${item.playlist.songCount} songs", "Open")
+    is OmniItem.GenreHit -> Triple(item.genre.name, "Genre · ${genreCounts(item.genre.songs, item.genre.albums)}", "Open")
     is OmniItem.SeeAll -> Triple("See all results for \"${item.text}\"", "On the Search page", "Open")
 }
 
@@ -421,6 +425,10 @@ fun choose(app: AppState, item: OmniItem, how: OmniHow, done: () -> Unit) {
                 OmniHow.Queue -> withSongs({ app.playlistSongs(id) }, app::addToQueue)
                 OmniHow.Next -> withSongs({ app.playlistSongs(id) }, app::playNext)
             }
+            close()
+        }
+        is OmniItem.GenreHit -> {
+            app.navigator.go(Page.Genre(item.genre.name))
             close()
         }
         is OmniItem.SeeAll -> {

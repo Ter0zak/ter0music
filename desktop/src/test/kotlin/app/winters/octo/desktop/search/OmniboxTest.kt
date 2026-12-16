@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.search
 
+import app.winters.octo.desktop.library.GenreCount
 import app.winters.octo.subsonic.Album
 import app.winters.octo.subsonic.Artist
 import app.winters.octo.subsonic.Song
@@ -57,6 +58,20 @@ class OmniboxTest {
     @Test
     fun beforeAnyAnswerOnlyCommandsShow() {
         assertEquals(listOf("Commands"), omniSections("songs", null, commands, emptyList()).map { it.title })
+    }
+
+    @Test
+    fun genresAppearAsTheirOwnCappedSection() {
+        val found = SearchFound(
+            LibraryResults(genres = (1..6).map { GenreCount("Genre $it", it, 1) }),
+            OutsideResults(),
+        )
+        val sections = omniSections("genre", found, commands, emptyList())
+        assertEquals(listOf("Genres", ""), sections.map { it.title })
+        val hits = sections.first().items
+        assertEquals(4, hits.size)
+        assertTrue(hits.all { it is OmniItem.GenreHit })
+        assertEquals("Genre 1", (hits.first() as OmniItem.GenreHit).genre.name)
     }
 
     private fun found() = SearchFound(

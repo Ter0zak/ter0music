@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import app.winters.octo.catalog.searchKey
 import app.winters.octo.discovery.AlbumShare
 import app.winters.octo.discovery.albumShare
+import app.winters.octo.desktop.library.GenreCount
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.isOutsideSong
 import app.winters.octo.desktop.server.Connection
@@ -40,18 +41,21 @@ enum class SearchFilter(val label: String) {
     Albums("Albums"),
     Artists("Artists"),
     Playlists("Playlists"),
+    Genres("Genres"),
 }
 
 // How many of each kind a search shows, as on the phone: a few of each for
-// everything, all of one kind (up to a limit) when it is picked.
-data class SearchCaps(val artists: Int, val albums: Int, val songs: Int, val playlists: Int)
+// everything, all of one kind (up to a limit) when it is picked. Genres are
+// found locally from the library; the server's search has none.
+data class SearchCaps(val artists: Int, val albums: Int, val songs: Int, val playlists: Int, val genres: Int = 0)
 
 fun searchCaps(filter: SearchFilter): SearchCaps = when (filter) {
-    SearchFilter.All -> SearchCaps(artists = 10, albums = 20, songs = 50, playlists = 10)
+    SearchFilter.All -> SearchCaps(artists = 10, albums = 20, songs = 50, playlists = 10, genres = 6)
     SearchFilter.Songs -> SearchCaps(0, 0, songs = 1_000, playlists = 0)
     SearchFilter.Albums -> SearchCaps(0, albums = 500, 0, 0)
     SearchFilter.Artists -> SearchCaps(artists = 500, 0, 0, 0)
     SearchFilter.Playlists -> SearchCaps(0, 0, 0, playlists = 500)
+    SearchFilter.Genres -> SearchCaps(0, 0, 0, 0, genres = 500)
 }
 
 // What the library has that matches, and whether there are more of a kind
@@ -61,12 +65,14 @@ data class LibraryResults(
     val albums: List<Album> = emptyList(),
     val songs: List<Song> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    val genres: List<GenreCount> = emptyList(),
     val moreArtists: Boolean = false,
     val moreAlbums: Boolean = false,
     val moreSongs: Boolean = false,
     val morePlaylists: Boolean = false,
+    val moreGenres: Boolean = false,
 ) {
-    val isEmpty get() = artists.isEmpty() && albums.isEmpty() && songs.isEmpty() && playlists.isEmpty()
+    val isEmpty get() = artists.isEmpty() && albums.isEmpty() && songs.isEmpty() && playlists.isEmpty() && genres.isEmpty()
 }
 
 // What the server found online, beyond the library: only from a server
@@ -109,31 +115,47 @@ sealed interface OnlinePhase {
     data class Failed(val message: String) : OnlinePhase
 }
 
+private fun searchWords(query: String): List<String> = searchKey(query).split(' ').filter(String::isNotEmpty)
+
+private fun matchesWords(query: String, words: List<String>, vararg texts: String?): Boolean {
+    val all = searchKey(texts.filterNotNull().joinToString(" "))
+    // ter0music: "jeon somi" finds 전소미 too (ter0/Romanize.kt).
+    return words.all(all::contains) || Brand.ROMANIZED_SEARCH && romanMatches(query, *texts)
+}
+
+// The library's genres that match the search words, capped for the filter.
+// Subsonic's search3 returns no genres, so these only come from the library.
+private fun genreResults(index: LibraryIndex?, query: String, cap: Int): Pair<List<GenreCount>, Boolean> {
+    if (index == null || cap <= 0) return emptyList<GenreCount>() to false
+    val words = searchWords(query)
+    val matched = index.genres.filter { matchesWords(query, words, it.name) }
+    return matched.take(cap) to (matched.size > cap)
+}
+
 // The library's results from the library as last read, while the server is
 // asked: a song, album or artist whose words hold every word typed, in the
 // library's order. The same kinds and caps as the server's answer.
 fun localResults(index: LibraryIndex, query: String, filter: SearchFilter, playlists: List<Playlist>): LibraryResults {
     val caps = searchCaps(filter)
-    val words = searchKey(query).split(' ').filter(String::isNotEmpty)
-    fun matches(vararg texts: String?): Boolean {
-        val all = searchKey(texts.filterNotNull().joinToString(" "))
-        // ter0music: "jeon somi" finds 전소미 too (ter0/Romanize.kt).
-        return words.all(all::contains) || Brand.ROMANIZED_SEARCH && romanMatches(query, *texts)
-    }
+    val words = searchWords(query)
+    fun matches(vararg texts: String?): Boolean = matchesWords(query, words, *texts)
     val artists = if (caps.artists > 0) index.artists.filter { matches(it.name) && (!Brand.SEARCH_IN_TITLE_BAR || performs(it)) } else emptyList()
     val albums = if (caps.albums > 0) index.albums.filter { matches(it.name, it.artist) } else emptyList()
     val songs = if (caps.songs > 0) index.songs.filter { matches(it.title, it.artist, it.album) } else emptyList()
     val key = searchKey(query)
     val named = if (caps.playlists > 0) playlists.filter { searchKey(it.name).contains(key) } else emptyList()
+    val (genres, moreGenres) = genreResults(index, query, caps.genres)
     return LibraryResults(
         artists = artists.take(caps.artists),
         albums = albums.take(caps.albums),
         songs = songs.take(caps.songs),
         playlists = named.take(caps.playlists),
+        genres = genres,
         moreArtists = artists.size > caps.artists,
         moreAlbums = albums.size > caps.albums,
         moreSongs = songs.size > caps.songs,
         morePlaylists = named.size > caps.playlists,
+        moreGenres = moreGenres,
     )
 }
 
@@ -153,6 +175,7 @@ fun LibraryResults.inOrderOf(shown: LibraryResults?): LibraryResults = if (shown
     artists = inShownOrder(shown.artists, artists) { it.id },
     albums = inShownOrder(shown.albums, albums) { it.id },
     songs = inShownOrder(shown.songs, songs) { it.id },
+    genres = inShownOrder(shown.genres, genres) { it.name.lowercase() },
 )
 
 // Splits what the server sent into the library's and the rest. Only a
@@ -209,16 +232,19 @@ fun splitResults(
     val (artists, outsideArtists) = if (telling) sent.artist.partition { index.hasArtist(it.id) } else sent.artist to emptyList()
     val key = searchKey(query)
     val named = if (caps.playlists > 0) playlists.filter { searchKey(it.name).contains(key) } else emptyList()
+    val (genres, moreGenres) = genreResults(index, query, caps.genres)
     return SearchFound(
         LibraryResults(
             artists = artists.take(caps.artists),
             albums = albums.take(caps.albums),
             songs = songs.take(caps.songs),
             playlists = named.take(caps.playlists),
+            genres = genres,
             moreArtists = artists.size > caps.artists,
             moreAlbums = albums.size > caps.albums,
             moreSongs = songs.size > caps.songs,
             morePlaylists = named.size > caps.playlists,
+            moreGenres = moreGenres,
         ),
         OutsideResults(
             songs = if (caps.songs > 0) outsideSongs else emptyList(),
@@ -291,7 +317,7 @@ class SearchModel(
             return
         }
         val filter = filter
-        val online = connection.acquires && !libraryOnly()
+        val online = connection.acquires && !libraryOnly() && filter != SearchFilter.Genres
         // The library as last read answers at once, with the server's finds
         // still to come; with no library read yet, the page waits for the
         // server.

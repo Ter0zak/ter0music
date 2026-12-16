@@ -316,13 +316,14 @@ internal fun Transport(app: AppState, state: PlayerState) {
             filledWhenOn = true,
         )
         IconAction(OctoIcons.Previous, "Previous", app.player::previous, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
+        val squircle = System.getProperty("ter0.upstreamLook") != "true"
         PlayButton(
             state.playing,
             enabled = song != null,
-            size = PlayTarget,
+            size = if (squircle && !LocalOctoSurfaces.current.light) PlayTarget - Space.Xxs else PlayTarget,
             glyph = IconSize.Lead,
             waiting = state.buffering,
-            squircle = System.getProperty("ter0.upstreamLook") != "true",
+            squircle = squircle,
         ) { app.player.togglePlay() }
         IconAction(OctoIcons.Next, "Next", app.player::next, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
         val repeat = state.repeat
@@ -603,9 +604,10 @@ fun PlayButton(
     val motion = motionScale()
     val press by animateFloatAsState(if (pressed) motion.scale(0.9f) else 1f, octoTween(motion, OctoDuration.Press), label = "press")
     val useSquircle = squircle && !LocalOctoSurfaces.current.light
-    val shape = if (useSquircle) RoundedCornerShape(10.dp) else CircleShape
+    val boxSize = size.coerceAtLeast(Focus.MinTarget)
+    // The bar's 38 dp squircle has 10 dp corners; larger squircles scale with it.
+    val shape = if (useSquircle) RoundedCornerShape(boxSize * (10f / 38f)) else CircleShape
     val iconTint = if (useSquircle) OctoColors.OnAccent else tint
-    val boxSize = if (useSquircle) 38.dp else size.coerceAtLeast(Focus.MinTarget)
     Box(
         Modifier
             .size(boxSize)

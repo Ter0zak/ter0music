@@ -220,11 +220,11 @@ private val LiveTimeStyle = DesktopType.meta.copy(fontFeatureSettings = "tnum")
 // in the list it was started from, hidden with one station and dimmed at
 // the ends.
 @Composable
-fun LiveTransport(app: AppState, state: PlayerState, live: LiveNow, playSize: Dp, stepSize: Dp, stepIcon: Dp, tint: Color, gap: Dp = Space.Xs) {
+fun LiveTransport(app: AppState, state: PlayerState, live: LiveNow, playSize: Dp, stepSize: Dp, stepIcon: Dp, tint: Color, gap: Dp = Space.Xs, squircle: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
         val lineup = live.lineup
         if (lineup.shows) IconAction(OctoIcons.Previous, "Previous station", app.player::previous, size = stepSize, iconSize = stepIcon, enabled = lineup.hasPrevious, tint = tint)
-        PlayButton(state.playing, enabled = true, size = playSize, glyph = stepIcon * PlayScale, waiting = state.buffering, stop = true, tint = tint, exact = true) { app.player.togglePlay() }
+        PlayButton(state.playing, enabled = true, size = playSize, glyph = stepIcon * PlayScale, waiting = state.buffering, stop = true, tint = tint, exact = true, squircle = squircle) { app.player.togglePlay() }
         if (lineup.shows) IconAction(OctoIcons.Next, "Next station", app.player::next, size = stepSize, iconSize = stepIcon, enabled = lineup.hasNext, tint = tint)
     }
 }

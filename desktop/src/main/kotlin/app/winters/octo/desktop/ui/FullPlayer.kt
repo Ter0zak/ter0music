@@ -82,10 +82,13 @@ import app.winters.octo.desktop.player.wash.WashCover
 import app.winters.octo.desktop.player.wash.WashSource
 import app.winters.octo.desktop.player.wash.washSource
 import app.winters.octo.desktop.search.FetchPhase
+import app.winters.octo.desktop.ratingOf
+import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.design.IconAction
 import app.winters.octo.design.IconSize
 import app.winters.octo.design.FrameSize
 import app.winters.octo.design.LineSlider
+import app.winters.octo.design.LocalOctoSurfaces
 import app.winters.octo.design.LocalReduceMotion
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
@@ -275,7 +278,7 @@ fun FullPlayer(app: AppState, modifier: Modifier = Modifier, top: androidx.compo
             ) }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = PlayerStart, end = 40.dp, top = top + 48.dp, bottom = 32.dp)) {
-            val artSide = minOf(440.dp, maxHeight - 290.dp, if (panel != null) maxWidth * 0.36f else maxWidth * 0.6f).coerceAtLeast(120.dp)
+            val artSide = minOf(440.dp, maxHeight - 300.dp, if (panel != null) maxWidth * 0.36f else maxWidth * 0.6f).coerceAtLeast(120.dp)
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally)) {
                 // The cover stays until the tall loop's fill is there to take its place.
                 PlayerColumn(app, song, state, ink, quiet, artSide, if (tall != null && tallInk == null) art?.square?.takeIf { it.video.isNotBlank() }?.let { PlayerLoop.Cover(it) } ?: PlayerLoop.None else loop, albumId, seen, onTitleTop = { titleTop = it })
@@ -327,13 +330,16 @@ private class PlayerArea(val width: androidx.compose.ui.unit.Dp, val column: and
 private fun playerArea(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, top: androidx.compose.ui.unit.Dp, panel: Boolean): PlayerArea {
     val innerWidth = width - PlayerStart - 40.dp
     val innerHeight = height - top - 48.dp - 32.dp
-    val side = minOf(440.dp, innerHeight - 290.dp, if (panel) innerWidth * 0.36f else innerWidth * 0.6f).coerceAtLeast(120.dp)
+    val side = minOf(440.dp, innerHeight - 300.dp, if (panel) innerWidth * 0.36f else innerWidth * 0.6f).coerceAtLeast(120.dp)
     return PlayerArea(innerWidth, maxOf(side, ColumnLeast))
 }
 
 // The room the seek line and its times take, the live line and its LIVE
 // pill too, so the cover stays put when a song gives way to a station.
 private val SeekArea = 48.dp
+
+// The full player's squircle Play/Pause, scaled up from the bar's 38 dp one.
+private val FullPlayerPlaySize = 58.dp
 
 // The cover large, then the song and its heart, the seek line, the
 // transport and the volume.
@@ -400,6 +406,18 @@ private fun PlayerColumn(
         }
         if (live != null) return@Column LivePlayerLines(app, song, state, live, ink, muted, quiet)
         val density = LocalDensity.current
+        val fetches = app.fetches
+        val phases by remember(fetches) { fetches?.phases ?: MutableStateFlow(emptyMap()) }.collectAsState()
+        val landed = fetches?.landedId(song.id)
+        val face = rememberSlotFace(song.id, phases[song.id] ?: FetchPhase.None, landed != null)
+        val outside = isOutside(app, song)
+        val showAdd = outside && face != SlotFace.Settled
+        val landedCopy = if (landed != null && outside) song.copy(id = landed) else null
+        val rated = when {
+            showAdd -> null
+            landedCopy != null -> landedCopy
+            else -> song.takeIf { !outside }
+        }
         // The heart sits on the middle of the name's capitals, a step quieter
         // than the name until it is filled, as on the phone.
         Row(Modifier.fillMaxWidth().onGloballyPositioned { onTitleTop(with(density) { it.positionInRoot().y.toDp() }) }, verticalAlignment = Alignment.Top) {
@@ -415,37 +433,46 @@ private fun PlayerColumn(
                         app.fullPlayer = false
                     },
                 )
+                if (rated != null) {
+                    RatingStars(
+                        app,
+                        rated,
+                        app.ratingOf(rated),
+                        litTint = ink,
+                        unlitTint = ink.copy(alpha = 0.35f),
+                        hitSize = Focus.MinTarget,
+                    )
+                }
             }
             OnTitleCapitals(OctoType.headline) {
-                val fetches = app.fetches
-                val phases by remember(fetches) { fetches?.phases ?: MutableStateFlow(emptyMap()) }.collectAsState()
-                val landed = fetches?.landedId(song.id)
-                val face = rememberSlotFace(song.id, phases[song.id] ?: FetchPhase.None, landed != null)
-                val showAdd = isOutside(app, song) && face != SlotFace.Settled
                 Crossfade(showAdd, animationSpec = if (motionScale().still) snap() else tween(300), label = "title slot") { adding ->
                     if (adding) {
                         FetchButton(app, song, 40.dp, IconSize.Prominent, tint = ink.copy(alpha = quiet), ink = ink)
-                    } else if (landed != null && isOutside(app, song)) {
+                    } else if (landed != null && outside) {
                         // A song found online, now in the library: its library copy's heart.
                         val copy = song.copy(id = landed)
                         val starred = app.isStarred(copy)
+                        val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
                         IconAction(
                             if (starred) OctoIcons.Liked else OctoIcons.Like,
                             if (starred) "Remove from favorites" else "Add to favorites",
                             { app.setStarred(listOf(copy), !starred) },
                             size = 40.dp,
                             iconSize = IconSize.Prominent,
-                            tint = if (starred) ink else ink.copy(alpha = quiet),
+                            active = heartLit,
+                            tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
                         )
                     } else {
                         val starred = app.isStarred(song)
+                        val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
                         IconAction(
                             if (starred) OctoIcons.Liked else OctoIcons.Like,
                             if (starred) "Remove from favorites" else "Add to favorites",
                             { app.setStarred(listOf(song), !starred) },
                             size = 40.dp,
                             iconSize = IconSize.Prominent,
-                            tint = if (starred) ink else ink.copy(alpha = quiet),
+                            active = heartLit,
+                            tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
                         )
                     }
                 }
@@ -479,7 +506,16 @@ private fun PlayerColumn(
                 filledWhenOn = true,
             )
             IconAction(OctoIcons.Previous, "Previous", app.player::previous, size = 48.dp, iconSize = IconSize.Lead, tint = ink)
-            PlayButton(state.playing, enabled = true, size = 68.dp, glyph = 30.dp * PlayScale, tint = ink, exact = true) { app.player.togglePlay() }
+            val squircle = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+            PlayButton(
+                state.playing,
+                enabled = true,
+                size = if (squircle) FullPlayerPlaySize else 68.dp,
+                glyph = 30.dp * PlayScale,
+                tint = ink,
+                exact = true,
+                squircle = squircle,
+            ) { app.player.togglePlay() }
             IconAction(OctoIcons.Next, "Next", app.player::next, size = 48.dp, iconSize = IconSize.Lead, tint = ink)
             val repeat = state.repeat
             IconAction(
@@ -532,10 +568,24 @@ private fun LivePlayerLines(app: AppState, song: Song, state: PlayerState, live:
         }
         OnTitleCapitals(OctoType.headline) { OnAirButton(app, live, 40.dp, IconSize.Prominent, ink, quiet) }
     }
+    // A song keeps its rating stars under the artist; keep the same room
+    // here so the cover stays put when a song gives way to a station.
+    Spacer(Modifier.height(Focus.MinTarget))
     Spacer(Modifier.height(14.dp))
     LiveLine(app, ink, muted, Modifier.fillMaxWidth().heightIn(min = SeekArea), stacked = true)
     Spacer(Modifier.height(10.dp))
-    LiveTransport(app, state, live, playSize = 68.dp, stepSize = 48.dp, stepIcon = IconSize.Lead, tint = ink, gap = 14.dp)
+    val squircle = System.getProperty("ter0.upstreamLook") != "true" && !LocalOctoSurfaces.current.light
+    LiveTransport(
+        app,
+        state,
+        live,
+        playSize = if (squircle) FullPlayerPlaySize else 68.dp,
+        stepSize = 48.dp,
+        stepIcon = IconSize.Lead,
+        tint = ink,
+        gap = 14.dp,
+        squircle = squircle,
+    )
     Spacer(Modifier.height(10.dp))
     val volume = state.volume
     Row(
