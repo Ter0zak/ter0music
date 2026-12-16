@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run the worktree's zer0play desktop build in its own profile, alongside the
 # installed app. Everything the app reads or writes on Linux goes under this
-# folder: OCTO_PROFILE_DIR moves its config/settings/cache/backups, apart from
-# the lock, and the XDG folders keep downloads, state and desktop helpers out
-# of the real home.
+# folder: OCTO_PROFILE_DIR moves the settings, cache and backups, lock
+# included, so this run never hands over to the installed one, and the XDG
+# folders keep downloads, state and desktop helpers out of the real home.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,7 +24,8 @@ elif [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
     exit 1
 fi
 
-# Fewer glibc memory pools, as in scripts/run-sandboxed.sh.
+# Fewer glibc memory pools, so the JVM's heap does not fragment over a long
+# listening session.
 export MALLOC_ARENA_MAX=2
 
 echo "zer0play dev profile: $profile" >&2

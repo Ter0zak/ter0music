@@ -93,6 +93,7 @@ import app.winters.octo.design.LocalReduceMotion
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.OctoType
+import app.winters.octo.design.Space
 import app.winters.octo.design.Txt
 import app.winters.octo.player.immersive.CoverFadeMs
 import app.winters.octo.player.immersive.DarkInkArgb
@@ -434,6 +435,10 @@ private fun PlayerColumn(
                     },
                 )
                 if (rated != null) {
+                    // A step of air under the artist, then the stars at the
+                    // heart's icon size, their hit boxes the 24 the pointer
+                    // needs, the first star flush with the words above it.
+                    Spacer(Modifier.height(Space.Xs))
                     RatingStars(
                         app,
                         rated,
@@ -441,6 +446,7 @@ private fun PlayerColumn(
                         litTint = ink,
                         unlitTint = ink.copy(alpha = 0.35f),
                         hitSize = Focus.MinTarget,
+                        iconSize = IconSize.Prominent,
                     )
                 }
             }
@@ -568,9 +574,10 @@ private fun LivePlayerLines(app: AppState, song: Song, state: PlayerState, live:
         }
         OnTitleCapitals(OctoType.headline) { OnAirButton(app, live, 40.dp, IconSize.Prominent, ink, quiet) }
     }
-    // A song keeps its rating stars under the artist; keep the same room
-    // here so the cover stays put when a song gives way to a station.
-    Spacer(Modifier.height(Focus.MinTarget))
+    // A song keeps its rating stars, with a step of air above them, under
+    // the artist; keep the same room here so the cover stays put when a
+    // song gives way to a station.
+    Spacer(Modifier.height(Focus.MinTarget + Space.Xs))
     Spacer(Modifier.height(14.dp))
     LiveLine(app, ink, muted, Modifier.fillMaxWidth().heightIn(min = SeekArea), stacked = true)
     Spacer(Modifier.height(10.dp))

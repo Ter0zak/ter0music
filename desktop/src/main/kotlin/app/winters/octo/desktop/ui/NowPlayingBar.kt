@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -634,7 +635,19 @@ fun PlayButton(
             waiting && playing -> Spinner(size = glyph * 0.8f, color = iconTint)
             playing && stop -> StopGlyph(iconTint, size = glyph)
             playing -> Glyph(OctoIcons.Pause, size = glyph, tint = iconTint, exact = exact)
-            else -> Glyph(OctoIcons.Play, size = glyph, tint = iconTint, exact = exact)
+            // Phosphor's play leaves the tail twice the tip's room, so a
+            // centered viewport holds the icon's own padding, not the shape
+            // the eye balances: over the squircle's filled ground the
+            // triangle reads a step right. The smallest token step left
+            // puts its optical middle near the button's; Pause and Stop
+            // are symmetric and stay put.
+            else -> Glyph(
+                OctoIcons.Play,
+                if (useSquircle) Modifier.offset(x = -Space.Xxs) else Modifier,
+                size = glyph,
+                tint = iconTint,
+                exact = exact,
+            )
         }
         TooltipPopup(tip, words)
     }

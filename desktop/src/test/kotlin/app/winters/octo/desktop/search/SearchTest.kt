@@ -261,21 +261,24 @@ class SearchTest {
     fun genreSearchDoesNotAskTheServerEvenWithoutAnIndex() = runBlocking {
         val index = libraryWithGenres("Rock")
         val scope = CoroutineScope(Dispatchers.Default + Job())
-        val model = SearchModel(server.connection(), { index }, { emptyList() }, scope)
-        model.type("rock")
-        model.pick(SearchFilter.Genres)
-        withTimeout(5_000) { while ((model.state as? SearchState.Done)?.online == OnlinePhase.Looking) delay(20) }
-        delay(400)
-        assertFalse("search3" in server.endpoints())
-        assertEquals(listOf("Rock"), (model.state as SearchState.Done).found.library.genres.map { it.name })
+        try {
+            val model = SearchModel(server.connection(), { index }, { emptyList() }, scope)
+            model.type("rock")
+            model.pick(SearchFilter.Genres)
+            withTimeout(5_000) { while ((model.state as? SearchState.Done)?.online == OnlinePhase.Looking) delay(20) }
+            delay(400)
+            assertFalse("search3" in server.endpoints())
+            assertEquals(listOf("Rock"), (model.state as SearchState.Done).found.library.genres.map { it.name })
 
-        val cold = SearchModel(server.connection(), { null }, { emptyList() }, scope)
-        cold.type("rock")
-        cold.pick(SearchFilter.Genres)
-        withTimeout(5_000) { while (cold.state !is SearchState.Done) delay(20) }
-        assertTrue((cold.state as SearchState.Done).found.library.genres.isEmpty())
-        assertFalse("search3" in server.endpoints())
-        scope.cancel()
+            val cold = SearchModel(server.connection(), { null }, { emptyList() }, scope)
+            cold.type("rock")
+            cold.pick(SearchFilter.Genres)
+            withTimeout(5_000) { while (cold.state !is SearchState.Done) delay(20) }
+            assertTrue((cold.state as SearchState.Done).found.library.genres.isEmpty())
+            assertFalse("search3" in server.endpoints())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

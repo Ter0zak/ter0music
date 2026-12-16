@@ -51,11 +51,14 @@ fun RatingStars(
     litTint: Color = OctoColors.TextPrimary,
     unlitTint: Color = OctoColors.TextMuted.copy(alpha = 0.35f),
     hitSize: Dp = IconSize.Inline,
+    iconSize: Dp = IconSize.Inline,
 ) {
     var hover by remember { mutableIntStateOf(0) }
-    // Larger hit targets already carry the room between stars; keep the
-    // icon spacing as tight as the inline row's.
-    val gap = if (hitSize == IconSize.Inline) Space.Xxs else Space.None
+    // A hit box wider than the icon leads with the icon, so the row's
+    // first star lines up with the words it sits under and each box's
+    // slack becomes the gap to the next star; at the table's own size the
+    // box is the icon and the row keeps its own gap.
+    val gap = if (hitSize == iconSize) Space.Xxs else Space.None
     Row(
         Modifier.onPointerEvent(PointerEventType.Exit) { hover = 0 },
         horizontalArrangement = Arrangement.spacedBy(gap),
@@ -76,13 +79,13 @@ fun RatingStars(
                     .onPointerEvent(PointerEventType.Enter) { hover = star }
                     .clickable(role = Role.Button) { app.setRating(listOf(song), if (star == rating) 0 else star) }
                     .semantics { contentDescription = if (star == rating) "Clear the rating" else "Rate $star" },
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.CenterStart,
             ) {
                 GlowIcon(
                     crispPainter(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
                     tint = starTint,
                     lit = lit && shown >= 4,
-                    modifier = Modifier.size(IconSize.Inline),
+                    modifier = Modifier.size(iconSize),
                 )
             }
         }
