@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -77,7 +78,9 @@ import app.winters.octo.design.Space
 import app.winters.octo.design.Txt
 import app.winters.octo.design.hoverLift
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.library.LibraryState
 import app.winters.octo.desktop.library.SongColumn
+import app.winters.octo.desktop.library.genreCovers
 import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.Visit
 import app.winters.octo.desktop.search.SearchFilter
@@ -98,6 +101,9 @@ import app.winters.octo.desktop.ui.pagePadding
 import app.winters.octo.desktop.ui.playlistMenu
 import app.winters.octo.desktop.ui.rememberListState
 import app.winters.octo.subsonic.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 
 // Search: the same filters as the phone, then the artists, songs, albums
 // and playlists, each kind one list with the library's first and, from an
@@ -125,6 +131,12 @@ private fun SearchBody(app: AppState, visit: Visit, fits: CardFits) {
     val done = state as? SearchState.Done
     val found = done?.found
     val online = done?.online ?: OnlinePhase.Done
+    val store = app.library
+    val libraryState by remember(store) { store?.state ?: MutableStateFlow(LibraryState.Idle) }.collectAsState()
+    val index = (libraryState as? LibraryState.Ready)?.index
+    val genrePictures by produceState(emptyMap<String, List<String>>(), index) {
+        value = if (index == null) emptyMap() else withContext(Dispatchers.Default) { genreCovers(index) }
+    }
     // The songs are a song table like every other list: the library's, then
     // those found online, each row saying which. The rest of the page goes
     // above and below it.
@@ -136,7 +148,7 @@ private fun SearchBody(app: AppState, visit: Visit, fits: CardFits) {
         id = "search",
         marksAlways = app.wantsOnline(),
         note = found?.takeIf { spotifyTop(model.text, model.filter == SearchFilter.All, it.library.artists) == null }?.let { songsNote(app, it, model.filter, online) },
-        footer = { if (found != null) after(app, found, online, fits) },
+        footer = { if (found != null) after(app, found, online, fits, genrePictures) },
     ) {
         // The field itself is at the top of the sidebar, on every page.
         item(key = "filters") {
@@ -247,7 +259,13 @@ private fun LazyListScope.before(app: AppState, found: SearchFound, online: Onli
 // asked; then the artist's top songs, the albums (the library's, then those
 // found online), the playlists, and artists found online when the library
 // has none.
-private fun LazyListScope.after(app: AppState, found: SearchFound, online: OnlinePhase, fits: CardFits) {
+private fun LazyListScope.after(
+    app: AppState,
+    found: SearchFound,
+    online: OnlinePhase,
+    fits: CardFits,
+    genrePictures: Map<String, List<String>>,
+) {
     val model = app.search ?: return
     val library = found.library
     val outside = found.outside
@@ -262,12 +280,18 @@ private fun LazyListScope.after(app: AppState, found: SearchFound, online: Onlin
         SearchFilter.Artists -> if (library.artists.isEmpty() && outside.artists.isEmpty()) {
             outsideLine(app, look(online, wanted, 0), "artists", online, "artists-line")
         }
-        SearchFilter.All, SearchFilter.Songs, SearchFilter.Playlists -> Unit
+        SearchFilter.All, SearchFilter.Songs, SearchFilter.Playlists, SearchFilter.Genres -> Unit
     }
     // ter0music: with an artist named, their songs and albums are above already.
     val ter0Top = spotifyTop(model.text, model.filter == SearchFilter.All, library.artists) != null
     if (!ter0Top) artistTopSongs(app, model.tops)
     val all = model.filter == SearchFilter.All
+    if (library.genres.isNotEmpty()) {
+        item(key = "genres-title") { SectionTitle("Genres", action = seeAll(app, library.moreGenres)) { model.pick(SearchFilter.Genres) } }
+        items(library.genres, key = { "genre:${it.name}" }) { genre ->
+            GenreLine(genre, genrePictures[genre.name.lowercase()].orEmpty()) { app.navigator.go(Page.Genre(genre.name)) }
+        }
+    }
     val outsideAlbums = outside.partAlbums + outside.albums
     if (!ter0Top && library.albums.size + outsideAlbums.size > 0) {
         val albumsLook = look(online, wanted, outsideAlbums.size)

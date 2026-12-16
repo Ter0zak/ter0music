@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.search
 
 import app.winters.octo.desktop.FakeServer
+import app.winters.octo.desktop.library.GenreCount
 import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.songJson
 import app.winters.octo.desktop.ui.ringGlyph
@@ -209,8 +210,75 @@ class SearchTest {
 
     @Test
     fun theSameCapsAsThePhone() {
-        assertEquals(SearchCaps(10, 20, 50, 10), searchCaps(SearchFilter.All))
+        assertEquals(SearchCaps(10, 20, 50, 10, 6), searchCaps(SearchFilter.All))
         assertEquals(1_000, searchCaps(SearchFilter.Songs).songs)
+        assertEquals(SearchCaps(0, 0, 0, 0, 500), searchCaps(SearchFilter.Genres))
+    }
+
+    private fun libraryWithGenres(vararg genres: String) = LibraryIndex(
+        songs = genres.mapIndexed { i, genre -> Song("gs$i", "Song $i", albumId = "ga$i", genre = genre) },
+        albums = emptyList(),
+        artists = emptyList(),
+    )
+
+    @Test
+    fun genresMatchLocallyIgnoringCaseAccentsAndWordBreaks() {
+        val index = libraryWithGenres("Hip-Hop", "Synth-pop", "Café Jazz")
+        assertEquals(listOf("Hip-Hop"), localResults(index, "HIP HOP", SearchFilter.All, emptyList()).genres.map { it.name })
+        assertEquals(listOf("Hip-Hop"), localResults(index, "hip-hop", SearchFilter.All, emptyList()).genres.map { it.name })
+        assertEquals(listOf("Synth-pop"), localResults(index, "synth pop", SearchFilter.All, emptyList()).genres.map { it.name })
+        assertEquals(listOf("Café Jazz"), localResults(index, "cafe jazz", SearchFilter.All, emptyList()).genres.map { it.name })
+        assertTrue(localResults(index, "hip", SearchFilter.Songs, emptyList()).genres.isEmpty())
+        assertFalse(LibraryResults(genres = listOf(GenreCount("Rock", 1, 1))).isEmpty)
+    }
+
+    @Test
+    fun allCapsGenresAndTheGenresFilterShowsTheRest() {
+        val index = libraryWithGenres(*(1..8).map { "Rock $it" }.toTypedArray())
+        val all = localResults(index, "rock", SearchFilter.All, emptyList())
+        assertEquals(6, all.genres.size)
+        assertTrue(all.moreGenres)
+        val full = localResults(index, "rock", SearchFilter.Genres, emptyList())
+        assertEquals(8, full.genres.size)
+        assertFalse(full.moreGenres)
+    }
+
+    @Test
+    fun mergedServerResultsAddLocalGenresAndAllowAMissingIndex() {
+        val index = libraryWithGenres("Ambient", "Hip-Hop")
+        val merged = splitResults(SearchResult(), "amb", SearchFilter.All, emptyList(), index, outsideOn = true)
+        assertEquals(listOf("Ambient"), merged.library.genres.map { it.name })
+        assertFalse(merged.library.isEmpty)
+        val filtered = splitResults(SearchResult(), "hip hop", SearchFilter.Genres, emptyList(), index, outsideOn = true)
+        assertEquals(listOf("Hip-Hop"), filtered.library.genres.map { it.name })
+        assertTrue(filtered.library.songs.isEmpty())
+        val unread = splitResults(SearchResult(), "amb", SearchFilter.All, emptyList(), index = null, outsideOn = true)
+        assertTrue(unread.library.genres.isEmpty())
+        assertFalse(unread.library.moreGenres)
+    }
+
+    @Test
+    fun genreSearchDoesNotAskTheServerEvenWithoutAnIndex() = runBlocking {
+        val index = libraryWithGenres("Rock")
+        val scope = CoroutineScope(Dispatchers.Default + Job())
+        try {
+            val model = SearchModel(server.connection(), { index }, { emptyList() }, scope)
+            model.type("rock")
+            model.pick(SearchFilter.Genres)
+            withTimeout(5_000) { while ((model.state as? SearchState.Done)?.online == OnlinePhase.Looking) delay(20) }
+            delay(400)
+            assertFalse("search3" in server.endpoints())
+            assertEquals(listOf("Rock"), (model.state as SearchState.Done).found.library.genres.map { it.name })
+
+            val cold = SearchModel(server.connection(), { null }, { emptyList() }, scope)
+            cold.type("rock")
+            cold.pick(SearchFilter.Genres)
+            withTimeout(5_000) { while (cold.state !is SearchState.Done) delay(20) }
+            assertTrue((cold.state as SearchState.Done).found.library.genres.isEmpty())
+            assertFalse("search3" in server.endpoints())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

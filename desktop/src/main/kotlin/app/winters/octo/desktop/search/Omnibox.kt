@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import app.winters.octo.desktop.library.GenreCount
 import app.winters.octo.subsonic.Album
 import app.winters.octo.subsonic.Artist
 import app.winters.octo.subsonic.Playlist
@@ -29,6 +30,8 @@ sealed interface OmniItem {
 
     data class PlaylistHit(val playlist: Playlist) : OmniItem
 
+    data class GenreHit(val genre: GenreCount) : OmniItem
+
     // Every result, on the Search page.
     data class SeeAll(val text: String) : OmniItem
 }
@@ -41,6 +44,7 @@ private const val SONGS = 6
 private const val ARTISTS = 3
 private const val ALBUMS = 4
 private const val PLAYLISTS = 3
+private const val GENRES = 4
 private const val OUTSIDE = 3
 private const val COMMANDS_WITH_RESULTS = 3
 
@@ -73,6 +77,7 @@ fun omniSections(text: String, found: SearchFound?, commands: List<Command>, rec
             if (library.artists.isNotEmpty()) add(OmniSection("Artists", library.artists.take(ARTISTS).map { OmniItem.ArtistHit(it, outside = false) }))
             if (library.albums.isNotEmpty()) add(OmniSection("Albums", library.albums.take(ALBUMS).map { OmniItem.AlbumHit(it, outside = false) }))
             if (library.playlists.isNotEmpty()) add(OmniSection("Playlists", library.playlists.take(PLAYLISTS).map(OmniItem::PlaylistHit)))
+            if (library.genres.isNotEmpty()) add(OmniSection("Genres", library.genres.take(GENRES).map(OmniItem::GenreHit)))
         }
         val outside = found?.outside
         if (outside != null && !outside.isEmpty) {

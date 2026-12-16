@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -24,6 +26,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import app.winters.octo.design.GlowIcon
 import app.winters.octo.design.Glyph
 import app.winters.octo.design.IconSize
@@ -41,11 +44,24 @@ import app.winters.octo.subsonic.Song
 // the rating it already has takes it away.
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun RatingStars(app: AppState, song: Song, rating: Int) {
+fun RatingStars(
+    app: AppState,
+    song: Song,
+    rating: Int,
+    litTint: Color = OctoColors.TextPrimary,
+    unlitTint: Color = OctoColors.TextMuted.copy(alpha = 0.35f),
+    hitSize: Dp = IconSize.Inline,
+    iconSize: Dp = IconSize.Inline,
+) {
     var hover by remember { mutableIntStateOf(0) }
+    // A hit box wider than the icon leads with the icon, so the row's
+    // first star lines up with the words it sits under and each box's
+    // slack becomes the gap to the next star; at the table's own size the
+    // box is the icon and the row keeps its own gap.
+    val gap = if (hitSize == iconSize) Space.Xxs else Space.None
     Row(
         Modifier.onPointerEvent(PointerEventType.Exit) { hover = 0 },
-        horizontalArrangement = Arrangement.spacedBy(Space.Xxs),
+        horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         (1..5).forEach { star ->
             val shown = if (hover > 0) hover else rating
@@ -53,20 +69,25 @@ fun RatingStars(app: AppState, song: Song, rating: Int) {
             val starTint = when {
                 shown == 5 && lit -> OctoColors.Accent
                 hover > 0 && lit -> OctoColors.Accent
-                lit -> OctoColors.TextPrimary
-                else -> OctoColors.TextMuted.copy(alpha = 0.35f)
+                lit -> litTint
+                else -> unlitTint
             }
-            GlowIcon(
-                crispPainter(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
-                tint = starTint,
-                lit = lit && shown >= 4,
-                modifier = Modifier
-                    .size(IconSize.Inline)
+            Box(
+                Modifier
+                    .size(hitSize)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .onPointerEvent(PointerEventType.Enter) { hover = star }
                     .clickable(role = Role.Button) { app.setRating(listOf(song), if (star == rating) 0 else star) }
                     .semantics { contentDescription = if (star == rating) "Clear the rating" else "Rate $star" },
-            )
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                GlowIcon(
+                    crispPainter(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
+                    tint = starTint,
+                    lit = lit && shown >= 4,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
     }
 }

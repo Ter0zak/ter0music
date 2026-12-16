@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -316,13 +317,14 @@ internal fun Transport(app: AppState, state: PlayerState) {
             filledWhenOn = true,
         )
         IconAction(OctoIcons.Previous, "Previous", app.player::previous, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
+        val squircle = System.getProperty("ter0.upstreamLook") != "true"
         PlayButton(
             state.playing,
             enabled = song != null,
-            size = PlayTarget,
+            size = if (squircle && !LocalOctoSurfaces.current.light) PlayTarget - Space.Xxs else PlayTarget,
             glyph = IconSize.Lead,
             waiting = state.buffering,
-            squircle = System.getProperty("ter0.upstreamLook") != "true",
+            squircle = squircle,
         ) { app.player.togglePlay() }
         IconAction(OctoIcons.Next, "Next", app.player::next, size = ControlHeight.L, iconSize = IconSize.Transport, enabled = song != null)
         val repeat = state.repeat
@@ -603,9 +605,10 @@ fun PlayButton(
     val motion = motionScale()
     val press by animateFloatAsState(if (pressed) motion.scale(0.9f) else 1f, octoTween(motion, OctoDuration.Press), label = "press")
     val useSquircle = squircle && !LocalOctoSurfaces.current.light
-    val shape = if (useSquircle) RoundedCornerShape(10.dp) else CircleShape
+    val boxSize = size.coerceAtLeast(Focus.MinTarget)
+    // The bar's 38 dp squircle has 10 dp corners; larger squircles scale with it.
+    val shape = if (useSquircle) RoundedCornerShape(boxSize * (10f / 38f)) else CircleShape
     val iconTint = if (useSquircle) OctoColors.OnAccent else tint
-    val boxSize = if (useSquircle) 38.dp else size.coerceAtLeast(Focus.MinTarget)
     Box(
         Modifier
             .size(boxSize)
@@ -632,7 +635,19 @@ fun PlayButton(
             waiting && playing -> Spinner(size = glyph * 0.8f, color = iconTint)
             playing && stop -> StopGlyph(iconTint, size = glyph)
             playing -> Glyph(OctoIcons.Pause, size = glyph, tint = iconTint, exact = exact)
-            else -> Glyph(OctoIcons.Play, size = glyph, tint = iconTint, exact = exact)
+            // Phosphor's play leaves the tail twice the tip's room, so a
+            // centered viewport holds the icon's own padding, not the shape
+            // the eye balances: over the squircle's filled ground the
+            // triangle reads a step right. The smallest token step left
+            // puts its optical middle near the button's; Pause and Stop
+            // are symmetric and stay put.
+            else -> Glyph(
+                OctoIcons.Play,
+                if (useSquircle) Modifier.offset(x = -Space.Xxs) else Modifier,
+                size = glyph,
+                tint = iconTint,
+                exact = exact,
+            )
         }
         TooltipPopup(tip, words)
     }

@@ -98,9 +98,9 @@ fun GenresPage(app: AppState, visit: Visit) {
     }
 }
 
-// One genre in the list.
+// One genre in the list: also used by the search page's genre results.
 @Composable
-private fun GenreLine(genre: GenreCount, covers: List<String>, onOpen: () -> Unit) {
+fun GenreLine(genre: GenreCount, covers: List<String>, onOpen: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().hoverLift(Corner.PanelShape).clickable(role = Role.Button, onClick = onOpen).padding(Space.S),
         verticalAlignment = Alignment.CenterVertically,
