@@ -3,6 +3,16 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.15
+
+- **Full player**: rating stars under the artist, flush with the title and
+  artist words and sized with the heart, keeping the soft four-star glow and
+  the Mocha Pink five-star glow; the heart shines pink when liked, as in the
+  bottom bar; Play/Pause is the bar's Mocha Pink squircle scaled up, its
+  triangle optically centered.
+- **Search**: genres are searchable from the main search bar and the omnibox,
+  with their own filter and the genre's covers and counts in the results.
+
 ## 1.4.14
 
 - Liked hearts across tracklists, the bottom player bar, and Album/Artist
