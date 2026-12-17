@@ -1,4 +1,4 @@
-# ter0music
+# zer0play
 
 A desktop music player for **Navidrome**, made for Linux (KDE Plasma,
 Wayland or X11). It looks like Spotify or Sonor (OLED black, Catppuccin
