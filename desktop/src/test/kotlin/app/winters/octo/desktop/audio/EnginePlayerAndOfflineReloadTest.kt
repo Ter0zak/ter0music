@@ -426,6 +426,7 @@ class EnginePlayerAndOfflineReloadTest {
 
     @Test
     fun healthReplaceEndedUndoAndStreamVersionFeedWireReloadWithoutInterruptingOtherTrack() {
+        server.answer("getOpenSubsonicExtensions", """"openSubsonicExtensions":[{"name":"octoSongFix","versions":[1]}]""", type = "octo")
         server.answer("getAlbumList2", """"albumList2":{"album":[]}""")
         server.answer("getArtists", """"artists":{"index":[]}""")
         server.answer("getPlaylists", """"playlists":{"playlist":[]}""")
@@ -507,6 +508,11 @@ class EnginePlayerAndOfflineReloadTest {
 
     @Test
     fun localEchoSuppressionPreventsDoubleReloadAndDoubleOfflineInvalidationWhileAdvancingCursor() = runBlocking {
+        server.answer(
+            "getOpenSubsonicExtensions",
+            """"openSubsonicExtensions":[{"name":"octoSongFix","versions":[1]},{"name":"$STREAM_VERSION_CHANGES_EXTENSION","versions":[1]}]""",
+            type = "octo",
+        )
         server.answer("getAlbumList2", """"albumList2":{"album":[]}""")
         server.answer("getArtists", """"artists":{"index":[]}""")
         server.answer("getPlaylists", """"playlists":{"playlist":[]}""")
