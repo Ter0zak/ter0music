@@ -122,7 +122,7 @@ object Backups {
 
     internal fun restore(text: String, playlists: List<Playlist>, takeFolders: (PlaylistFolders) -> Unit): Ter0Backup? {
         val backup = read(text) ?: return null
-        if (LocalFolders.loadFailed || (backup.settings != null && Ter0Settings.loadFailed)) {
+        if (LocalFolders.saveBlocked || (backup.settings != null && Ter0Settings.saveBlocked)) {
             throw IOException("The current profile contains data that could not be loaded")
         }
         val id = idsHere(backup, playlists)
@@ -216,7 +216,7 @@ private fun AppState.askToExportBackup() {
 }
 
 private fun AppState.exportBackup(includeLastFmKey: Boolean) {
-    if (LocalFolders.loadFailed || Ter0Settings.loadFailed) {
+    if (LocalFolders.saveBlocked || Ter0Settings.saveBlocked) {
         notice = "A backup couldn't be made because some profile data couldn't be loaded."
         return
     }

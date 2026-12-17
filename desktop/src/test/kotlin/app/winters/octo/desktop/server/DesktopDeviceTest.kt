@@ -2,6 +2,7 @@ package app.winters.octo.desktop.server
 
 import app.winters.octo.desktop.FakeServer
 import app.winters.octo.desktop.secrets.SessionOnlySecrets
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
 import app.winters.octo.subsonic.DEVICE_ID_HEADER
@@ -39,10 +40,10 @@ class DesktopDeviceTest {
 
     @Test
     fun theUserAgentNamesVersionAndSystem() {
-        assertEquals("ter0music/1.6.0 (Windows)", desktopUserAgent("1.6.0", DesktopOs.Windows))
-        assertEquals("ter0music/1.6.0 (macOS)", desktopUserAgent("1.6.0", DesktopOs.Mac))
-        assertEquals("ter0music/dev (Linux)", desktopUserAgent(null, DesktopOs.Linux))
-        assertEquals("ter0music/dev (Linux)", desktopUserAgent(" ", DesktopOs.Linux))
+        assertEquals("${Brand.NAME}/1.6.0 (Windows)", desktopUserAgent("1.6.0", DesktopOs.Windows))
+        assertEquals("${Brand.NAME}/1.6.0 (macOS)", desktopUserAgent("1.6.0", DesktopOs.Mac))
+        assertEquals("${Brand.NAME}/dev (Linux)", desktopUserAgent(null, DesktopOs.Linux))
+        assertEquals("${Brand.NAME}/dev (Linux)", desktopUserAgent(" ", DesktopOs.Linux))
     }
 
     @Test

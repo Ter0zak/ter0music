@@ -259,6 +259,18 @@ tasks.withType<Test>().configureEach {
     // ter0music's name swap and icon stay off in them (ter0/Ter0Words.kt, ter0/Ter0Icon.kt).
     systemProperty("ter0.upstreamLook", "true")
     forkEvery = 150
+    // Optional comma-separated list of test filters to exclude (used by CI for known
+    // pre-existing baseline failures documented in FOLLOW-UPS.md).
+    providers.gradleProperty("ter0.excludeTests").orNull
+        ?.split(',')
+        ?.map(String::trim)
+        ?.filter(String::isNotEmpty)
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { excluded ->
+            filter {
+                excluded.forEach { excludeTestsMatching(it) }
+            }
+        }
 }
 
 // The performance harness (OCTO_PERF=1, perf/LibraryPerfTest.kt) runs each

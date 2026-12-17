@@ -92,8 +92,12 @@ data class LocalFolderSave(
 
 object LocalFolders {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
-    private val file = ProfileFile(File(AppPlaces.forSystem().config, "folders.json").toPath())
+    private val file = ProfileFile(
+        File(AppPlaces.forSystem().config, "folders.json").toPath(),
+        onLoadFailure = ProfileLoadFailures::report,
+    )
     internal val loadFailed: Boolean get() = file.loadFailed
+    internal val saveBlocked: Boolean get() = file.saveBlocked
 
     // Set by the tests, which keep it in memory.
     internal var keep: Boolean = true
@@ -123,7 +127,7 @@ object LocalFolders {
 
     private fun change(next: LocalFolderSave): PlaylistFolders {
         saved = next
-        if (!file.loadFailed) {
+        if (!file.saveBlocked) {
             runCatching { write(next) }
                 .onFailure { System.err.println("ter0music: could not save folders.json: $it") }
         }

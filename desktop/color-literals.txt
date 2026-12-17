@@ -67,3 +67,17 @@ desktop/src/main/kotlin/app/winters/octo/desktop/ter0/QualityBadge.kt | Color(0x
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/QualityBadge.kt | Color(0xFF33FFEE) | signal
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/SidebarLayout.kt | Color.Black | scrim
 desktop/src/main/kotlin/app/winters/octo/desktop/ter0/SidebarLayout.kt | Color.White | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color.Black | scrim
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color(0xFFFFC4E6) | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color(0xFFFFE8B0) | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color(0xFFFFC4E6) | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color.White | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/CardCover.kt | Color.Black | over-art
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/Stats.kt | Color(0xFF101013) | token
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/Stats.kt | Color(0xFF1E1D23) | token
+desktop/src/main/kotlin/app/winters/octo/desktop/ter0/Stats.kt | Color(0xFF1E1D24) | token
+desktop/src/main/kotlin/app/winters/octo/desktop/ui/Shell.kt | Color.Black | shadow
+desktop/src/main/kotlin/app/winters/octo/desktop/ui/Shell.kt | Color.Black | shadow
+desktop/src/main/kotlin/app/winters/octo/desktop/ui/Shell.kt | Color(0xFF08080A) | token
+desktop/src/main/kotlin/app/winters/octo/desktop/ui/Shell.kt | Color(0xFF3B2D38) | token
+desktop/src/main/kotlin/app/winters/octo/desktop/ui/Sidebar.kt | Color(0xFF1E1D24) | token

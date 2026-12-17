@@ -149,10 +149,14 @@ object Ter0Settings {
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
-    private val file = ProfileFile(File(AppPlaces.forSystem().config, "ter0.json").toPath())
+    private val file = ProfileFile(
+        File(AppPlaces.forSystem().config, "ter0.json").toPath(),
+        onLoadFailure = ProfileLoadFailures::report,
+    )
 
     private var saved: Saved by mutableStateOf(file.load(Saved()) { json.decodeFromString<Saved>(it) })
     internal val loadFailed: Boolean get() = file.loadFailed
+    internal val saveBlocked: Boolean get() = file.saveBlocked
 
     // Set by the tests, which keep it in memory.
     internal var keep: Boolean = true
@@ -183,7 +187,7 @@ object Ter0Settings {
     }
 
     private fun save() {
-        if (!keep || file.loadFailed) return
+        if (!keep || file.saveBlocked) return
         runCatching { file.write(json.encodeToString(Saved.serializer(), saved)) }
             .onFailure { System.err.println("ter0music: could not save ter0.json: $it") }
     }

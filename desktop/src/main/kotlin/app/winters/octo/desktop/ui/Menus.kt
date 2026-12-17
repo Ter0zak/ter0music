@@ -16,6 +16,7 @@ import app.winters.octo.desktop.pages.askForCopy
 import app.winters.octo.ui.family.offersRemoveFromMyLibrary
 import app.winters.octo.ui.family.outsideActions
 import androidx.compose.foundation.layout.size
+import app.winters.octo.design.ControlHeight
 import app.winters.octo.design.Corner
 import app.winters.octo.design.FrameSize
 import androidx.compose.foundation.background
@@ -758,24 +759,24 @@ fun ColumnScope.PlaylistChooser(app: AppState, songs: suspend () -> List<Song>, 
                 trailing = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.M),
                     ) {
                         if (alreadyIn) {
                             Box(
                                 Modifier
-                                    .size(18.dp)
+                                    .size(IconSize.Toolbar)
                                     .background(OctoColors.Accent, CircleShape)
                                     .semantics { contentDescription = "Already in playlist" },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Glyph(OctoIcons.Check, size = 12.dp, tint = OctoColors.OnAccent)
+                                Glyph(OctoIcons.Check, size = IconSize.Mark, tint = OctoColors.OnAccent)
                             }
                         }
                         Txt(
                             "${playlist.songCount}",
                             OctoType.caption,
                             OctoColors.TextMuted,
-                            Modifier.widthIn(min = 28.dp),
+                            Modifier.widthIn(min = ControlHeight.S),
                             align = TextAlign.End,
                         )
                     }

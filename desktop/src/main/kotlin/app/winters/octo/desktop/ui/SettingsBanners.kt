@@ -105,7 +105,7 @@ internal fun SettingsBanners(settings: SettingsStore, modifier: Modifier = Modif
 // cards; a caution glyph, the words, then its action (the app's accent
 // action, as a notice's Undo) or a cross to close it.
 @Composable
-private fun BannerBar(words: String, icon: ImageVector, side: Dp, action: String? = null, onAction: () -> Unit = {}, onClose: (() -> Unit)? = null) {
+internal fun BannerBar(words: String, icon: ImageVector, side: Dp, action: String? = null, onAction: () -> Unit = {}, onClose: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().background(OctoColors.SurfaceRaised)) {
         Row(
             Modifier

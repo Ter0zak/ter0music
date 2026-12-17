@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.system
 
 import app.winters.octo.desktop.player.PlayerState
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.player.QueueEntry
 import app.winters.octo.desktop.player.RepeatMode
 import app.winters.octo.subsonic.Song
@@ -68,7 +69,7 @@ class MprisObjectTest {
         assertEquals("file:///cache/cover.img", meta["mpris:artUrl"]?.value)
         position = 30_000
         assertEquals(30_000_000L, mpris.Get<Variant<*>>(Mpris.PLAYER, "Position").value)
-        assertEquals("ter0music", mpris.GetAll(Mpris.ROOT)["Identity"]?.value)
+        assertEquals(Brand.NAME, mpris.GetAll(Mpris.ROOT)["Identity"]?.value)
         assertNull(mpris.Get<Variant<*>?>(Mpris.PLAYER, "NoSuchThing"))
     }
 

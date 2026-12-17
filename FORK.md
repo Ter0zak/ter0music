@@ -7,8 +7,23 @@ updates from upstream can be reviewed and merged with care.
 - Upstream remote: `upstream` (push disabled). Base: `desktop-v1.15.1`.
 - Our own code lives in `ter0/` packages; Octo's files get one-line hooks only.
 - Kotlin packages stay `app.winters.octo.*` (internal, never shown). The name,
-  icon, app id and MPRIS name the user sees are ter0music's, as Octo's
+  icon, app id and MPRIS name the user sees are zer0play / ter0music's, as Octo's
   TRADEMARK.md asks of other builds.
+
+## Naming split (intentional)
+
+This fork intentionally uses four names across different layers so existing
+installs, profiles, Android updates and release URLs keep working without
+migration breakage:
+
+| Layer | Name | Notes |
+|---|---|---|
+| Display name | `zer0play` | Window title, launcher label, MPRIS `Identity`, User-Agent, About/UI copy (`Brand.NAME`) |
+| Internal ID / XDG paths / tarball | `ter0music` | `Brand.ID`, `~/.config/ter0music`, `~/.local/share/ter0music`, `~/.cache/ter0music`, `~/.local/opt/ter0music`, `~/.local/bin/ter0music`, `ter0music.desktop`, MPRIS bus `org.mpris.MediaPlayer2.ter0music`, Navidrome client ID, and `ter0music-<version>-linux-x64.tar.gz` |
+| Android package | `app.ter0zak.ter0music` | Android application ID (kept stable for in-place updates) |
+| GitHub repositories | `Ter0zak/zer0play` and `Ter0zak/zer0play-releases` (private) | Public source/issues/desktop releases in `Ter0zak/zer0play`; private release staging/distribution in `Ter0zak/zer0play-releases` |
+
+> **Do not recreate a `Ter0zak/ter0music` repository.** Keeping that name free preserves GitHub's repository-rename redirect from `ter0music` to `zer0play`, so older installs and update/issue links keep working.
 
 ## Our files
 | File | What |

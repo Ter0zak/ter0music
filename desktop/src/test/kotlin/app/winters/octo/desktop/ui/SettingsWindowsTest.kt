@@ -5,6 +5,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import app.winters.octo.desktop.settings.HeldDisk
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.SettingsOpen
 import app.winters.octo.desktop.settings.SettingsStore
 import app.winters.octo.desktop.settings.StepClock
@@ -57,7 +58,7 @@ class SettingsWindowsTest {
                 }
             }
         }
-        fun locked(): Frame? = java.awt.Window.getWindows().firstOrNull { it is Frame && it.title == "ter0music" && it.isShowing } as Frame?
+        fun locked(): Frame? = java.awt.Window.getWindows().firstOrNull { it is Frame && it.title == Brand.NAME && it.isShowing } as Frame?
         fun waitFor(what: () -> Boolean) {
             val until = System.currentTimeMillis() + 15_000
             while (!what() && start.isAlive && System.currentTimeMillis() < until) Thread.sleep(50)

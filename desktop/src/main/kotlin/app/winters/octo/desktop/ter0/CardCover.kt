@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.winters.octo.design.Glyph
+import app.winters.octo.design.IconSize
 import app.winters.octo.design.OctoIcons
 
 // The card owns navigation. Only the clipped centre button consumes a play click.
@@ -47,12 +48,12 @@ internal fun CardCover(
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.38f), shape))
             if (liked) {
                 Glyph(OctoIcons.Liked, Modifier.align(Alignment.TopStart).padding(9.dp)
-                    .semantics { contentDescription = "Liked" }, size = 16.dp, tint = Color(0xFFFFC4E6))
+                    .semantics { contentDescription = "Liked" }, size = IconSize.Table, tint = Color(0xFFFFC4E6))
             }
             if (rating != null && rating in 1..5) {
                 Row(Modifier.align(Alignment.TopEnd).padding(9.dp)
                     .semantics { contentDescription = "Rated $rating out of 5" }) {
-                    repeat(rating) { Glyph(OctoIcons.StarFilled, size = 13.dp, tint = Color(0xFFFFE8B0)) }
+                    repeat(rating) { Glyph(OctoIcons.StarFilled, size = IconSize.Mark, tint = Color(0xFFFFE8B0)) }
                 }
             }
         }
@@ -65,7 +66,7 @@ internal fun CardCover(
         ) {
             if (visible) {
                 Box(Modifier.matchParentSize().background(if (overButton || focused) Color(0xFFFFC4E6) else Color.White))
-                Glyph(OctoIcons.Play, size = if (small) 17.dp else 24.dp, tint = Color.Black)
+                Glyph(OctoIcons.Play, size = if (small) 17.dp else 24.dp, tint = Color.Black, exact = true)
             }
         }
     }

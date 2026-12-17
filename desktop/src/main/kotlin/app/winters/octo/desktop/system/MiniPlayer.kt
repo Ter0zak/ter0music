@@ -497,7 +497,7 @@ private fun MiniCover(app: AppState, state: PlayerState, panel: MiniPanel?, pinn
             if (Brand.MINI_CONTROLS) {
                 // Keep all three targets reachable even when the cover shrinks.
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(end = Space.Xs, top = if (maxHeight >= ControlHeight.Xs + Space.Xs) Space.Xs else 0.dp)
+                    Modifier.align(Alignment.TopEnd).padding(end = Space.Xs, top = if (maxHeight >= ControlHeight.Xs + Space.Xs) Space.Xs else Space.None)
                         .background(OctoColors.Background.copy(alpha = 0.94f), CircleShape)
                         .padding(horizontal = Space.Xxs),
                 ) {

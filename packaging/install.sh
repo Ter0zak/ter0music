@@ -6,9 +6,9 @@
 #   the icon       -> ~/.local/share/icons/hicolor/scalable/apps/ter0music.svg
 # Run it from the unpacked release (the folder holding ter0music/ and this
 # script), or from the repo after a build. Running it again updates in place.
-# The first time, it copies settings from the development sandbox
-# (~/Projects/ter0music-player/.sandbox/ter0music) when ~/.config/ter0music
-# doesn't exist yet. Nothing is deleted.
+# The first time, if a local development sandbox (.sandbox/ter0music relative
+# to this script or repo, or TER0_SANDBOX_DIR) exists and ~/.config/ter0music
+# doesn't exist yet, its settings are copied over. Nothing is deleted.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -73,20 +73,31 @@ Categories=AudioVideo;Audio;Player;
 StartupWMClass=ter0music
 DESKTOP
 
-sandbox="$HOME/Projects/ter0music-player/.sandbox/ter0music"
-for kind in config data cache; do
-    case $kind in
-        config) real="${XDG_CONFIG_HOME:-$HOME/.config}/ter0music" ;;
-        data) real="${XDG_DATA_HOME:-$HOME/.local/share}/ter0music" ;;
-        cache) real="${XDG_CACHE_HOME:-$HOME/.cache}/ter0music" ;;
-    esac
-    if [ -d "$sandbox/$kind/ter0music" ] && [ ! -e "$real" ]; then
-        echo "Copying your $kind from the sandbox to $real"
-        mkdir -p "$(dirname "$real")"
-        cp -a "$sandbox/$kind/ter0music" "$real"
-        rm -f "$real/instance.lock" "$real/instance.port"
-    fi
-done
+sandbox=""
+if [ -n "${TER0_SANDBOX_DIR:-}" ]; then
+    sandbox="$TER0_SANDBOX_DIR"
+elif [ -d "$here/.sandbox/ter0music" ]; then
+    sandbox="$here/.sandbox/ter0music"
+elif [ -d "$here/../.sandbox/ter0music" ]; then
+    sandbox="$here/../.sandbox/ter0music"
+elif [ -d "$here/../../.sandbox/ter0music" ]; then
+    sandbox="$here/../../.sandbox/ter0music"
+fi
+if [ -n "$sandbox" ]; then
+    for kind in config data cache; do
+        case $kind in
+            config) real="${XDG_CONFIG_HOME:-$HOME/.config}/ter0music" ;;
+            data) real="${XDG_DATA_HOME:-$HOME/.local/share}/ter0music" ;;
+            cache) real="${XDG_CACHE_HOME:-$HOME/.cache}/ter0music" ;;
+        esac
+        if [ -d "$sandbox/$kind/ter0music" ] && [ ! -e "$real" ]; then
+            echo "Copying your $kind from the sandbox to $real"
+            mkdir -p "$(dirname "$real")"
+            cp -a "$sandbox/$kind/ter0music" "$real"
+            rm -f "$real/instance.lock" "$real/instance.port"
+        fi
+    done
+fi
 
 # Exchange directories atomically where supported. On older systems the
 # exit trap restores the previous directory if the second move fails.

@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.Updater
+import app.winters.octo.desktop.ter0.ProfileLoadBanners
 import app.winters.octo.desktop.ter0.SmartRules
 import app.winters.octo.desktop.ter0.DownloadedPage
 import app.winters.octo.desktop.ter0.MixPage
@@ -308,6 +309,7 @@ fun Shell(app: AppState, frame: Frame?, onClose: () -> Unit) {
                         OverArt {
                             Column(Modifier.fillMaxSize()) {
                                 SettingsBanners(app.settings, side = PageSide)
+                                ProfileLoadBanners(side = PageSide)
                                 Box(Modifier.weight(1f).fillMaxWidth()) { SignInPage(app, backdrop) }
                             }
                         }
@@ -749,6 +751,7 @@ private fun SignedInFrame(
                             val page = if (swapping) Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(shown.page) else Modifier.fillMaxWidth()
                             // The settings file's banners, over every page while they apply.
                             SettingsBanners(app.settings, page, side = PageSide)
+                            ProfileLoadBanners(page, side = PageSide)
                             Box(
                                 Modifier
                                     .weight(1f)
@@ -998,12 +1001,12 @@ internal fun Notice(
         }
     }
     if (tonal) {
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(Space.L)
         Box(
             boxModifier
-                .shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black, clip = false)
+                .shadow(Space.Xl, shape, ambientColor = Color.Black, spotColor = Color.Black, clip = false)
                 .background(Color(0xFF08080A), shape)
-                .border(1.dp, Color(0xFF3B2D38), shape),
+                .border(FrameSize.Hairline, Color(0xFF3B2D38), shape),
         ) {
             noticeContent()
         }
