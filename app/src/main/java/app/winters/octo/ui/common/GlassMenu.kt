@@ -215,6 +215,7 @@ fun GlassMenuAction(
     enabled: Boolean = true,
     opensPage: Boolean = false,
     destructive: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val held = rowHeld(interaction)
@@ -231,7 +232,9 @@ fun GlassMenuAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (icon != null) {
+        if (leading != null) {
+            leading()
+        } else if (icon != null) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,

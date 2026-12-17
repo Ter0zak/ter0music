@@ -45,6 +45,7 @@ import app.winters.octo.design.GlassPopup
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.PopupPager
+import app.winters.octo.design.audioMuseGradientTint
 import app.winters.octo.discovery.DownloadState
 import app.winters.octo.health.DELETE_FROM_DISK
 import app.winters.octo.offline.DownloadStatus
@@ -282,10 +283,22 @@ private fun SongActionsPage(
                     vm.playLastUndoable(trackId)
                     state.close()
                 })
-                SongAction.StartRadio -> GlassMenuAction(OctoIcons.Sparkle, "AudioMuse mix", onClick = {
-                    state.close()
-                    sonic.playMix(trackId, song.title)
-                })
+                SongAction.StartRadio -> GlassMenuAction(
+                    icon = null,
+                    label = "AudioMuse mix",
+                    leading = {
+                        Icon(
+                            painterResource(OctoIcons.AudioMuse),
+                            contentDescription = null,
+                            tint = OctoColors.TextPrimary,
+                            modifier = Modifier.size(20.dp).audioMuseGradientTint(),
+                        )
+                    },
+                    onClick = {
+                        state.close()
+                        sonic.playMix(trackId, song.title)
+                    },
+                )
                 SongAction.DiscoveryRadio -> GlassMenuAction(OctoIcons.Radio, "Discovery radio", onClick = {
                     state.close()
                     vm.startDiscoveryRadio(song)

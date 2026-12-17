@@ -1,5 +1,6 @@
 package app.winters.octo.ui.artist
 
+import app.winters.octo.ui.common.AudioMuseHeaderButton
 import app.winters.octo.ui.common.factsLine
 import android.util.Log
 import androidx.compose.foundation.clickable
@@ -366,7 +367,7 @@ fun ArtistScreen(
                             }
                         },
                         actions = if (ownSongs.isEmpty()) null else ({
-                            HeaderButton(OctoIcons.Sparkle, "AudioMuse mix", { sonic.playArtistMix(id, a.name) })
+                            AudioMuseHeaderButton("AudioMuse mix", { sonic.playArtistMix(id, a.name) })
                             PlayShuffleButtons({ vm.play(shuffle = false) }, { vm.play(shuffle = true) })
                         }),
                     )

@@ -151,7 +151,7 @@ private fun MixCover(app: AppState, mix: Mix, modifier: Modifier, shape: Shape) 
     }
 }
 
-internal val MixesIcon: ImageVector by lazy { loadIcon("sym_sparkle").toImageVector() }
+internal val MixesIcon: ImageVector get() = OctoIcons.AudioMuse
 
 @Composable
 fun MixesPage(app: AppState, visit: Visit) {

@@ -27,6 +27,7 @@ val sharedDesignFiles = listOf(
     "AccentButton.kt",
     "AccentSwatches.kt",
     "Artwork.kt",
+    "AudioMuseStyle.kt",
     "Blur.kt",
     "Buttons.kt",
     "ChromeButtons.kt",
@@ -65,7 +66,7 @@ val shareDesign by tasks.registering(Sync::class) {
 // known).
 val shareIcons by tasks.registering(Sync::class) {
     from(rootProject.file("design/src/main/res/drawable")) {
-        include("sym_*.xml")
+        include("sym_*.xml", "ic_audiomuse_mix.xml")
         into("octo-icons")
     }
     from(rootProject.file("tools/icons")) {

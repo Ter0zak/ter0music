@@ -45,3 +45,7 @@ design/src/main/java/app/winters/octo/design/OctoColors.kt | Color(0xFFCBA6F7) |
 design/src/main/java/app/winters/octo/design/GlazeTabs.kt | Color(0xFF1E1D24) | token
 design/src/main/java/app/winters/octo/design/GlazeTabs.kt | Color(0xFF101013) | token
 design/src/main/java/app/winters/octo/design/GlazeTabs.kt | Color(0xFF1E1D23) | token
+design/src/main/java/app/winters/octo/design/AudioMuseStyle.kt | Color(0xFFF5C2E7) | token
+design/src/main/java/app/winters/octo/design/AudioMuseStyle.kt | Color(0xFF89B4FA) | token
+design/src/main/java/app/winters/octo/design/AudioMuseStyle.kt | Color(0xFF94E2D5) | token
+design/src/main/java/app/winters/octo/design/AudioMuseStyle.kt | Color(0xFF000000) | token

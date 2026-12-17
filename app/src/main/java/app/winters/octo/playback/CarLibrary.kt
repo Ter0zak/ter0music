@@ -788,7 +788,7 @@ class CarLibrary @Inject constructor(
     // A tab, or the last tab of a car with room for fewer than four.
     private fun tab(node: CarNode, tabs: CarTabs?): MediaItem = when (node) {
         CarNode.Home -> look.folder(node, "Home", OctoIcons.Home, browsable = CarStyle.Grid, playable = CarStyle.List)
-        CarNode.Mixes -> look.folder(node, "Mixes", OctoIcons.Sparkle, browsable = CarStyle.Grid, playable = CarStyle.Grid)
+        CarNode.Mixes -> look.folder(node, "Mixes", OctoIcons.AudioMuse, browsable = CarStyle.Grid, playable = CarStyle.Grid)
         CarNode.Playlists -> look.folder(node, "Playlists", OctoIcons.Playlists, browsable = CarStyle.List)
         CarNode.Library -> look.folder(node, "Library", OctoIcons.Library, browsable = CarStyle.Category)
         else -> look.folder(CarNode.More, tabs?.let(::moreTitle) ?: "More", OctoIcons.More, browsable = CarStyle.Category)

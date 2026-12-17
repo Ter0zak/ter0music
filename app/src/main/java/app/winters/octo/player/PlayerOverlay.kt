@@ -163,6 +163,7 @@ import app.winters.octo.design.IconAccent
 import app.winters.octo.design.LineSlider
 import app.winters.octo.design.rememberIconAccent
 import app.winters.octo.design.OctoColors
+import app.winters.octo.design.audioMuseGradientTint
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.OctoType
 import app.winters.octo.design.Spinner
@@ -1002,7 +1003,14 @@ private fun NowPlayingActions(now: NowPlaying, onQueue: () -> Unit, onClose: () 
     val sonic: SonicMixViewModel = hiltViewModel()
     fun open(page: SongPage) = menu.open(trackId, SongMenuContext(fromPlayer = true), page)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { sonic.playMix(trackId, now.title) }) { Icon(painterResource(OctoIcons.Sparkle), "AudioMuse mix") }
+        IconButton(onClick = { sonic.playMix(trackId, now.title) }) {
+            Icon(
+                painterResource(OctoIcons.AudioMuse),
+                "AudioMuse mix",
+                tint = OctoColors.TextPrimary,
+                modifier = Modifier.audioMuseGradientTint(),
+            )
+        }
         IconButton(onClick = { open(SongPage.Info) }) { Icon(painterResource(OctoIcons.Info), "Song info") }
         IconButton(onClick = { open(SongPage.Cast) }) { Icon(painterResource(OctoIcons.Cast), "Play on another device") }
         IconButton(onClick = { open(SongPage.AddToPlaylist) }) { Icon(painterResource(OctoIcons.AddToLibrary), "Add to playlist") }

@@ -47,7 +47,7 @@ import kotlin.math.abs
 
 internal val libraryTabs = listOf(
     Triple(0, "Home", OctoIcons.Home),
-    Triple(8, "Mixes", OctoIcons.Sparkle),
+    Triple(8, "Mixes", OctoIcons.AudioMuse),
     Triple(7, "Playlists", OctoIcons.Playlists),
     Triple(2, "Library", OctoIcons.Library),
 )

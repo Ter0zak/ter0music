@@ -1,13 +1,19 @@
 package app.winters.octo.desktop.ter0
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,23 +23,44 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import app.winters.octo.design.AudioMuseOledBlack
+import app.winters.octo.design.AudioMuseRimWidth
+import app.winters.octo.design.ControlHeight
 import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
+import app.winters.octo.design.FocusRing
+import app.winters.octo.design.Glyph
+import app.winters.octo.design.IconSize
+import app.winters.octo.design.LocalTabStops
 import app.winters.octo.design.MenuRow
 import app.winters.octo.design.MenuTitle
 import app.winters.octo.design.MenuSeparator
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
+import app.winters.octo.design.OctoInk
 import app.winters.octo.design.Space
+import app.winters.octo.design.TooltipPopup
 import app.winters.octo.design.Txt
+import app.winters.octo.design.audioMuseGradientBrush
+import app.winters.octo.design.audioMuseGradientTint
+import app.winters.octo.design.buttonMotion
+import app.winters.octo.design.rememberButtonLook
+import app.winters.octo.design.rememberTooltipState
+import app.winters.octo.design.tabStop
+import app.winters.octo.design.tooltipTarget
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.subsonic.SONIC_SIMILARITY_EXTENSION
@@ -187,11 +214,52 @@ internal fun ColumnScope.ArtistSonicRows(app: AppState, popular: List<Song>, alb
     SonicRows(app, seed, close)
 }
 
+// AudioMuse star-soundwave vector rendered with the fixed 3-stop pastel gradient.
+@Composable
+fun AudioMuseIcon(size: Dp = IconSize.Table, modifier: Modifier = Modifier) {
+    Glyph(OctoIcons.AudioMuse, modifier = modifier.audioMuseGradientTint(), size = size)
+}
+
+// Circular AudioMuse mix toolbar button matching the adjacent Shuffle button's
+// size and motion: pure OLED black interior, 1.5dp 3-stop gradient rim, and
+// gradient star-soundwave glyph.
+@Composable
+fun AudioMuseMixButton(
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    size: Dp = ControlHeight.L,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val look = rememberButtonLook(interaction)
+    val tip = rememberTooltipState()
+    Box(
+        modifier
+            .size(size)
+            .buttonMotion(look, CircleShape, OctoColors.FocusRing)
+            .alpha(if (enabled) 1f else OctoInk.DisabledAlpha)
+            .clip(CircleShape)
+            .background(AudioMuseOledBlack)
+            .border(AudioMuseRimWidth, audioMuseGradientBrush(), CircleShape)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .tabStop(LocalTabStops.current)
+            .tooltipTarget(tip)
+            .clickable(interactionSource = interaction, indication = FocusRing(CircleShape), enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        AudioMuseIcon(size = IconSize.Toolbar)
+        TooltipPopup(tip, description)
+    }
+}
+
 // The song menu's AudioMuse rows, for one song.
 @Composable
 fun ColumnScope.SonicRows(app: AppState, song: Song?, close: () -> Unit) {
     if (!Sonic.offered || song == null) return
-    MenuRow("Sonic Mix", { close(); app.sonicMix(song) }, OctoIcons.Wave)
+    MenuRow("Sonic Mix", { close(); app.sonicMix(song) }, leading = { AudioMuseIcon(size = IconSize.Table) })
     val start = Sonic.pathStart
     if (start != null && start.id != song.id) {
         MenuRow("Path to here", { close(); app.playSonicPath(song) }, OctoIcons.LeftRight)

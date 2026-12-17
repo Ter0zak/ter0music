@@ -115,6 +115,7 @@ object OctoIcons {
     val Plan by sym("sym_identification_card")
     val Hourglass by sym("sym_hourglass")
     val Wave by sym("sym_waves")
+    val AudioMuse by sym("ic_audiomuse_mix")
     val Power by sym("sym_power")
 
     // The window's background, what the server is, and Octo's own updates.
@@ -175,7 +176,7 @@ val allIcons: List<Pair<String, () -> ImageVector>> = listOf(
     "Minimize" to { OctoIcons.Minimize }, "Maximize" to { OctoIcons.Maximize }, "Restore" to { OctoIcons.Restore },
     "SignOut" to { OctoIcons.SignOut }, "HardDrive" to { OctoIcons.HardDrive }, "Wrench" to { OctoIcons.Wrench },
     "LeftRight" to { OctoIcons.LeftRight }, "PictureInPicture" to { OctoIcons.PictureInPicture }, "Enlarge" to { OctoIcons.Enlarge },
-    "Plan" to { OctoIcons.Plan }, "Hourglass" to { OctoIcons.Hourglass }, "Wave" to { OctoIcons.Wave }, "Power" to { OctoIcons.Power },
+    "Plan" to { OctoIcons.Plan }, "Hourglass" to { OctoIcons.Hourglass }, "Wave" to { OctoIcons.Wave }, "AudioMuse" to { OctoIcons.AudioMuse }, "Power" to { OctoIcons.Power },
     "Backdrop" to { OctoIcons.Backdrop }, "Database" to { OctoIcons.Database }, "Upgrade" to { OctoIcons.Upgrade },
     "Switches" to { OctoIcons.Switches },
 )

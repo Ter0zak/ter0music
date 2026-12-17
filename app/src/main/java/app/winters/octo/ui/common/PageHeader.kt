@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -46,11 +47,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.navigation3.runtime.NavKey
+import app.winters.octo.design.AudioMuseOledBlack
+import app.winters.octo.design.AudioMuseRimWidth
 import app.winters.octo.design.GlazedIconButton
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.OctoInk
 import app.winters.octo.design.OctoType
+import app.winters.octo.design.audioMuseGradientBrush
+import app.winters.octo.design.audioMuseGradientTint
 import app.winters.octo.player.capMiddle
 import app.winters.octo.player.rememberCapHeightPx
 import app.winters.octo.ui.nav.SearchRoute
@@ -283,6 +288,36 @@ fun HeaderButton(
             )
         }
         if (loading) CircularProgressIndicator(color = if (accent) OctoColors.OnAccent else OctoColors.TextPrimary, strokeWidth = 2.dp, modifier = Modifier.size(HeaderButtonSize - 12.dp))
+    }
+}
+
+// Circular AudioMuse mix button matching Play and Shuffle in size and spacing:
+// pure OLED black interior, thin 1.5dp 3-stop pastel gradient rim, and the
+// star-soundwave icon tinted with the same gradient.
+@Composable
+fun AudioMuseHeaderButton(
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier
+            .size(HeaderButtonSize)
+            .clip(CircleShape)
+            .background(AudioMuseOledBlack)
+            .border(AudioMuseRimWidth, audioMuseGradientBrush(), CircleShape)
+            .alpha(if (enabled) 1f else OctoInk.DisabledAlpha)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(OctoIcons.AudioMuse),
+            contentDescription = null,
+            tint = OctoColors.TextPrimary,
+            modifier = Modifier.size(22.dp).audioMuseGradientTint(),
+        )
     }
 }
 

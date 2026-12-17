@@ -1,5 +1,6 @@
 package app.winters.octo.ui.album
 
+import app.winters.octo.ui.common.AudioMuseHeaderButton
 import app.winters.octo.ui.common.factsLine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -922,7 +923,7 @@ fun AlbumHeader(
         HeaderControlLine(
             control = heart,
             actions = {
-                onMix?.let { HeaderButton(OctoIcons.Sparkle, "AudioMuse mix", it) }
+                onMix?.let { AudioMuseHeaderButton("AudioMuse mix", it) }
                 PlayShuffleButtons(onPlay, onShuffle)
                 if (more.isNotEmpty()) HeaderMore(more)
             },

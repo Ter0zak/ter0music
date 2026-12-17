@@ -150,6 +150,7 @@ object OctoIcons {
 
     // Settings' group names.
     val Sparkle = R.drawable.sym_sparkle
+    val AudioMuse = R.drawable.ic_audiomuse_mix
     val Sync = R.drawable.sym_sync
     val Storage = R.drawable.sym_database
     val Servers = R.drawable.sym_servers

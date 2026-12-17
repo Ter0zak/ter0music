@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.desktop.ter0.AudioMuseMixButton
 import app.winters.octo.desktop.ter0.Sonic
 import app.winters.octo.desktop.ter0.AlbumArtistLinks
 import app.winters.octo.desktop.ter0.rememberCoverTint
@@ -193,7 +194,7 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                         }
                         HeaderIcon(OctoIcons.AddToQueue, "Add to queue", { app.addToQueue(songs) }, enabled = songs.isNotEmpty())
                         if (Sonic.offered && songs.isNotEmpty()) {
-                            HeaderIcon(OctoIcons.Wave, "AudioMuse Mix", { app.sonicAlbumMix(album.name, songs) })
+                            AudioMuseMixButton("AudioMuse Mix", { app.sonicAlbumMix(album.name, songs) })
                         }
                         MoreButton(app, "More for this album") { close -> AlbumMenu(app, album.asAlbum(), close, outside = !inLibrary) }
                     }
