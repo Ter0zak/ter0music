@@ -57,3 +57,5 @@ global instructions; where the two disagree, the user's win.
 - When asked to ship/merge: commit on the worktree branch, fast-forward merge into `main`, update `work` (`git branch -f work main`), push `origin main`, and remove the temporary worktree.
 
 - When explicitly asked to release: verify `main` is clean, follow the repo version/release-notes conventions, create and push the release tag so GitHub Actions builds and publishes it. Never force-push or rewrite history.
+  - Desktop releases use `ter0-v<version>` tags (`.github/workflows/desktop-installers.yml`).
+  - Android releases bump `versionCode` and `versionName` in `app/build.gradle.kts` and push an annotated `v<version>` tag (e.g. `v1.0.1`), which triggers `.github/workflows/android-release.yml` to build, verify, and publish the signed APK (`zer0play-android-<version>.apk`) to `Ter0zak/zer0play-releases` for Obtainium.

@@ -1,0 +1,190 @@
+# Builds a signed Android release APK and publishes it to
+# Ter0zak/zer0play-releases so Obtainium detects updates automatically.
+#
+# Run by hand from the Actions tab (workflow_dispatch), the signed APK is
+# built, verified, and kept as a workflow artifact. On a v<version> tag
+# (e.g. v1.0.1, or v1.1.0-beta.1 for a prerelease) the APK is also published
+# as a GitHub release on Ter0zak/zer0play-releases.
+#
+# Required repository secrets:
+#   OCTO_ANDROID_KEYSTORE_BASE64    base64-encoded .p12 Android release keystore
+#   OCTO_ANDROID_KEYSTORE_PASSWORD  keystore store password
+#   OCTO_ANDROID_KEY_ALIAS          signing key alias
+#   OCTO_ANDROID_KEY_PASSWORD       signing key password
+#   ZER0PLAY_RELEASES_TOKEN         token with contents:write on Ter0zak/zer0play-releases
+name: android-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Version from tag
+        id: tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME must look like v1.0.1 or v1.1.0-beta.1."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Signing and release secrets are set
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OCTO_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.OCTO_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OCTO_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.OCTO_ANDROID_KEY_PASSWORD }}
+          RELEASES_TOKEN: ${{ secrets.ZER0PLAY_RELEASES_TOKEN }}
+        run: |
+          missing=()
+          [ -n "$KEYSTORE_BASE64" ] || missing+=(OCTO_ANDROID_KEYSTORE_BASE64)
+          [ -n "$KEYSTORE_PASSWORD" ] || missing+=(OCTO_ANDROID_KEYSTORE_PASSWORD)
+          [ -n "$KEY_ALIAS" ] || missing+=(OCTO_ANDROID_KEY_ALIAS)
+          [ -n "$KEY_PASSWORD" ] || missing+=(OCTO_ANDROID_KEY_PASSWORD)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ -z "$RELEASES_TOKEN" ]; then
+            missing+=(ZER0PLAY_RELEASES_TOKEN)
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required repository secrets: ${missing[*]}."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Decode Android signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.OCTO_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/octo-android-release.p12"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore"
+          if [ ! -s "$keystore" ]; then
+            echo "::error::Decoded Android signing keystore is empty."
+            exit 1
+          fi
+
+      - name: Build signed release APK
+        env:
+          OCTO_ANDROID_KEYSTORE: ${{ runner.temp }}/octo-android-release.p12
+          OCTO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.OCTO_ANDROID_KEYSTORE_PASSWORD }}
+          OCTO_ANDROID_KEY_ALIAS: ${{ secrets.OCTO_ANDROID_KEY_ALIAS }}
+          OCTO_ANDROID_KEY_PASSWORD: ${{ secrets.OCTO_ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Delete temporary signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/octo-android-release.p12"
+
+      - name: Verify signed APK and stage asset
+        id: verify
+        env:
+          TAG_VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "::error::Expected signed APK at $apk."
+            exit 1
+          fi
+
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk" ]; then
+            echo "::error::ANDROID_HOME is not set."
+            exit 1
+          fi
+
+          tools=""
+          if [ -x "$sdk/build-tools/37.0.0/apksigner" ]; then
+            tools="$sdk/build-tools/37.0.0"
+          else
+            apksigner_path=$(find "$sdk/build-tools" -maxdepth 2 -name apksigner -type f -executable 2>/dev/null | sort -V | tail -n 1)
+            if [ -n "$apksigner_path" ]; then
+              tools="$(dirname "$apksigner_path")"
+            fi
+          fi
+          if [ -z "$tools" ]; then
+            echo "::error::Could not locate Android build-tools apksigner under $sdk/build-tools."
+            exit 1
+          fi
+
+          expected_cert="ca9348542bc6c90a84bea0c0537b79bbdeab5bdaba3fa107dff37446597daae6"
+          certs=$("$tools/apksigner" verify --print-certs "$apk" |
+            awk '/certificate SHA-256 digest:/ { print $NF }' | sort -u)
+          if [ "$certs" != "$expected_cert" ]; then
+            echo "::error::APK signing certificate ($certs) does not match expected release certificate ($expected_cert)."
+            exit 1
+          fi
+
+          if [ -x "$tools/aapt2" ]; then
+            package=$("$tools/aapt2" dump badging "$apk")
+          else
+            package=$("$tools/aapt" dump badging "$apk")
+          fi
+          if [[ ! "$package" =~ ^package:\ name=\'app\.ter0zak\.ter0music\'\ versionCode=\'([0-9]+)\'\ versionName=\'([^\']+)\' ]]; then
+            echo "::error::Unexpected APK package metadata."
+            exit 1
+          fi
+          code="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[2]}"
+          if (( code <= 25 )); then
+            echo "::error::APK versionCode ($code) must exceed 25."
+            exit 1
+          fi
+          if [ -n "$TAG_VERSION" ] && [ "$version" != "$TAG_VERSION" ]; then
+            echo "::error::APK versionName ($version) does not match tag version ($TAG_VERSION)."
+            exit 1
+          fi
+
+          asset="app/build/outputs/apk/release/zer0play-android-${version}.apk"
+          cp "$apk" "$asset"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "Verified $asset (versionCode=$code, versionName=$version)."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zer0play-android-${{ steps.verify.outputs.version }}
+          path: ${{ steps.verify.outputs.asset }}
+          if-no-files-found: error
+
+      - name: Publish Android release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.ZER0PLAY_RELEASES_TOKEN }}
+          VERSION: ${{ steps.verify.outputs.version }}
+          ASSET: ${{ steps.verify.outputs.asset }}
+        run: |
+          commit="${GITHUB_SHA::8}"
+          tag_notes=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed -e 's/[[:space:]]*$//')
+          if [ -n "$tag_notes" ]; then
+            notes=$(printf '%s\n\nBuilt from Ter0zak/zer0play@%s.' "$tag_notes" "$commit")
+          else
+            notes=$(printf 'Signed Android release %s.\n\nBuilt from Ter0zak/zer0play@%s.' "$VERSION" "$commit")
+          fi
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "$ASSET" \
+            --repo "Ter0zak/zer0play-releases" \
+            --title "zer0play Android $VERSION" \
+            --notes "$notes" \
+            "${flags[@]}"
