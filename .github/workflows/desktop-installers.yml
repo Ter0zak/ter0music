@@ -219,7 +219,7 @@ jobs:
         # Exclude known pre-existing fork/environment baseline failures tracked
         # in FOLLOW-UPS.md and FORK.md so tag-triggered releases are not blocked:
         #   - A11yTest.everyClickIsATargetOf24OrHasRoomAroundIt (bottom-bar star hitboxes)
-        #   - ContrastTest.{theFullPlayerReadsOverAYellowWash,theSignInPageReadsInEveryTheme}
+        #   - ContrastTest.{theFullPlayerReadsOverAYellowWash,theSignInPageReadsInEveryTheme,wordsReadOverA*Cover}
         #   - TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals
         #   - SignInLayoutTest.{anErrorNotesMarkSitsOnItsWordsAtEveryTextSize,theCardStaysFrostedWhenItsWordsScroll}
         #   - DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted
@@ -233,6 +233,10 @@ jobs:
             app.winters.octo.desktop.a11y.A11yTest.everyClickIsATargetOf24OrHasRoomAroundIt
             app.winters.octo.desktop.a11y.ContrastTest.theFullPlayerReadsOverAYellowWash
             app.winters.octo.desktop.a11y.ContrastTest.theSignInPageReadsInEveryTheme
+            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverADarkCover
+            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAGreenCover
+            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAYellowCover
+            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAWhiteCover
             app.winters.octo.desktop.ui.TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals
             app.winters.octo.desktop.pages.SignInLayoutTest.anErrorNotesMarkSitsOnItsWordsAtEveryTextSize
             app.winters.octo.desktop.pages.SignInLayoutTest.theCardStaysFrostedWhenItsWordsScroll

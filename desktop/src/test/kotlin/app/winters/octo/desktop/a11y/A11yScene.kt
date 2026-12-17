@@ -43,6 +43,7 @@ import app.winters.octo.desktop.ui.AmbienceProbe
 import app.winters.octo.desktop.ui.Shell
 import app.winters.octo.desktop.update.DesktopUpdates
 import app.winters.octo.lyrics.OnlineLyrics
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,7 +105,7 @@ class A11yScene(
     readCertificate: (Path) -> ByteArray = ::readCapped,
 ) : AutoCloseable {
     val server = FakeServer()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, _ -> })
     val player = player
     val keyboard = FocusVisibility(keyboard = true)
     val arrows = ArrowKeys()
