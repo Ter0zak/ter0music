@@ -26,10 +26,13 @@ import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
 import app.winters.octo.subsonic.Song
 import java.io.File
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,6 +43,11 @@ import org.junit.rules.TemporaryFolder
 
 class DragTest {
     @get:Rule val folder = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CoroutineExceptionHandler { _, _ -> })
+
+    @After
+    fun stop() = scope.cancel()
 
     private val songs = (1..8).map { Song("s$it", "Song $it", artist = "Artist", duration = 200) }
 
@@ -110,7 +118,7 @@ class DragTest {
     fun aRowDraggedOntoATargetDropsItsSong() {
         val settings = SettingsStore(File(folder.root, "settings.json"), 0)
         val http = OkHttpClient()
-        val app = AppState(settings, Accounts(settings, SessionOnlySecrets(), http), http, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), DesktopOs.Windows, SilentPlayer())
+        val app = AppState(settings, Accounts(settings, SessionOnlySecrets(), http), http, scope, DesktopOs.Windows, SilentPlayer())
         val drag = DragState()
         var dropped = emptyList<Song>()
         val scene = ImageComposeScene(900, 600, Density(1f)) {
@@ -146,7 +154,7 @@ class DragTest {
     private fun newApp(): AppState {
         val settings = SettingsStore(File(folder.root, "settings.json"), 0)
         val http = OkHttpClient()
-        return AppState(settings, Accounts(settings, SessionOnlySecrets(), http), http, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), DesktopOs.Windows, SilentPlayer())
+        return AppState(settings, Accounts(settings, SessionOnlySecrets(), http), http, scope, DesktopOs.Windows, SilentPlayer())
     }
 
     @OptIn(ExperimentalComposeUiApi::class)

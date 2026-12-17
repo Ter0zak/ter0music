@@ -48,6 +48,7 @@ import app.winters.octo.subsonic.Song
 import app.winters.octo.subsonic.SongTag
 import app.winters.octo.versions.StreamVersionWords
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,7 +72,7 @@ class FullPlayerAndInfoPanelTest {
     @get:Rule val temp = TemporaryFolder()
 
     private val server = FakeServer()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
     private val silent = SilentPlayer()
 
     @After

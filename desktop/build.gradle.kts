@@ -259,6 +259,11 @@ tasks.withType<Test>().configureEach {
     // ter0music's name swap and icon stay off in them (ter0/Ter0Words.kt, ter0/Ter0Icon.kt).
     systemProperty("ter0.upstreamLook", "true")
     forkEvery = 150
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showStackTraces = true
+    }
     // Optional comma-separated list of test filters to exclude (used by CI for known
     // pre-existing baseline failures documented in FOLLOW-UPS.md).
     providers.gradleProperty("ter0.excludeTests").orNull

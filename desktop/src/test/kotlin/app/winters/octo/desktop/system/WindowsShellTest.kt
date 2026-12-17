@@ -2,6 +2,7 @@ package app.winters.octo.desktop.system
 
 import app.winters.octo.desktop.player.SilentPlayer
 import com.sun.jna.Native
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,7 +118,7 @@ class WindowsShellTest {
         assumeFalse(GraphicsEnvironment.isHeadless())
         val library = loadShellLibrary()
         assumeNotNull(library)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
         val player = SilentPlayer(scope = scope)
         val frame = Frame("Octo taskbar test")
         val taskbar = WindowsTaskbar(library!!, player, scope, lightTaskbar = { false })

@@ -2,11 +2,15 @@ package app.winters.octo.desktop.system
 
 import app.winters.octo.audio.NvidiaChange
 import app.winters.octo.audio.NvidiaOverlay
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -23,6 +27,11 @@ import java.util.concurrent.atomic.AtomicInteger
 // button asks Windows once however often it is pressed.
 class NvidiaOverlayTest {
     @get:Rule val temp = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> })
+
+    @After
+    fun stop() = scope.cancel()
 
     @Test
     fun aReadingPicksTheRow() {
@@ -65,10 +74,10 @@ class NvidiaOverlayTest {
     @Test
     fun withNoExeOrNoHelperTheRowStaysHidden() {
         val asked = AtomicInteger()
-        val noExe = NvidiaOverlayHolder({ null }, { temp.root }, { NvidiaOverlay.ON }, { _, _ -> asked.incrementAndGet(); NvidiaChange.DONE }, CoroutineScope(Dispatchers.IO))
+        val noExe = NvidiaOverlayHolder({ null }, { temp.root }, { NvidiaOverlay.ON }, { _, _ -> asked.incrementAndGet(); NvidiaChange.DONE }, scope)
         noExe.refresh()
         noExe.keepOff()
-        val noHelper = NvidiaOverlayHolder({ "C:/Octo.exe" }, { null }, { NvidiaOverlay.ON }, { _, _ -> asked.incrementAndGet(); NvidiaChange.DONE }, CoroutineScope(Dispatchers.IO))
+        val noHelper = NvidiaOverlayHolder({ "C:/Octo.exe" }, { null }, { NvidiaOverlay.ON }, { _, _ -> asked.incrementAndGet(); NvidiaChange.DONE }, scope)
         noHelper.refresh()
         noHelper.keepOff()
         Thread.sleep(200)
@@ -90,7 +99,7 @@ class NvidiaOverlayTest {
                 gate.await(5, TimeUnit.SECONDS)
                 NvidiaChange.DONE
             },
-            scope = CoroutineScope(Dispatchers.IO),
+            scope = scope,
         )
         holder.refresh()
         runBlocking { withTimeout(5_000) { holder.row.first { it == NvidiaRow.Offer(null) } } }

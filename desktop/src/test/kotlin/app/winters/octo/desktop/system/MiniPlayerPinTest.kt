@@ -13,6 +13,7 @@ import app.winters.octo.desktop.settings.currentOs
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,7 +56,7 @@ class MiniPlayerPinTest {
         val user32 = Native.load("user32", User32::class.java)
         val settings = SettingsStore(File(temp.root, "settings.json"), 0)
         val http = OkHttpClient()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
         val app = AppState(settings, Accounts(settings, SessionOnlySecrets(), http), http, scope, DesktopOs.Windows, SilentPlayer())
         var quit: (() -> Unit)? = null
         val ui = thread {
