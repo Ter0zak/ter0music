@@ -205,13 +205,28 @@ The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
 
 ## What's different from Octo
 
-- **Android (Beta):** The Android companion app (**zer0play**) lives on the [`android-alpha`](../../tree/android-alpha) branch (with OLED `0ledpuccin` styling, romanized lyrics, AudioMuse mixes, Android Auto, and portable `zer0play-layout-v1` folder/pin sync). Octo's original mobile apps and release workflows are archived under tag `ter0-archive-mobile`.
 - **Octo server features** (Made for you, mixes, charts, stations,
   Discovery radio) need Octo's own server next to Navidrome. They're hidden
   by default: Settings › Home › Octo server extras.
 - **Updates come from this repo**, not Octo's: the title bar's Update
   button installs the newest release here (Octo's own updater is off).
 - ter0music carries neither Octo's name nor its logo.
+
+## Android
+
+The zer0play Android app lives in `app/` and builds with JDK 25 and Android
+SDK API 37. Use `./gradlew :app:assembleDebug` for a side-by-side debug build.
+Signed releases are distributed through Obtainium from the private
+`Ter0zak/zer0play-releases` repository.
+
+To publish a signed Android release, set `OCTO_ANDROID_KEYSTORE` to the
+existing release keystore path and provide `OCTO_ANDROID_KEYSTORE_PASSWORD`,
+`OCTO_ANDROID_KEY_ALIAS` and `OCTO_ANDROID_KEY_PASSWORD` securely in the
+environment. Run `scripts/publish-test-build.sh "Release notes"` with Android
+SDK Build Tools 37.0.0 and authenticated GitHub CLI access to the private
+release repository. Increase `versionCode` in `app/build.gradle.kts` for each release.
+The script verifies the APK against the public signing certificate from 0.1.14
+before uploading. Desktop `ter0-v*` tags only release desktop installers.
 
 ## License
 
