@@ -1,8 +1,8 @@
 design/src/main/java/app/winters/octo/design/Artwork.kt | Color(0xFFC8C8C8) | over-art
 design/src/main/java/app/winters/octo/design/ExplicitMark.kt | Color.Black | mask
 design/src/main/java/app/winters/octo/design/GlassSheet.kt | Color.Black | scrim
-design/src/main/java/app/winters/octo/design/Glaze.kt | Color.Black | mask
-design/src/main/java/app/winters/octo/design/Glaze.kt | Color.Black | mask
+design/src/main/java/app/winters/octo/design/GlassInput.kt | Color(0xFF1E1D23) | token
+design/src/main/java/app/winters/octo/design/GlassInput.kt | Color(0xFF101013) | token
 design/src/main/java/app/winters/octo/design/Glaze.kt | Color.Black | mask
 design/src/main/java/app/winters/octo/design/Materials.kt | Color(0xFF282828) | over-art
 design/src/main/java/app/winters/octo/design/Materials.kt | Color(0xFF161618) | over-art

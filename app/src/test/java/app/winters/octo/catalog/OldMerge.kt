@@ -252,5 +252,7 @@ private class OldMergingSong(
         onPhone = onPhone,
         rating = rating ?: 0,
         explicit = explicit,
+        artistSortKey = sortKey(base.artist),
+        albumSortKey = sortKey(base.album),
     )
 }
