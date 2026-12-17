@@ -189,7 +189,7 @@ fun LastFmCard() {
         SettingRow("Username", "Your public Last.fm profile for Stats and mix history. Navidrome handles scrobbling.") {
             Box(Modifier.width(260.dp)) { GlassField(user, { user = it; Ter0Settings.lastFm(user = it) }, Modifier.fillMaxWidth(), placeholder = "username") }
         }
-        SettingRow("API key", "A free key from last.fm/api/account/create (only the key; the secret isn't needed, and Last.fm Pro isn't either). Kept on this computer. Stretches longer ago can be slow the first time.") {
+        SettingRow("API key", "A free key from last.fm/api/account/create (only the key; the secret isn't needed, and Last.fm Pro isn't either). Backups omit the key by default. You can include it when exporting a backup manually. Older listening history can be slow to load the first time.") {
             Box(Modifier.width(260.dp)) { GlassField(key, { key = it; Ter0Settings.lastFm(key = it) }, Modifier.fillMaxWidth(), placeholder = "API key", password = true) }
         }
     }

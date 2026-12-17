@@ -7,6 +7,12 @@ import app.winters.octo.design.IconSize
 import app.winters.octo.design.IconAction
 import app.winters.octo.design.FrameSize
 import app.winters.octo.design.ControlHeight
+import app.winters.octo.design.TextAction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
@@ -22,11 +28,15 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.pages.ActionRow
 import app.winters.octo.desktop.pages.SettingsCard
+import app.winters.octo.desktop.pages.SheetTitle
+import app.winters.octo.desktop.pages.SwitchRow
 import app.winters.octo.desktop.settings.AppPlaces
 import app.winters.octo.desktop.system.DesktopServices
 import app.winters.octo.desktop.system.FileRequest
 import app.winters.octo.subsonic.Playlist
+import app.winters.octo.subsonic.PlaylistFolders
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -35,18 +45,23 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // A backup of what only this computer keeps: the playlist folders
 // (LocalFolders.kt), the custom order and ter0music's own settings, with
 // each playlist's name, so a backup finds its playlists by name where
 // their ids changed (a new server, a playlist made again).
+private const val BACKUP_APP = "ter0music"
+private const val BACKUP_VERSION = 1
+
 @Serializable
 data class Ter0Backup(
-    val app: String = "ter0music",
-    val version: Int = 1,
+    val app: String = BACKUP_APP,
+    val version: Int = BACKUP_VERSION,
     val made: String = "",
-    val folders: LocalFolderSave = LocalFolderSave(),
-    val names: Map<String, String> = emptyMap(),
+    val folders: LocalFolderSave,
+    val names: Map<String, String>,
     val settings: JsonElement? = null,
 )
 
@@ -82,17 +97,39 @@ object Backups {
     val folder: File by lazy { File(AppPlaces.forSystem().config, "backups") }
     private const val KEEP_DAYS = 14
 
-    fun make(playlists: List<Playlist>, today: LocalDate = LocalDate.now()): Ter0Backup = Ter0Backup(
+    fun make(
+        playlists: List<Playlist>,
+        today: LocalDate = LocalDate.now(),
+        includeLastFmKey: Boolean = false,
+    ): Ter0Backup = Ter0Backup(
         made = today.toString(),
         folders = LocalFolders.saved,
         names = playlists.associate { it.id to it.name },
-        settings = Ter0Settings.backup(),
+        settings = Ter0Settings.exportForBackup(includeLastFmKey),
     )
 
     fun text(backup: Ter0Backup): String = json.encodeToString(Ter0Backup.serializer(), backup)
 
-    fun read(text: String): Ter0Backup? =
-        runCatching { json.decodeFromString(Ter0Backup.serializer(), text) }.getOrNull()?.takeIf { it.app == "ter0music" }
+    fun read(text: String): Ter0Backup? = runCatching {
+        val payload = json.parseToJsonElement(text) as? JsonObject ?: return null
+        if (payload["app"] != JsonPrimitive(BACKUP_APP) || payload["version"] != JsonPrimitive(BACKUP_VERSION)) return null
+        val folders = payload["folders"] as? JsonObject ?: return null
+        if ("folders" !in folders || "places" !in folders) return null
+        json.decodeFromJsonElement(Ter0Backup.serializer(), payload).also { backup ->
+            backup.settings?.let(Ter0Settings::validateBackup)
+        }
+    }.getOrNull()
+
+    internal fun restore(text: String, playlists: List<Playlist>, takeFolders: (PlaylistFolders) -> Unit): Ter0Backup? {
+        val backup = read(text) ?: return null
+        if (LocalFolders.loadFailed || (backup.settings != null && Ter0Settings.loadFailed)) {
+            throw IOException("The current profile contains data that could not be loaded")
+        }
+        val id = idsHere(backup, playlists)
+        takeFolders(LocalFolders.restore(foldersHere(backup.folders, id)))
+        backup.settings?.let { Ter0Settings.restore(it, id) }
+        return backup
+    }
 
     fun exportLayout(playlists: List<Playlist>, saved: LocalFolderSave, pinnedPlaylistIds: List<String>): PortableLayout {
         val byId = playlists.associateBy { it.id }
@@ -135,10 +172,10 @@ object Backups {
 
     // Today's copy (made again with each change today), and the oldest let go.
     private fun daily(playlists: List<Playlist>) {
-        if (!LocalFolders.keep) return
+        if (!LocalFolders.keep || LocalFolders.loadFailed || Ter0Settings.loadFailed) return
         runCatching {
-            folder.mkdirs()
-            File(folder, "ter0-${LocalDate.now()}.json").writeText(text(make(playlists)))
+            val today = LocalDate.now()
+            writeSafely(File(folder, "ter0-$today.json").toPath(), text(make(playlists, today)))
             folder.listFiles { f -> f.name.startsWith("ter0-") && f.name.endsWith(".json") }
                 ?.sortedByDescending { it.name }
                 ?.drop(KEEP_DAYS)
@@ -160,22 +197,36 @@ object Backups {
     }
 }
 
-// Puts a backup back: folders, order and settings. How many of its
-// playlists were found here.
-fun AppState.restoreBackup(backup: Ter0Backup): Int {
-    val id = Backups.idsHere(backup, playlists)
-    takeFolders(LocalFolders.restore(Backups.foldersHere(backup.folders, id)))
-    backup.settings?.let { Ter0Settings.restore(it, id) }
-    return backup.names.keys.count { id(it) != null }
-}
-
 const val BACKUP_CARD = "Folders and order"
 
-// Saves a backup where the listener picks.
-fun AppState.exportBackup() {
+private fun AppState.askToExportBackup() {
+    popups.showCentred(width = 440.dp, scrim = true) { close ->
+        var includeKey by remember { mutableStateOf(false) }
+        SheetTitle("Export a backup")
+        SwitchRow(
+            "Include Last.fm API key",
+            "If included, anyone with the backup can read the key in plain text.",
+            includeKey,
+        ) { includeKey = it }
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.End) {
+            TextAction("Cancel", close)
+            TextAction("Export", { close(); exportBackup(includeKey) })
+        }
+    }
+}
+
+private fun AppState.exportBackup(includeLastFmKey: Boolean) {
+    if (LocalFolders.loadFailed || Ter0Settings.loadFailed) {
+        notice = "A backup couldn't be made because some profile data couldn't be loaded."
+        return
+    }
     scope.launch {
         val file = DesktopServices.files.choose(FileRequest("Save the backup", save = true, suggested = "ter0music backup ${LocalDate.now()}.json")) ?: return@launch
-        val done = withContext(Dispatchers.IO) { runCatching { file.writeText(Backups.text(Backups.make(playlists))) }.isSuccess }
+        val done = withContext(Dispatchers.IO) {
+            runCatching {
+                writeSafely(file.toPath(), Backups.text(Backups.make(playlists, includeLastFmKey = includeLastFmKey)))
+            }.isSuccess
+        }
         notice = if (done) "Backed up to ${file.name}" else "The backup couldn't be saved there."
     }
 }
@@ -184,12 +235,23 @@ fun AppState.exportBackup() {
 fun AppState.importBackup() {
     scope.launch {
         val file = DesktopServices.files.choose(FileRequest("Choose a backup", folder = Backups.folder.takeIf { it.isDirectory }, extensions = setOf("json"))) ?: return@launch
-        val backup = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }?.let(Backups::read)
-        if (backup == null) {
-            notice = "That isn't a ter0music backup."
+        val text = withContext(Dispatchers.IO) { runCatching { file.readText() }.getOrNull() }
+        if (text == null) {
+            notice = "The backup file couldn't be read."
             return@launch
         }
-        val found = restoreBackup(backup)
+        val backup = try {
+            Backups.restore(text, playlists, ::takeFolders)
+        } catch (_: IOException) {
+            notice = "The restore couldn't be completed. Check the profile files and try again."
+            return@launch
+        }
+        if (backup == null) {
+            notice = "This backup is invalid or uses an unsupported version."
+            return@launch
+        }
+        val id = Backups.idsHere(backup, playlists)
+        val found = backup.names.keys.count { id(it) != null }
         notice = "Restored from ${backup.made.ifEmpty { file.name }}: $found of ${backup.names.size} playlists found."
     }
 }
@@ -198,7 +260,7 @@ fun AppState.exportPortableLayout() {
     scope.launch {
         val file = DesktopServices.files.choose(FileRequest("Export folders & pins", save = true, suggested = "zer0play-layout-${LocalDate.now()}.json")) ?: return@launch
         val layout = Backups.exportLayout(playlists, LocalFolders.saved, settings.current.frame.pinnedPlaylists)
-        val done = withContext(Dispatchers.IO) { runCatching { file.writeText(Backups.layoutText(layout)) }.isSuccess }
+        val done = withContext(Dispatchers.IO) { runCatching { writeSafely(file.toPath(), Backups.layoutText(layout)) }.isSuccess }
         notice = if (done) "Exported folders & pins to ${file.name}" else "Couldn't export layout there."
     }
 }
@@ -250,7 +312,7 @@ fun BackupCard(app: AppState) {
             "Back up",
             "Your playlist folders, custom order and ter0music's settings, to a file. A copy is kept each day too (the last 14), in ${shownPath(Backups.folder)}.",
             "Export",
-            { app.exportBackup() },
+            { app.askToExportBackup() },
         )
         ActionRow(
             "Restore",
@@ -284,7 +346,7 @@ fun TitleBackupButton(app: AppState, ink: Color?) {
             "Back up or restore folders and order",
             {
                 app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
-                    MenuRow("Export a backup", { close(); app.exportBackup() }, OctoIcons.Download, detail = "Folders, order, settings")
+                    MenuRow("Export a backup", { close(); app.askToExportBackup() }, OctoIcons.Download, detail = "Folders, order, settings")
                     MenuRow("Import a backup", { close(); app.importBackup() }, OctoIcons.AddToLibrary)
                 }
             },

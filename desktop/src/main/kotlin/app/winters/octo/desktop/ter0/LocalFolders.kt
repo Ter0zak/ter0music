@@ -92,25 +92,17 @@ data class LocalFolderSave(
 
 object LocalFolders {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
-    private val file: File by lazy { File(AppPlaces.forSystem().config, "folders.json") }
+    private val file = ProfileFile(File(AppPlaces.forSystem().config, "folders.json").toPath())
+    internal val loadFailed: Boolean get() = file.loadFailed
 
     // Set by the tests, which keep it in memory.
     internal var keep: Boolean = true
 
-    var saved by mutableStateOf(load())
+    var saved by mutableStateOf(file.load(LocalFolderSave()) { json.decodeFromString<LocalFolderSave>(it) })
         internal set
 
-    private fun load(): LocalFolderSave =
-        runCatching { json.decodeFromString<LocalFolderSave>(file.readText()) }.getOrDefault(LocalFolderSave())
-
-    private fun write() {
-        if (!keep) return
-        runCatching {
-            file.parentFile?.mkdirs()
-            val temp = File(file.parentFile, "folders.json.tmp")
-            temp.writeText(json.encodeToString(LocalFolderSave.serializer(), saved))
-            temp.renameTo(file) || run { file.delete(); temp.renameTo(file) }
-        }.onFailure { System.err.println("ter0music: could not save folders.json: $it") }
+    private fun write(next: LocalFolderSave) {
+        if (keep) file.write(json.encodeToString(LocalFolderSave.serializer(), next))
     }
 
     // Whether this app keeps the folders: on, signed in, and the server keeps none.
@@ -123,11 +115,18 @@ object LocalFolders {
     fun answer(): PlaylistFolders = PlaylistFolders(folders = saved.folders, places = saved.places)
 
     // Everything put back at once, from a backup.
-    fun restore(next: LocalFolderSave): PlaylistFolders = change(next)
+    fun restore(next: LocalFolderSave): PlaylistFolders {
+        write(next)
+        saved = next
+        return answer()
+    }
 
     private fun change(next: LocalFolderSave): PlaylistFolders {
         saved = next
-        write()
+        if (!file.loadFailed) {
+            runCatching { write(next) }
+                .onFailure { System.err.println("ter0music: could not save folders.json: $it") }
+        }
         return answer()
     }
 

@@ -1,6 +1,5 @@
 package app.winters.octo.desktop.ter0
 
-import kotlinx.serialization.json.JsonElement
 import app.winters.octo.design.Corner
 import app.winters.octo.desktop.ui.DropLit
 import androidx.compose.foundation.background
@@ -34,6 +33,9 @@ import app.winters.octo.desktop.settings.AppPlaces
 import app.winters.octo.subsonic.Playlist
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.text.Collator
 import java.text.Normalizer
@@ -136,7 +138,7 @@ object Ter0Settings {
         // Octo server shelves and Discovery radio shown (OctoExtras.kt).
         val octoExtras: Boolean = false,
         // Read-only Last.fm for the Stats page (LastFm.kt): a username and the
-        // user's own API key, kept here and nowhere else.
+        // user's own API key, omitted from backups by default.
         val lastFmUser: String = "",
         val lastFmKey: String = "",
         val listenBrainzUser: String = "",
@@ -147,35 +149,43 @@ object Ter0Settings {
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
-    private val file: File by lazy { File(AppPlaces.forSystem().config, "ter0.json") }
+    private val file = ProfileFile(File(AppPlaces.forSystem().config, "ter0.json").toPath())
 
-    private var saved: Saved by mutableStateOf(load())
+    private var saved: Saved by mutableStateOf(file.load(Saved()) { json.decodeFromString<Saved>(it) })
+    internal val loadFailed: Boolean get() = file.loadFailed
 
     // Set by the tests, which keep it in memory.
     internal var keep: Boolean = true
 
-    // The whole file, for a backup (Backups.kt).
-    fun backup(): JsonElement = json.encodeToJsonElement(Saved.serializer(), saved)
-
-    // Put back from a backup, its playlist ids turned into this server's by
-    // `id` (dropped where it gives null); the look stays as it is here.
-    fun restore(from: JsonElement, id: (String) -> String?) {
-        val read = runCatching { json.decodeFromJsonElement(Saved.serializer(), from) }.getOrNull() ?: return
-        profileVersion++
-        saved = read.copy(playlistOrder = read.playlistOrder.mapNotNull(id), look = saved.look)
-        save()
+    internal fun exportForBackup(includeLastFmKey: Boolean = false): JsonObject {
+        val settings = json.encodeToJsonElement(Saved.serializer(), saved).jsonObject
+        return if (includeLastFmKey) settings else JsonObject(settings - "lastFmKey")
     }
 
-    private fun load(): Saved = runCatching { json.decodeFromString<Saved>(file.readText()) }.getOrDefault(Saved())
+    internal fun validateBackup(from: JsonElement) {
+        val settings = from.jsonObject
+        // Version 1 has always exported both fields, even at their defaults.
+        require("playlistSort" in settings && "playlistOrder" in settings)
+        json.decodeFromJsonElement(Saved.serializer(), settings)
+    }
+
+    // Remap the custom order and keep the destination look and any redacted key.
+    internal fun restore(from: JsonElement, id: (String) -> String?) {
+        val read = json.decodeFromJsonElement(Saved.serializer(), from)
+        val next = read.copy(
+            playlistOrder = read.playlistOrder.mapNotNull(id),
+            look = saved.look,
+            lastFmKey = if ("lastFmKey" in from.jsonObject) read.lastFmKey else saved.lastFmKey,
+        )
+        if (keep) file.write(json.encodeToString(Saved.serializer(), next))
+        saved = next
+        profileVersion++
+    }
 
     private fun save() {
-        if (!keep) return
-        runCatching {
-            file.parentFile?.mkdirs()
-            val temp = File(file.parentFile, "ter0.json.tmp")
-            temp.writeText(json.encodeToString(Saved.serializer(), saved))
-            temp.renameTo(file) || run { file.delete(); temp.renameTo(file) }
-        }.onFailure { System.err.println("ter0music: could not save ter0.json: $it") }
+        if (!keep || file.loadFailed) return
+        runCatching { file.write(json.encodeToString(Saved.serializer(), saved)) }
+            .onFailure { System.err.println("ter0music: could not save ter0.json: $it") }
     }
 
     val playlistSort: PlaylistSortChoice get() = saved.playlistSort
