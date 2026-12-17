@@ -389,6 +389,7 @@ class SaveCurrentIdTest {
             "PlaylistStore.move" to "not a library id: rows' keys",
             "PlaylistStore.saveToServer" to "not a library id: a playlist's",
             "PlaylistStore.holdsFind" to "not a library id: a playlist's",
+            "PlaylistStore.playlistsContaining" to "one read of the supplied track ids",
             "OfflineRules.download" to "SongIds.songs, a hold a page, then the lock",
             "OfflineRules.downloadAlbum" to "SongIds.album, a hold a page, then the lock",
             "OfflineRules.downloadPlaylist" to "a playlist's rows, each page's songs as download",
