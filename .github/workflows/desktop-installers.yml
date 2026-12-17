@@ -4,8 +4,8 @@
 # Apple; and the
 # DEB, RPM, Flatpak bundle, AppImage, pacman package and a portable zip on
 # Linux. Run by hand from the Actions tab, the installers are kept as the
-# run's artifacts. On a desktop-v<version> tag (desktop-v1.2.0, or
-# desktop-v1.3.0-beta.1 for an early version) they are also published,
+# run's artifacts. On a ter0-v<version> tag (ter0-v1.2.0, or
+# ter0-v1.3.0-beta.1 for an early version) they are also published,
 # signed, as a release on the public Octo repository, where the installed
 # apps find them (publish-player-release.yml). A release goes out with
 # every system's files or not at all.
@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
   push:
-    tags: ["desktop-v*"]
+    tags: ["ter0-v*"]
 
 permissions:
   contents: read
@@ -53,10 +53,10 @@ jobs:
       - name: Version from the tag
         id: tag
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/desktop-v* ]]; then
-            version="${GITHUB_REF_NAME#desktop-v}"
+          if [[ "$GITHUB_REF" == refs/tags/ter0-v* ]]; then
+            version="${GITHUB_REF_NAME#ter0-v}"
             if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-              echo "::error::$GITHUB_REF_NAME must look like desktop-v1.2.0 or desktop-v1.3.0-beta.1."
+              echo "::error::$GITHUB_REF_NAME must look like ter0-v1.2.0 or ter0-v1.3.0-beta.1."
               exit 1
             fi
             echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -347,7 +347,7 @@ jobs:
 
   publish:
     needs: [version, package]
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    if: startsWith(github.ref, 'refs/tags/ter0-v')
     uses: ./.github/workflows/publish-player-release.yml
     with:
       app: desktop

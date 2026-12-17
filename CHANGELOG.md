@@ -3,6 +3,12 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.16
+
+- Validate backup contents before restoring them.
+- Export the Last.fm API key only when explicitly selected.
+- Save local folders and playlist ordering atomically to protect them from interrupted writes.
+
 ## 1.4.15
 
 - **Full player**: rating stars under the artist, flush with the title and
