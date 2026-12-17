@@ -1,0 +1,4 @@
+# Public Ed25519 keys for signed Android updater manifests, base64 of 32 bytes each.
+# Obtainium and Android verify APK updates separately with the APK signing certificate.
+# Keep the manifest signing key outside the checkout.
+1BLXUrA4/BgTZJ00ksjtmm5jUB7fx7fXDTDyLV7bLc0=

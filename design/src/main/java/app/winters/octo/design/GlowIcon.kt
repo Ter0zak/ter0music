@@ -26,26 +26,29 @@ fun GlowIcon(
     lit: Boolean,
     modifier: Modifier = Modifier,
     accent: IconAccentState? = null,
+    glowStrength: Float = 1f,
 ) {
     val glow by animateFloatAsState(
-        if (lit) 1f else 0f,
+        if (lit) glowStrength else 0f,
         octoTween(motionScale(), OctoDuration.Neutral),
         label = "icon glow",
     )
     val filter = ColorFilter.tint(tint)
     Box(modifier.iconAccent(accent)) {
         if (glow > 0f) {
+            val outerBlur = (10f * (0.6f + 0.4f * glow)).dp
+            val innerBlur = (3f * (0.6f + 0.4f * glow)).dp
             Image(
                 painter,
                 contentDescription = null,
                 colorFilter = filter,
-                modifier = Modifier.matchParentSize().blur(10.dp, BlurredEdgeTreatment.Unbounded).alpha(0.6f * glow),
+                modifier = Modifier.matchParentSize().blur(outerBlur, BlurredEdgeTreatment.Unbounded).alpha(0.6f * glow),
             )
             Image(
                 painter,
                 contentDescription = null,
                 colorFilter = filter,
-                modifier = Modifier.matchParentSize().blur(3.dp, BlurredEdgeTreatment.Unbounded).alpha(0.7f * glow),
+                modifier = Modifier.matchParentSize().blur(innerBlur, BlurredEdgeTreatment.Unbounded).alpha(0.7f * glow),
             )
         }
         Image(painter, contentDescription = null, colorFilter = filter, modifier = Modifier.matchParentSize())

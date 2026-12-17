@@ -140,7 +140,7 @@ suspend fun receiveHandOver(
     var waited = 0L
     while (waited < waitMs) {
         val status = try {
-            familySignInRedeem(base, http, id)
+            familySignInRedeem(base, http, id, platform)
         } catch (e: SubsonicException.Unreachable) {
             null
         } catch (e: SubsonicException) {

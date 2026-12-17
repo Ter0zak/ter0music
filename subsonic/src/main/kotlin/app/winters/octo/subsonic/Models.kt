@@ -194,6 +194,7 @@ data class AlbumWithSongs(
     // Octo: the album's animated art, when the server already knows it.
     // Missing says nothing either way; getAnimatedArt asks.
     val animatedArt: AnimatedArt? = null,
+    val userRating: Int? = null,
 )
 
 @Serializable
@@ -218,6 +219,7 @@ data class ArtistWithAlbums(
     val coverArt: String? = null,
     val albumCount: Int = 0,
     val album: List<Album> = emptyList(),
+    val userRating: Int? = null,
 )
 
 @Serializable

@@ -56,7 +56,8 @@ object IssueDraft {
     private const val BODY_NOT_COPIED = "Copy them from this crash's page in Octo and paste them below."
     private const val BODY_NOT_COPIED_LOG = " The whole log is also a .txt file there, if you want to attach it."
 
-    fun repoFor(platform: String): String = if (platform == "server") SERVER_REPO else APP_REPO
+    fun repoFor(platform: String, appRepo: String = APP_REPO): String =
+        if (platform == "server") SERVER_REPO else appRepo
 
     // The words for an app in titles and in the facts table.
     fun appWords(platform: String, os: String?): String = when (platform) {
@@ -130,9 +131,9 @@ object IssueDraft {
     // Builds the draft. The clipboard is at most 58,000 units whenever the
     // message (1,000 units), the top lines (24 of 300) and the facts are within
     // their own limits; the log is cut to fit.
-    fun build(input: DraftInput, table: HeadingTable = HeadingTable.embedded): Draft {
+    fun build(input: DraftInput, table: HeadingTable = HeadingTable.embedded, appRepo: String = APP_REPO): Draft {
         val app = appWords(input.platform, input.os)
-        val repo = repoFor(input.platform)
+        val repo = repoFor(input.platform, appRepo)
         val title = Cuts.cutAtWord(input.title, TITLE_UNITS)
         val hasLog = input.log != null
         val copied = if (hasLog) BODY_COPIED + BODY_COPIED_LOG else BODY_COPIED

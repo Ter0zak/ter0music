@@ -1,5 +1,6 @@
-# The Ed25519 public keys that may sign Octo player updates: one a line,
+# The Ed25519 public keys that may sign zer0play Desktop updates: one a line,
 # base64 of the key's 32 bytes. Only public keys belong here.
+# Android updater manifest keys are in the app module. APK signing is separate.
 #
 # The matching private key lives only in the player repository's
 # OCTO_UPDATE_SIGNING_KEY secret. The release workflow refuses to publish a

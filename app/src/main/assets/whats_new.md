@@ -1,0 +1,25 @@
+**Your mixes**, **romanized lyrics**, **Android Auto covers & star ratings**, and **5-star ratings on Artist & Album pages**.
+
+## Home & Mixes
+
+- **Your mixes.** Daily Mix, Discover Mix, Rediscover Mix, and rotating Artist Mixes powered by AudioMuse and your listening history, with optional TheAudioDB artist photos.
+- **New from artists you love.** Top shelf on Home sorted by full Navidrome release dates.
+
+## Now Playing & Lyrics
+
+- **Romanized lyrics.** Inline romanization for Hangul, Hiragana, Katakana, and CJK in both synced and plain lyrics (toggleable in Settings → Lyrics).
+- **Seamless lyrics dock.** Edge-to-edge gradient bottom dock with a scrubbable top progress bar and swipe-to-skip.
+- **AudioMuse Similar songs.** Playable Similar Songs right in Now Playing, with duplicate filtering and an instrumental/tagged-track skip toggle in Settings → Playback.
+- **Swipeable mini-player & zero-flash back.** Swipe left/right on the mini-player to skip tracks, and return straight to Now Playing without flashing Home underneath.
+
+## Library, Artists & Albums
+
+- **Artist pages.** Unified horizontal Releases row, 5-song top list, Appears On shelf, and per-artist clickable links on multi-artist tracks and albums.
+- **5-star Artist & Album ratings.** Interactive tap-and-drag star ratings right beside the Favorites heart, synced with Navidrome.
+- **Bidirectional song swipe & snappy playlists.** Swipe right for Play Next or left for Add to Queue, and instant Add to Playlist dismissal.
+- **Auto year folders & portable layout sync.** Automatic `YY_MM` / `YY HoF` year folders and `zer0play-layout-v1` JSON folder & pin export/import in Settings → Backup and restore.
+
+## Android Auto
+
+- **Fast custom & generated covers.** Serves custom Navidrome playlist covers first and renders designed gradient & mix covers instantaneously with disk caching.
+- **Star ratings while driving.** Displays track stars in Android Auto metadata and adds a one-tap Star cycle button (`0 → 4★ → 5★ → 0`).

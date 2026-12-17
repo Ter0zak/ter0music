@@ -20,9 +20,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "OctoPlayer"
-// ter0music: desktop only. Octo's Android app (:app), iOS app, F-Droid files and
-// release workflows are in archive/ (gitignored) and under the tag ter0-archive-mobile.
-include(":design", ":subsonic", ":shared:core", ":desktop", ":desktop-design")
+include(":app", ":design", ":subsonic", ":shared:core", ":desktop", ":desktop-design")
 
 // The native Wayland build is opt-in (./gradlew -Poctowayland=true ...): Linux x86_64 only, and not part of the
 // release.

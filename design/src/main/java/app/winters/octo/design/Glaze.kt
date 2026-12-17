@@ -138,15 +138,11 @@ fun StatusGlaze(backdrop: HazeState, modifier: Modifier = Modifier) {
     val fade = with(density) { StatusFrostFade.toPx() }
     val (full, gone) = statusFrostStops(inset, fade)
     val page = OctoColors.Background
-    val card = OctoColors.BackgroundTertiary
-    val style = remember(page, card, full) {
-        glazeBlur(StatusFrost, GlazeSaturation, page, card, mask = Brush.verticalGradient(0f to Color.Black, full to Color.Black, gone to Color.Transparent))
-    }
     Box(
         modifier
             .fillMaxWidth()
             .height(with(density) { (inset + fade).toDp() })
-            .hazeBlur(input = HazeInput.Backdrop(backdrop), style = style),
+            .background(Brush.verticalGradient(0f to page, full to page, gone to page.copy(alpha = 0f))),
     )
 }
 
@@ -206,46 +202,23 @@ fun Glaze(
     seesAll: Boolean = false,
     // Drawn instead of the frost while it has its picture: see GlassBackdrop.
     picture: GlassBackdrop? = null,
+    floating: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val page = OctoColors.Background
-    val card = OctoColors.BackgroundTertiary
-    val blur = if (frost == GlazeFrost && saturation == GlazeSaturation) {
-        GlazeBlur()
-    } else {
-        remember(frost, saturation, page, card) { glazeBlur(frost, saturation, page, card) }
-    }
+    val surface = if (floating || light.lift > 0f) OctoColors.SurfaceRaised else OctoColors.BackgroundTertiary
+    val borderColor = if (focused) glassRim(0.10f) else glassRim(0.06f)
     Box(
-        modifier
-            // A half-pixel dark contour, so the capsule separates from
-            // anything bright behind it.
-            .dropShadow(shape, Shadow(radius = 0.dp, spread = 0.5.dp, color = shadowColor(0.38f)))
-            // A contact line and a small drop: an object resting on the
-            // surface, not a hole cut through it.
-            .dropShadow(shape, Shadow(radius = 0.dp, color = shadowColor(0.05f), offset = DpOffset(0.dp, 1.dp)))
-            .dropShadow(shape, Shadow(radius = shadowBlur(3f), color = shadowColor(0.10f), offset = DpOffset(0.dp, 1.dp))),
+        modifier,
         contentAlignment = Alignment.Center,
     ) {
-        // Fill and edge.
+        // Solid OLED surface with subtle 1dp border.
         Box(
             Modifier
                 .matchParentSize()
                 .clip(shape)
-                .then(
-                    when {
-                        picture != null && picture.ready -> Modifier.drawsBehind(picture, saturation)
-                        backdrop != null -> Modifier.hazeBlur(input = if (seesAll) HazeInput.Sources(backdrop, HazeSourceSelection.All) else HazeInput.Backdrop(backdrop), style = blur)
-                        else -> Modifier
-                    },
-                )
-                .background(film)
-                // A lifted glaze takes a hint of the accent; on a light theme
-                // at most 6%, so a lit disc stays glass.
-                .background(accent(if (LocalOctoSurfaces.current.light) light.lift.coerceAtMost(0.06f) else light.lift))
-                .then(if (focused) Modifier.litRim(shape, light) else Modifier),
+                .background(surface)
+                .border(1.dp, borderColor, shape),
         )
-        // Specular: a brighter rim, masked to the middle.
-        if (focused) Specular(shape, accent(light.spec), accent(light.specSoft))
         content()
     }
 }
@@ -310,30 +283,14 @@ fun FloatingGlaze(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier) {
-        if (halo) {
-            Box(Modifier.matchParentSize().dropShadow(shape, Shadow(radius = shadowBlur(20f), color = shadowColor(0.5f))))
-        }
-        // The shadow is cast by a shape 12dp smaller on every side, so it
-        // pools under the glass instead of haloing around it.
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(12.dp)
-                .dropShadow(
-                    shape,
-                    Shadow(radius = shadowBlur(24f), color = shadowColor(0.45f), offset = DpOffset(0.dp, 8.dp)),
-                ),
-        )
         // On a light theme a plate's edge is the theme's hairline alone, with
         // no accent-lit rim.
         val plain = halo && LocalOctoSurfaces.current.light
         Glaze(
             Modifier.matchParentSize(), shape = shape, backdrop = backdrop, film = film, frost = frost, saturation = saturation, seesAll = seesAll, picture = picture,
             focused = LocalWindowFocused.current && !plain,
+            floating = true,
         )
-        if (halo) {
-            Box(Modifier.matchParentSize().innerShadow(shape, Shadow(radius = 0.dp, spread = 1.dp, color = if (plain) OctoColors.Edge else glassRim(0.06f))))
-        }
         content()
     }
 }

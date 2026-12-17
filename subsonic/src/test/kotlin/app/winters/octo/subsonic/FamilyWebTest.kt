@@ -125,7 +125,9 @@ class FamilyWebTest {
     fun aServerBehindAPathKeepsItInEveryCall() = runTest {
         answer("""{"subsonic-response":{"status":"ok","version":"1.16.1","familySignInRedeemed":{"id":"r_1"}}}""")
         redeemFamilySignIn(server.url("/octo"), OkHttpClient(), "tok", "Phone", FamilyPlatform.Android)
-        assertEquals("/octo/rest/redeemFamilySignIn", server.takeRequest().url.encodedPath)
+        val url = server.takeRequest().url
+        assertEquals("/octo/rest/redeemFamilySignIn", url.encodedPath)
+        assertEquals("zer0play Android", url.queryParameter("c"))
         answer("""{"inviteLink":"x"}""")
         FamilyWeb(server.url("/octo/"), OkHttpClient()).resetMember("sam")
         assertEquals("/octo/api/family/members/sam/reset", server.takeRequest().url.encodedPath)

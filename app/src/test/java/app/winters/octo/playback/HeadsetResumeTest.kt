@@ -1,0 +1,114 @@
+package app.winters.octo.playback
+
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSessionService
+import app.winters.octo.player.PlayerPrefs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HeadsetResumeTest {
+    private val both = PlayerPrefs(resumeWired = true, resumeBluetooth = true)
+    private val now = 100 * 60_000L
+
+    private fun decide(
+        kind: HeadsetKind = HeadsetKind.Bluetooth,
+        prefs: PlayerPrefs = both,
+        playing: Boolean = false,
+        hasQueue: Boolean = true,
+        lostOutputAt: Long? = now - 60_000,
+    ) = shouldResumeOnConnect(kind, prefs, playing, hasQueue, lostOutputAt, now)
+
+    @Test
+    fun resumesWhenTheOutputWentAwayRecently() {
+        assertTrue(decide())
+        assertTrue(decide(kind = HeadsetKind.Wired))
+        assertTrue(decide(lostOutputAt = now - RESUME_WINDOW_MS))
+    }
+
+    @Test
+    fun notPastTheWindow() {
+        assertFalse(decide(lostOutputAt = now - RESUME_WINDOW_MS - 1))
+    }
+
+    // A paused service leaves the foreground at Media3's timeout and is
+    // stopped soon after, so the window can be no longer, and the settings
+    // say the same number.
+    @Test
+    @OptIn(UnstableApi::class)
+    fun theWindowIsMedia3sForegroundLimitAndTheWordsFollowIt() {
+        assertTrue(RESUME_WINDOW_MS <= MediaSessionService.DEFAULT_FOREGROUND_SERVICE_TIMEOUT_MS)
+        assertEquals("in the last 10 minutes", resumeWindowWords())
+    }
+
+    @Test
+    fun notWhenPausedSomeOtherWay() {
+        assertFalse(decide(lostOutputAt = null))
+    }
+
+    @Test
+    fun eachKindHasItsOwnSwitch() {
+        assertFalse(decide(kind = HeadsetKind.Wired, prefs = PlayerPrefs(resumeBluetooth = true)))
+        assertFalse(decide(kind = HeadsetKind.Bluetooth, prefs = PlayerPrefs(resumeWired = true)))
+        assertTrue(decide(kind = HeadsetKind.Wired, prefs = PlayerPrefs(resumeWired = true)))
+    }
+
+    @Test
+    fun offByDefault() {
+        assertFalse(decide(prefs = PlayerPrefs()))
+        assertFalse(decide(kind = HeadsetKind.Wired, prefs = PlayerPrefs()))
+    }
+
+    @Test
+    fun alwaysPlayIgnoresWhyItPaused() {
+        val always = both.copy(resumeAlways = true)
+        assertTrue(decide(prefs = always, lostOutputAt = null))
+        assertTrue(decide(prefs = always, lostOutputAt = now - 5 * RESUME_WINDOW_MS))
+        // But still only for a kind that is switched on.
+        assertFalse(decide(prefs = PlayerPrefs(resumeAlways = true), lostOutputAt = null))
+    }
+
+    @Test
+    fun nothingWhenAlreadyPlayingOrNothingQueued() {
+        assertFalse(decide(playing = true))
+        assertFalse(decide(hasQueue = false))
+        assertFalse(decide(prefs = both.copy(resumeAlways = true), hasQueue = false))
+    }
+
+    @Test
+    fun anOutputThatGoesAwayWhileThePersonHadPausedIsNotNoted() {
+        val noisy = androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+        val asked = androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+        // Playing, then unplugged: noted, so reconnecting resumes.
+        assertEquals(now, lostOutputAfter(wasPlaying = true, playWhenReady = false, reason = noisy, lostOutputAt = null, now = now))
+        // Paused by the person, then unplugged: the player still says why,
+        // and reconnecting must not start the music.
+        assertNull(lostOutputAfter(wasPlaying = false, playWhenReady = false, reason = noisy, lostOutputAt = null, now = now))
+        // A pause the person makes, or playing again, forgets it.
+        assertNull(lostOutputAfter(wasPlaying = true, playWhenReady = false, reason = asked, lostOutputAt = now, now = now))
+        assertNull(lostOutputAfter(wasPlaying = false, playWhenReady = true, reason = asked, lostOutputAt = now, now = now))
+    }
+
+    @Test
+    fun aClockGoingBackDoesNotCount() {
+        assertFalse(decide(lostOutputAt = now + 1_000))
+    }
+
+    @Test
+    fun devicesAreSortedIntoKinds() {
+        // Wired headphones, a wired headset, a USB headset.
+        assertEquals(HeadsetKind.Wired, headsetKind(4))
+        assertEquals(HeadsetKind.Wired, headsetKind(3))
+        assertEquals(HeadsetKind.Wired, headsetKind(22))
+        // Bluetooth music, and Bluetooth LE headsets and speakers.
+        assertEquals(HeadsetKind.Bluetooth, headsetKind(8))
+        assertEquals(HeadsetKind.Bluetooth, headsetKind(26))
+        assertEquals(HeadsetKind.Bluetooth, headsetKind(27))
+        // The speaker, and Bluetooth for calls, are not headphones coming back.
+        assertNull(headsetKind(2))
+        assertNull(headsetKind(7))
+    }
+}

@@ -62,6 +62,8 @@ enum class FamilyRequestState { Pending, Approved, Declined, Cancelled, Done, Fa
 @Serializable
 enum class FamilyRequestOutcome { Downloaded, AlreadyShared, AddedFromFamily }
 
+const val ANDROID_CLIENT_NAME = "zer0play Android"
+
 // The platform an Octo app runs on, as a sign-in hand-over names it.
 enum class FamilyPlatform(val wire: String) {
     Android("Android"),
@@ -431,11 +433,14 @@ suspend fun SubsonicClient.putFamilySignInBox(token: String, box: String) = send
 // naming this device, and answers the id to wait on. Open calls: no
 // sign-in goes with them.
 suspend fun redeemFamilySignIn(server: HttpUrl, http: OkHttpClient, token: String, deviceName: String, platform: FamilyPlatform): String =
-    openCall(server, http, "redeemFamilySignIn", listOf("token" to token, "deviceName" to deviceName.trim(), "platform" to platform.wire), "familySignInRedeemed", FamilySignInRedeemed.serializer()).id
+    openCall(server, http, "redeemFamilySignIn", listOf("token" to token, "deviceName" to deviceName.trim(), "platform" to platform.wire), "familySignInRedeemed", FamilySignInRedeemed.serializer(), clientName = familyClientName(platform)).id
 
 // How the redeemed hand-over stands, with the sealed sign-in once allowed.
-suspend fun familySignInRedeem(server: HttpUrl, http: OkHttpClient, id: String): FamilySignInStatus =
-    openCall(server, http, "getFamilySignInRedeem", listOf("id" to id), "familySignInRedeem", FamilySignInStatus.serializer())
+suspend fun familySignInRedeem(server: HttpUrl, http: OkHttpClient, id: String, platform: FamilyPlatform? = null): FamilySignInStatus =
+    openCall(server, http, "getFamilySignInRedeem", listOf("id" to id), "familySignInRedeem", FamilySignInStatus.serializer(), clientName = familyClientName(platform))
+
+private fun familyClientName(platform: FamilyPlatform?) =
+    if (platform == FamilyPlatform.Android) ANDROID_CLIENT_NAME else "zer0play Desktop"
 
 private suspend fun <T> openCall(
     server: HttpUrl,
@@ -444,7 +449,7 @@ private suspend fun <T> openCall(
     params: List<Pair<String, String>>,
     key: String,
     serializer: kotlinx.serialization.KSerializer<T>,
-    clientName: String = "zer0play Desktop",
+    clientName: String,
 ): T {
     val url = server.newBuilder()
         .addPathSegment("rest")
