@@ -3,6 +3,14 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.17
+
+- **AudioMuse Mix**: updated the AudioMuse Mix icon to the new star-soundwave
+  mark with gradient button styling across Desktop and Android.
+- **Persistence & reliability**: back up corrupt profile files before
+  recovering, harden the desktop release CI workflow, and fix `install.sh`.
+- Retarget remaining repository URLs and user-facing strings to **zer0play**.
+
 ## 1.4.16
 
 - Validate backup contents before restoring them.
