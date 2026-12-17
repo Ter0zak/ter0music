@@ -24,7 +24,7 @@ sha256sums=('@SHA256@')
 package() {
     install -dm755 "$pkgdir/opt/octo-player" "$pkgdir/usr/bin"
     cp -a --no-preserve=ownership "$srcdir/Octo/." "$pkgdir/opt/octo-player/"
-    ln -s /opt/octo-player/bin/Octo "$pkgdir/usr/bin/octo"
+    ln -s /opt/octo-player/bin/ter0music "$pkgdir/usr/bin/octo"
     install -Dm644 "$srcdir/octo-Octo.desktop" "$pkgdir/usr/share/applications/octo-Octo.desktop"
     install -Dm644 "$srcdir/app.winters.octo.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/app.winters.octo.png"
     install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

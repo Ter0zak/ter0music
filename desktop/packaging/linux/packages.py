@@ -74,9 +74,9 @@ def sha256(path: Path) -> str:
 # The image must be createDistributable's, made for this very version: the
 # launcher's settings carry the version the app shows and compares.
 def check_image(image: Path, version: str) -> None:
-    if not (image / "bin" / "Octo").is_file():
-        fail(f"{image} is not createDistributable's Octo folder (no bin/Octo)")
-    config = image / "lib" / "app" / "Octo.cfg"
+    if not (image / "bin" / "ter0music").is_file():
+        fail(f"{image} is not createDistributable's ter0music folder (no bin/ter0music)")
+    config = image / "lib" / "app" / "ter0music.cfg"
     if not config.is_file() or f"java-options=-Docto.version={version}" not in config.read_text(encoding="utf-8").splitlines():
         fail(f"{image} was not built as version {version}")
 
@@ -201,13 +201,13 @@ def pacman(image: Path, version: str, out: Path) -> Path:
 
 # A made-up app image, as createDistributable lays one out.
 def fake_image(root: Path, version: str) -> Path:
-    image = root / "Octo"
+    image = root / "ter0music"
     (image / "bin").mkdir(parents=True)
-    (image / "bin" / "Octo").write_text("#!/bin/sh\n", encoding="utf-8")
+    (image / "bin" / "ter0music").write_text("#!/bin/sh\n", encoding="utf-8")
     (image / "lib" / "app").mkdir(parents=True)
-    (image / "lib" / "app" / "Octo.cfg").write_text(f"[JavaOptions]\njava-options=-Docto.version={version}\n", encoding="utf-8")
+    (image / "lib" / "app" / "ter0music.cfg").write_text(f"[JavaOptions]\njava-options=-Docto.version={version}\n", encoding="utf-8")
     (image / "lib" / "app" / "octo-portable").write_text("", encoding="utf-8")
-    (image / "lib" / "Octo.png").write_bytes(b"png")
+    (image / "lib" / "ter0music.png").write_bytes(b"png")
     return image
 
 
@@ -242,7 +242,7 @@ def self_test() -> None:
     container = CONTAINER.read_text(encoding="utf-8")
     assert f"/usr/share/applications/{ENTRY}" in container and "EARLY_PKGVER" in container
     assert 'if [ "$builder_uid" = 0 ]' in container, "a build started by root still needs a builder makepkg accepts"
-    assert 'exec "$here/usr/bin/Octo" "$@"' in APPRUN.read_text(encoding="utf-8")
+    assert 'exec "$here/usr/bin/ter0music" "$@"' in APPRUN.read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         image = fake_image(root, "1.13.0")
@@ -254,7 +254,7 @@ def self_test() -> None:
         assert refuses(lambda: appimagetool(impostor)), "a tool that isn't the pinned one never runs"
         (root / "work-appimage").mkdir()
         folder = appdir(image, root / "work-appimage", "1.13.0")
-        for name in ["AppRun", ENTRY, "octo.png", ".DirIcon", "usr/bin/Octo", "usr/lib/Octo.png"]:
+        for name in ["AppRun", ENTRY, "octo.png", ".DirIcon", "usr/bin/ter0music", "usr/lib/ter0music.png"]:
             assert (folder / name).is_file(), name
         assert not (folder / "usr/lib/app/octo-portable").exists(), "an AppImage must never look portable"
         entry = (folder / ENTRY).read_text(encoding="utf-8")
@@ -263,7 +263,7 @@ def self_test() -> None:
         work.mkdir()
         with tarfile.open(pacman_sources(image, work)) as tar:
             names = set(tar.getnames())
-        assert {"Octo/bin/Octo", "Octo/lib/app/Octo.cfg", ENTRY, f"{APP_ID}.png", "LICENSE"} <= names, names
+        assert {"Octo/bin/ter0music", "Octo/lib/app/ter0music.cfg", ENTRY, f"{APP_ID}.png", "LICENSE"} <= names, names
     for path in [APPRUN, PKGBUILD, CONTAINER, Path(__file__)]:
         text = path.read_text(encoding="utf-8")
         assert chr(0x2014) not in text and chr(0x2013) not in text, f"{path.name} has a long dash"

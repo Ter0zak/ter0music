@@ -5,4 +5,4 @@
 set -eu
 here=${APPDIR:-$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)}
 export APPDIR="$here"
-exec "$here/usr/bin/Octo" "$@"
+exec "$here/usr/bin/ter0music" "$@"

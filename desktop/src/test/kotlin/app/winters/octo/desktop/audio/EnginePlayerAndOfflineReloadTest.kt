@@ -546,6 +546,7 @@ class EnginePlayerAndOfflineReloadTest {
             until("initial stream version cursor stored") {
                 settings.current.versionCursors[connection.server.id] == "4 e1"
             }
+            app.versions.awaitIdle()
             val songs = listOf(
                 Song("tr-1", "Wick Man", duration = 200),
                 Song("ext-1", "Glory Box", duration = 200, isExternal = true),

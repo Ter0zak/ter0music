@@ -555,14 +555,14 @@ fun checkMsiSegmentHeap(msi: File, mt: File, work: File) {
     target.mkdirs()
     try {
         runTool("msiexec", "/a", msi.absolutePath, "/qn", "TARGETDIR=${target.absolutePath}")
-        val exe = target.walkTopDown().firstOrNull { it.name == "Octo.exe" } ?: throw GradleException("${msi.name} has no Octo.exe in it")
+        val exe = target.walkTopDown().firstOrNull { it.name == "$brandName.exe" } ?: throw GradleException("${msi.name} has no $brandName.exe in it")
         val back = File(work, "msi-read-back.manifest")
         back.delete()
         runTool(mt.absolutePath, "-nologo", "-inputresource:${exe.absolutePath};#1", "-out:${back.absolutePath}")
         if (!Regex("heapType[^>]*>\\s*SegmentHeap\\s*<").containsMatchIn(back.readText())) {
-            throw GradleException("The Octo.exe in ${msi.name} has no heapType SegmentHeap in its manifest")
+            throw GradleException("The $brandName.exe in ${msi.name} has no heapType SegmentHeap in its manifest")
         }
-        logger.lifecycle("Segment Heap in the Octo.exe of ${msi.name}")
+        logger.lifecycle("Segment Heap in the $brandName.exe of ${msi.name}")
     } finally {
         target.deleteRecursively()
     }
@@ -576,9 +576,9 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
         inputs.property("segmentHeap", putsSegmentHeap)
         if (putsSegmentHeap) {
             doLast {
-                val mt = findMtExe() ?: throw GradleException("mt.exe (Windows SDK, Windows Kits\\10\\bin\\<version>\\x64) is needed to put the Segment Heap into Octo.exe and was not found")
-                val exes = destinationDir.get().asFile.walkTopDown().maxDepth(2).filter { it.name == "Octo.exe" }.toList()
-                if (exes.isEmpty()) throw GradleException("No Octo.exe under ${destinationDir.get().asFile} to put the Segment Heap into")
+                val mt = findMtExe() ?: throw GradleException("mt.exe (Windows SDK, Windows Kits\\10\\bin\\<version>\\x64) is needed to put the Segment Heap into $brandName.exe and was not found")
+                val exes = destinationDir.get().asFile.walkTopDown().maxDepth(2).filter { it.name == "$brandName.exe" }.toList()
+                if (exes.isEmpty()) throw GradleException("No $brandName.exe under ${destinationDir.get().asFile} to put the Segment Heap into")
                 exes.forEach { embedSegmentHeap(it, mt, layout.buildDirectory.dir("segment-heap/$name").get().asFile) }
             }
         }
@@ -593,7 +593,7 @@ if (putsSegmentHeap) {
             .configureEach {
                 val image = tasks.named<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>(imageName)
                 dependsOn(image)
-                appImage.set(image.flatMap { it.destinationDir.dir("Octo") })
+                appImage.set(image.flatMap { it.destinationDir.dir(brandName) })
                 // Only the MSI this run made is checked: an older one left in
                 // the folder (another version, an earlier build) is not this
                 // build's and must not fail it. The file's name is not known
@@ -602,7 +602,7 @@ if (putsSegmentHeap) {
                 var startedAt = 0L
                 doFirst { startedAt = System.currentTimeMillis() - 2000 }
                 doLast {
-                    val mt = findMtExe() ?: throw GradleException("mt.exe (Windows SDK) is needed to check the MSI's Octo.exe and was not found")
+                    val mt = findMtExe() ?: throw GradleException("mt.exe (Windows SDK) is needed to check the MSI's $brandName.exe and was not found")
                     val folder = destinationDir.get().asFile
                     val made = folder.listFiles { f -> f.extension == "msi" && f.lastModified() >= startedAt }.orEmpty().maxByOrNull { it.lastModified() }
                         ?: throw GradleException("No MSI under $folder was made by this run to check")
@@ -616,8 +616,8 @@ if (putsSegmentHeap) {
 // folder (and, on Windows, its PDB), and on Linux and Mac the engine still in
 // the jar. Run after each image task, reading the task's own output folder.
 fun packedResources(image: File): File = when {
-    hostOs.startsWith("windows") -> File(image, "Octo/app/resources")
-    hostOs.startsWith("mac") -> File(image, "Octo.app/Contents/app/resources")
+    hostOs.startsWith("windows") -> File(image, "$brandName/app/resources")
+    hostOs.startsWith("mac") -> File(image, "$brandName.app/Contents/app/resources")
     else -> File(image, "$brandName/lib/app/resources")
 }
 
@@ -759,7 +759,7 @@ val packagePortableZip by tasks.registering(Zip::class) {
     description = "Packs the app into a zip that runs without installing."
     dependsOn("createDistributable")
     from(layout.buildDirectory.dir("compose/binaries/main/app"))
-    from(file("portable/octo-portable")) { into(if (hostName.startsWith("windows")) "Octo/app" else "$brandName/lib/app") }
+    from(file("portable/octo-portable")) { into(if (hostName.startsWith("windows")) "$brandName/app" else "$brandName/lib/app") }
     archiveFileName = "$brandName-$desktopVersion-$jnaFolder.zip"
     destinationDirectory = layout.buildDirectory.dir("compose/binaries/main/zip")
 }
@@ -844,9 +844,9 @@ if (signsForMac && hostName.startsWith("mac")) {
                 if (macSigningIdentity.isEmpty()) {
                     throw GradleException("compose.desktop.mac.signing.identity must be set when compose.desktop.mac.sign=true")
                 }
-                val app = File(destinationDir.get().asFile, "Octo.app")
+                val app = File(destinationDir.get().asFile, "$brandName.app")
                 if (!app.isDirectory) {
-                    throw GradleException("No Octo.app under ${destinationDir.get().asFile} to re-sign")
+                    throw GradleException("No $brandName.app under ${destinationDir.get().asFile} to re-sign")
                 }
                 val fullIdentity = if (
                     macSigningIdentity.startsWith("Developer ID Application: ") ||

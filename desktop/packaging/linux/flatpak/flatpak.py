@@ -108,8 +108,8 @@ def with_source(base: dict, source: dict, branch: str | None = None) -> dict:
 
 
 def bundle(image: Path, version: str, out: Path) -> Path:
-    if not (image / "bin/Octo").is_file():
-        fail(f"{image} is not createDistributable's Octo folder (no bin/Octo)")
+    if not (image / "bin/ter0music").is_file():
+        fail(f"{image} is not createDistributable's ter0music folder (no bin/ter0music)")
     out.mkdir(parents=True, exist_ok=True)
     # An early version installs on its own branch, as the release is marked early.
     branch = "beta" if "-" in version else "stable"
@@ -142,7 +142,11 @@ def flathub(version: str, zip_file: Path, out: Path) -> Path:
 def code_names() -> dict:
     payloads = (ROOT / "desktop/src/main/kotlin/app/winters/octo/desktop/system/MediaPayloads.kt").read_text(encoding="utf-8")
     links = (ROOT / "desktop/src/main/kotlin/app/winters/octo/desktop/system/LinkRegistration.kt").read_text(encoding="utf-8")
-    bus = re.search(r'BUS_NAME = "([^"]+)"', payloads).group(1)
+    bus_match = re.search(r'BUS_NAME = "([^"]+)"(?:\s*\+\s*Brand\.ID)?', payloads)
+    bus = bus_match.group(1)
+    if "Brand.ID" in bus_match.group(0):
+        brand = (ROOT / "desktop/src/main/kotlin/app/winters/octo/desktop/ter0/Brand.kt").read_text(encoding="utf-8")
+        bus += re.search(r'const val ID = "([^"]+)"', brand).group(1)
     types = re.findall(r'"(audio/[a-z0-9.+-]+)"', re.search(r"AUDIO_TYPES = listOf\(([^)]*)\)", links).group(1))
     return {"bus": bus, "types": types}
 

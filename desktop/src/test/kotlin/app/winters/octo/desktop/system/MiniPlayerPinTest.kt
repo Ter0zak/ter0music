@@ -5,6 +5,7 @@ import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.player.SilentPlayer
 import app.winters.octo.desktop.secrets.SessionOnlySecrets
 import app.winters.octo.desktop.server.Accounts
+import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.SettingsStore
 import app.winters.octo.desktop.settings.WindowSpot
@@ -64,7 +65,7 @@ class MiniPlayerPinTest {
             }
         }
         try {
-            fun mini(): Window? = Window.getWindows().firstOrNull { it is Frame && it.title == "Octo mini player" && it.isShowing }
+            fun mini(): Window? = Window.getWindows().firstOrNull { it is Frame && it.title == "${Brand.NAME} mini player" && it.isShowing }
             fun topmost(): Boolean = user32.GetWindowLongW(Native.getWindowPointer(mini()!!), GWL_EXSTYLE) and WS_EX_TOPMOST != 0
             fun waitFor(what: () -> Boolean) {
                 val until = System.currentTimeMillis() + 15_000

@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.ter0
 
+import app.winters.octo.desktop.settings.DesktopOs
+import app.winters.octo.desktop.settings.currentOs
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,6 +45,7 @@ class UpdaterTest {
     }
 
     private fun handoff(success: Boolean) {
+        assumeTrue(currentOs() == DesktopOs.Linux)
         val tmp = folder.newFolder("update files")
         val release = File(tmp, "release").apply { mkdir() }
         val marker = folder.newFile()

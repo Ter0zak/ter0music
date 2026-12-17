@@ -38,7 +38,7 @@ env:
   # "on" builds the Mac DMG on a tag and makes the release wait for it;
   # "off" leaves them out. Set it to "on" once the five MACOS_* secrets
   # above are in the repository.
-  MACOS_DMG: "on"
+  MACOS_DMG: "off"
 
 jobs:
   version:
@@ -223,6 +223,8 @@ jobs:
         #   - TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals
         #   - SignInLayoutTest.{anErrorNotesMarkSitsOnItsWordsAtEveryTextSize,theCardStaysFrostedWhenItsWordsScroll}
         #   - DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted
+        #   - SettingsHeldTest.aRealDamagedFileInAFolderOctoCannotChangeSaysSo (Windows runner admin ACLs)
+        #   - SettingsWriteTest.aRefusedMoveLeavesTheOldFileAndNoTemporaryOne (Windows runner admin ACLs)
         continue-on-error: ${{ runner.os == 'macOS' }}
         timeout-minutes: 60
         shell: bash
@@ -235,6 +237,8 @@ jobs:
             app.winters.octo.desktop.pages.SignInLayoutTest.anErrorNotesMarkSitsOnItsWordsAtEveryTextSize
             app.winters.octo.desktop.pages.SignInLayoutTest.theCardStaysFrostedWhenItsWordsScroll
             app.winters.octo.desktop.system.DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted
+            app.winters.octo.desktop.settings.SettingsHeldTest.aRealDamagedFileInAFolderOctoCannotChangeSaysSo
+            app.winters.octo.desktop.settings.SettingsWriteTest.aRefusedMoveLeavesTheOldFileAndNoTemporaryOne
           )
           IFS=,
           ./gradlew :desktop:test --no-daemon -Pter0.excludeTests="${excluded[*]}"

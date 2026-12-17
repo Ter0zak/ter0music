@@ -14,7 +14,7 @@ class PackagingGuardsTest {
     @Test
     fun checkPackagedNativesIsWiredWithFinalizedByAndResolvesEachOs() {
         val gradle = File(root(), "desktop/build.gradle.kts").readText()
-        for (w in listOf("checkPackagedNatives", "checkPackagedNativesRelease", "finalizedBy(check)", "Octo/app/resources", "\$brandName/lib/app/resources", "Octo.app/Contents/app/resources", "destinationDir", "--remap-path-prefix", "-Docto.build")) {
+        for (w in listOf("checkPackagedNatives", "checkPackagedNativesRelease", "finalizedBy(check)", "\$brandName/app/resources", "\$brandName/lib/app/resources", "\$brandName.app/Contents/app/resources", "destinationDir", "--remap-path-prefix", "-Docto.build")) {
             assertTrue("build.gradle.kts lacks $w", w in gradle)
         }
         assertTrue(Regex("""if \(packsNatives\) \{\s*tasks\.jar \{ exclude""").containsMatchIn(gradle))

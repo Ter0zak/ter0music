@@ -36,8 +36,8 @@ If Not Has("SELECT `Component` FROM `Component` WHERE `Component` = 'OctoUrlSche
   ' string, which is all "URL Protocol" needs to be.
   Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlKey', 1, 'Software\Classes\octo', '', 'URL:Octo', 'OctoUrlScheme')"
   Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlProtocol', 1, 'Software\Classes\octo', 'URL Protocol', '#%', 'OctoUrlScheme')"
-  Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlIcon', 1, 'Software\Classes\octo\DefaultIcon', '', '""[INSTALLDIR]Octo.exe"",0', 'OctoUrlScheme')"
-  Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlOpen', 1, 'Software\Classes\octo\shell\open\command', '', '""[INSTALLDIR]Octo.exe"" ""%1""', 'OctoUrlScheme')"
+  Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlIcon', 1, 'Software\Classes\octo\DefaultIcon', '', '""[INSTALLDIR]ter0music.exe"",0', 'OctoUrlScheme')"
+  Run "INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) VALUES ('OctoUrlOpen', 1, 'Software\Classes\octo\shell\open\command', '', '""[INSTALLDIR]ter0music.exe"" ""%1""', 'OctoUrlScheme')"
   Run "INSERT INTO `FeatureComponents` (`Feature_`, `Component_`) VALUES ('DefaultFeature', 'OctoUrlScheme')"
   db.Commit
 End If
