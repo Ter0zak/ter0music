@@ -57,9 +57,9 @@ global instructions; where the two disagree, the user's win.
   Actions builds and publishes it. Never force-push or rewrite history.
   - **Desktop (`ter0-v<version>`)**: `.github/workflows/desktop-installers.yml`
     is **Linux-only** (`ubuntu-24.04`) and skips the full `:desktop:test` suite
-    by default so tagging goes straight to compiling and packaging (DEB, RPM,
-    Flatpak, AppImage, pacman, portable zip, and the Linux installer tarball
-    `ter0music-<version>-linux-x64.tar.gz`) before publishing to
+    by default so tagging goes straight to building `:desktop:createDistributable`,
+    packaging only the Linux installer tarball
+    (`ter0music-<version>-linux-x64.tar.gz`), and publishing it directly to
     `Ter0zak/zer0play`. The manual full Linux test suite lives in
     `.github/workflows/desktop-tests.yml` (`workflow_dispatch` only).
   - **Android (`v<version>`)**: bump `versionCode` and `versionName` in
