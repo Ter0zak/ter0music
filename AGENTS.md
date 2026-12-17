@@ -43,3 +43,17 @@ global instructions; where the two disagree, the user's win.
   calls; sequence them.
 - Prefer one consolidated `rg` pass over repeated broad greps when locating
   symbols and paths.
+
+## Running Desktop Tests on Linux
+- Always wrap Gradle `:desktop:test` runs with `xvfb-run -a` (e.g., `xvfb-run -a ./gradlew --no-daemon :desktop:test`) so Compose Desktop UI test windows render on an off-screen virtual display instead of popping up over the user's KDE Wayland desktop.
+- If a test still tries to connect to Wayland, unset `WAYLAND_DISPLAY` for the command (`env -u WAYLAND_DISPLAY xvfb-run -a ./gradlew --no-daemon :desktop:test`).
+
+## Desktop UI Tests & Release Automation
+
+- Always wrap `:desktop:test` runs with `xvfb-run -a` on Linux (prepend `env -u WAYLAND_DISPLAY` if a test still opens a window) so Compose Desktop windows do not steal focus.
+
+- Run targeted test classes first; do not run all 342 `:desktop:test` classes unless explicitly requested for a release.
+
+- When asked to ship/merge: commit on the worktree branch, fast-forward merge into `main`, update `work` (`git branch -f work main`), push `origin main`, and remove the temporary worktree.
+
+- When explicitly asked to release: verify `main` is clean, follow the repo version/release-notes conventions, create and push the release tag so GitHub Actions builds and publishes it. Never force-push or rewrite history.
