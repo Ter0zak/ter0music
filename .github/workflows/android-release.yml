@@ -80,6 +80,10 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
       - name: Decode Android signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.OCTO_ANDROID_KEYSTORE_BASE64 }}
@@ -98,7 +102,7 @@ jobs:
           OCTO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.OCTO_ANDROID_KEYSTORE_PASSWORD }}
           OCTO_ANDROID_KEY_ALIAS: ${{ secrets.OCTO_ANDROID_KEY_ALIAS }}
           OCTO_ANDROID_KEY_PASSWORD: ${{ secrets.OCTO_ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon --build-cache --parallel :app:assembleRelease
 
       - name: Delete temporary signing keystore
         if: always()

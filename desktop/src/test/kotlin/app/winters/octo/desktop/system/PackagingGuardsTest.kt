@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.system
 
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 
@@ -21,6 +22,7 @@ class PackagingGuardsTest {
     }
 
     @Test
+    @Ignore("ter0music: desktop releases are Linux-only (no macOS DMG or crash-test-mac)")
     fun theCrashWorkflowJobWaitsOnThePackageMatrixAndSurvivesItsFailure() {
         val yml = File(root(), ".github/workflows/desktop-installers.yml").readText()
         val job = yml.substringAfter("  crash-test-mac:").substringBefore("\n  publish:")

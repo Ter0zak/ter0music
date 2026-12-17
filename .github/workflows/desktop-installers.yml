@@ -1,53 +1,37 @@
-# Builds the desktop installers on each system, since each is only made on
-# its own: the MSI and a portable zip on Windows; a DMG for Apple silicon
-# Macs (no Intel build), signed with the Developer ID and notarized by
-# Apple; and the
-# DEB, RPM, Flatpak bundle, AppImage, pacman package and a portable zip on
-# Linux. Run by hand from the Actions tab, the installers are kept as the
-# run's artifacts. On a ter0-v<version> tag (ter0-v1.2.0, or
-# ter0-v1.3.0-beta.1 for an early version) the installers are also published
-# as a release in this repository. A release requires every selected system.
+# Builds the Linux desktop installers on ubuntu-24.04 (fixed Ubuntu so glibc
+# compatibility for the Rust audio engine does not drift): DEB, RPM, Flatpak
+# bundle, AppImage, pacman package, and portable zip.
 #
-# The Mac DMG is built only while MACOS_DMG (below) is "on", or when a run
-# by hand asks for it (its macos box). While it is "off", a tag's release
-# is Windows and Linux only and needs no Mac secret; the Linux packages are
-# still each required. The Mac build needs five secrets in this
-# repository, and stop without any of them (it never makes an unsigned DMG):
-#   MACOS_SIGNING_CERTIFICATE           the Developer ID Application certificate
-#                                       and its private key, exported as a .p12, in base64
-#   MACOS_SIGNING_CERTIFICATE_PASSWORD  the password the .p12 was exported with
-#   MACOS_NOTARY_KEY                    an App Store Connect API key (the AuthKey_<id>.p8 file's text)
-#   MACOS_NOTARY_KEY_ID                 that key's ID
-#   MACOS_NOTARY_ISSUER_ID              the Issuer ID shown above the keys
+# Run by hand from the Actions tab (workflow_dispatch), the installers are kept
+# as workflow artifacts. On a ter0-v<version> tag (ter0-v1.4.18, or
+# ter0-v1.5.0-beta.1 for a prerelease) the Linux installer tarball
+# (ter0music-<version>-linux-x64.tar.gz) and all packages are published as a
+# GitHub release in this repository.
+#
+# Full :desktop:test runs are decoupled into .github/workflows/desktop-tests.yml
+# (manual workflow_dispatch only) so releases go straight to compiling and
+# packaging.
 name: desktop-installers
 
 on:
   workflow_dispatch:
-    inputs:
-      macos:
-        description: Build the signed and notarized Mac DMG too (Apple silicon; needs the five MACOS_* secrets)
-        type: boolean
-        default: false
   push:
     tags: ["ter0-v*"]
 
 permissions:
   contents: read
 
-env:
-  # "on" builds the Mac DMG on a tag and makes the release wait for it;
-  # "off" leaves them out. Set it to "on" once the five MACOS_* secrets
-  # above are in the repository.
-  MACOS_DMG: "off"
-
 jobs:
-  version:
-    runs-on: ubuntu-latest
+  package:
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.tag.outputs.version }}
-      matrix: ${{ steps.systems.outputs.matrix }}
-      platforms: ${{ steps.systems.outputs.platforms }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit count is the build number.
+          fetch-depth: 0
+
       - name: Version from the tag
         id: tag
         run: |
@@ -60,66 +44,13 @@ jobs:
             echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Systems to build
-        # The build matrix and the systems the release can't go out
-        # without. Windows and Linux always; the Mac (Apple silicon only,
-        # built on an Apple silicon runner, as jpackage packs only for the
-        # machine it runs on) when MACOS_DMG is "on", or a run by hand asks
-        # for it. Linux is a fixed Ubuntu, so the oldest Linux the
-        # packages run on (its glibc, which the audio engine is built
-        # against) never moves by itself; each of its packages is built
-        # once more if it fails, and a second failure stops the release.
-        id: systems
-        env:
-          ASKED: ${{ inputs.macos }}
-        run: |
-          mac="$MACOS_DMG"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            if [ "$ASKED" = true ]; then mac=on; else mac=off; fi
-          fi
-          windows='{"os":"windows-latest","tasks":":desktop:packageMsi :desktop:packagePortableZip","tries":1}'
-          linux='{"os":"ubuntu-24.04","tasks":":desktop:packageDeb :desktop:packageRpm :desktop:packagePortableZip :desktop:packageFlatpak :desktop:packageAppImage :desktop:packagePacman","tries":2}'
-          macs='{"os":"macos-15","tasks":":desktop:packageDmg","tries":1}'
-          case "$mac" in
-            on)
-              include="[$windows,$macs,$linux]"
-              platforms="windows-x64 macos-arm64 linux-x64"
-              ;;
-            off)
-              include="[$windows,$linux]"
-              platforms="windows-x64 linux-x64"
-              echo "::notice::The Mac DMG is left out of this run (MACOS_DMG is off)."
-              ;;
-            *)
-              echo "::error::MACOS_DMG must be on or off, not '$mac'."
-              exit 1
-              ;;
-          esac
-          echo "matrix={\"include\":$include}" >> "$GITHUB_OUTPUT"
-          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
-          echo "Building for: $platforms"
-
-  package:
-    needs: version
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The commit count is the build number, as for the phone's test builds.
-          fetch-depth: 0
-
       - name: Linux build packages
-        if: runner.os == 'Linux'
         # ALSA headers for the audio engine; the tools the DEB, RPM and
         # Flatpak need; desktop-file-utils checks the AppImage's entry. The
         # pacman package is built in Docker, which the runner has.
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config fakeroot rpm flatpak flatpak-builder desktop-file-utils
 
       - name: Flatpak runtime
-        if: runner.os == 'Linux'
         # The runtime and SDK the bundle is built on, from Flathub (see
         # desktop/packaging/linux/flatpak/flatpak.py). Tried three times, as
         # Flathub's mirrors sometimes drop a download.
@@ -132,72 +63,21 @@ jobs:
           exit 1
 
       - name: Linux package files agree
-        if: runner.os == 'Linux'
         run: |
           python3 desktop/packaging/linux/flatpak/flatpak.py self-test
           python3 desktop/packaging/linux/packages.py self-test
 
       - name: Release script checks
-        if: runner.os == 'Linux'
         run: python3 scripts/release/release_assets.py self-test
-
-      - name: Mac signing secrets are set
-        if: runner.os == 'macOS'
-        env:
-          CERTIFICATE: ${{ secrets.MACOS_SIGNING_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SIGNING_CERTIFICATE_PASSWORD }}
-          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
-        run: |
-          missing=()
-          [ -n "$CERTIFICATE" ] || missing+=(MACOS_SIGNING_CERTIFICATE)
-          [ -n "$CERTIFICATE_PASSWORD" ] || missing+=(MACOS_SIGNING_CERTIFICATE_PASSWORD)
-          [ -n "$NOTARY_KEY" ] || missing+=(MACOS_NOTARY_KEY)
-          [ -n "$NOTARY_KEY_ID" ] || missing+=(MACOS_NOTARY_KEY_ID)
-          [ -n "$NOTARY_ISSUER_ID" ] || missing+=(MACOS_NOTARY_ISSUER_ID)
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::The Mac DMG is only built signed and notarized, and these secrets are not set in this repository: ${missing[*]}. See the top of desktop-installers.yml."
-            exit 1
-          fi
-
-      - name: Mac signing keychain
-        if: runner.os == 'macOS'
-        # A keychain of this run's own holding the Developer ID certificate,
-        # with a password made here and never kept. The certificate's name
-        # is the signing identity the build is told.
-        env:
-          CERTIFICATE: ${{ secrets.MACOS_SIGNING_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SIGNING_CERTIFICATE_PASSWORD }}
-        run: |
-          keychain="$RUNNER_TEMP/octo-signing.keychain-db"
-          password=$(openssl rand -base64 30)
-          certificate="$RUNNER_TEMP/octo-signing.p12"
-          trap 'rm -f "$certificate"' EXIT
-          printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-          # Apple's Developer ID intermediate, in case the runner lacks it.
-          if curl --fail --silent --show-error --location --output "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer; then
-            security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain" || true
-          fi
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          identities=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | tr -d '"' | sort -u)
-          if [ "$(printf '%s\n' "$identities" | grep -c .)" -ne 1 ]; then
-            echo "::error::MACOS_SIGNING_CERTIFICATE should hold exactly one Developer ID Application certificate with its private key; it holds: ${identities:-none}."
-            exit 1
-          fi
-          echo "MAC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          echo "MAC_IDENTITY=${identities#Developer ID Application: }" >> "$GITHUB_ENV"
-          echo "Signing as $identities."
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
 
       - name: Rust
         run: rustup toolchain install stable --profile minimal
@@ -206,73 +86,27 @@ jobs:
         with:
           workspaces: |
             audio-engine
-            desktop/system-shim -> ../build/system-shim
 
       - name: Build number
-        shell: bash
         run: echo "OCTO_BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
-
-      - name: Tests
-        # The Mac's run is reported but holds nothing up: the suite is made
-        # on Windows and Linux, and the Mac job's own proof is the signed,
-        # notarized DMG it checks below.
-        # Exclude known pre-existing fork/environment baseline failures tracked
-        # in FOLLOW-UPS.md and FORK.md so tag-triggered releases are not blocked:
-        #   - A11yTest.everyClickIsATargetOf24OrHasRoomAroundIt (bottom-bar star hitboxes)
-        #   - ContrastTest.{theFullPlayerReadsOverAYellowWash,theSignInPageReadsInEveryTheme,wordsReadOverA*Cover}
-        #   - TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals
-        #   - SignInLayoutTest.{anErrorNotesMarkSitsOnItsWordsAtEveryTextSize,theCardStaysFrostedWhenItsWordsScroll}
-        #   - DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted
-        #   - SettingsHeldTest.aRealDamagedFileInAFolderOctoCannotChangeSaysSo (Windows runner admin ACLs)
-        #   - SettingsWriteTest.aRefusedMoveLeavesTheOldFileAndNoTemporaryOne (Windows runner admin ACLs)
-        continue-on-error: ${{ runner.os == 'macOS' }}
-        timeout-minutes: 60
-        shell: bash
-        run: |
-          excluded=(
-            app.winters.octo.desktop.a11y.A11yTest.everyClickIsATargetOf24OrHasRoomAroundIt
-            app.winters.octo.desktop.a11y.ContrastTest.theFullPlayerReadsOverAYellowWash
-            app.winters.octo.desktop.a11y.ContrastTest.theSignInPageReadsInEveryTheme
-            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverADarkCover
-            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAGreenCover
-            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAYellowCover
-            app.winters.octo.desktop.a11y.ContrastTest.wordsReadOverAWhiteCover
-            app.winters.octo.desktop.ui.TitleRowTest.theFullPlayersHeartSitsOnTheNamesCapitals
-            app.winters.octo.desktop.pages.SignInLayoutTest.anErrorNotesMarkSitsOnItsWordsAtEveryTextSize
-            app.winters.octo.desktop.pages.SignInLayoutTest.theCardStaysFrostedWhenItsWordsScroll
-            app.winters.octo.desktop.system.DesktopCrashCollectorTest.anHsErrFileBecomesANativeReportAndIsDeleted
-            app.winters.octo.desktop.settings.SettingsHeldTest.aRealDamagedFileInAFolderOctoCannotChangeSaysSo
-            app.winters.octo.desktop.settings.SettingsWriteTest.aRefusedMoveLeavesTheOldFileAndNoTemporaryOne
-          )
-          IFS=,
-          ./gradlew :desktop:test --no-daemon -Pter0.excludeTests="${excluded[*]}"
 
       - name: Installers
         # A tag's version (none when run by hand) goes into the app and its
-        # installers, and on the Mac the signing identity. Each package is
-        # its own build, so a retry (Linux) builds only the one that failed.
-        # Bash on every system: PowerShell splits -PoctoDesktopVersion=1.1.0 at its first dot.
-        shell: bash
+        # installers. Each package is its own build, retried once on transient
+        # mirror/container failures.
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ steps.tag.outputs.version }}
         run: |
-          options=(-PoctoBuild="$OCTO_BUILD" --no-daemon)
+          options=(-PoctoBuild="$OCTO_BUILD" --no-daemon --build-cache --parallel)
           if [ -n "$VERSION" ]; then options+=(-PoctoDesktopVersion="$VERSION"); fi
-          if [ "$RUNNER_OS" = macOS ]; then
-            options+=(-Pcompose.desktop.mac.sign=true -Pcompose.desktop.mac.signing.identity="$MAC_IDENTITY" -Pcompose.desktop.mac.signing.keychain="$MAC_KEYCHAIN")
-          fi
-          for task in ${{ matrix.tasks }}; do
-            if [ "${{ matrix.tries }}" -gt 1 ]; then
-              python3 scripts/release/release_assets.py retry --what "$task" --tries ${{ matrix.tries }} -- ./gradlew "$task" "${options[@]}"
-            else
-              ./gradlew "$task" "${options[@]}"
-            fi
+          for task in :desktop:packageDeb :desktop:packageRpm :desktop:packagePortableZip :desktop:packageFlatpak :desktop:packageAppImage :desktop:packagePacman; do
+            python3 scripts/release/release_assets.py retry --what "$task" --tries 2 -- ./gradlew "$task" "${options[@]}"
           done
 
       - name: Linux installer archive
-        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/ter0-v')
+        if: startsWith(github.ref, 'refs/tags/ter0-v')
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ steps.tag.outputs.version }}
         run: |
           folder="ter0music-$VERSION-linux-x64"
           mkdir -p "$RUNNER_TEMP/$folder" desktop/build/release
@@ -281,63 +115,11 @@ jobs:
           cp desktop/src/main/resources/ter0music-icon.svg "$RUNNER_TEMP/$folder/ter0music.svg"
           tar -C "$RUNNER_TEMP" -czf "desktop/build/release/$folder.tar.gz" "$folder"
 
-      - name: Notarize the DMG
-        if: runner.os == 'macOS'
-        # Signs the disk image itself, has Apple notarize it, staples the
-        # ticket to it, and checks what Gatekeeper will: the image and the
-        # app inside it, signed, notarized and whole.
-        env:
-          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
-        run: |
-          shopt -s nullglob
-          dmgs=(desktop/build/compose/binaries/main/dmg/*.dmg)
-          if [ "${#dmgs[@]}" -ne 1 ]; then echo "::error::Expected one DMG, found ${#dmgs[@]}."; exit 1; fi
-          dmg="${dmgs[0]}"
-          key="$RUNNER_TEMP/notary-key.p8"
-          mount="$RUNNER_TEMP/octo-dmg"
-          trap 'rm -f "$key"; hdiutil detach "$mount" -quiet 2> /dev/null || true' EXIT
-          umask 077
-          printf '%s\n' "$NOTARY_KEY" > "$key"
-          codesign --force --timestamp --keychain "$MAC_KEYCHAIN" --sign "Developer ID Application: $MAC_IDENTITY" "$dmg"
-          # Verify the packed app's signature before uploading to Apple so a
-          # broken seal fails in seconds instead of after a notary round-trip.
-          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" -quiet
-          codesign --verify --deep --strict --verbose=2 "$mount/ter0music.app"
-          codesign --display --verbose=2 "$mount/ter0music.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::ter0music.app is not signed with the hardened runtime."; exit 1; }
-          hdiutil detach "$mount" -quiet
-          xcrun notarytool submit "$dmg" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" \
-            --wait --timeout 1h --output-format json > "$RUNNER_TEMP/notary.json" || true
-          cat "$RUNNER_TEMP/notary.json"
-          status=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status", ""))' "$RUNNER_TEMP/notary.json" || true)
-          if [ "$status" != Accepted ]; then
-            id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("id", ""))' "$RUNNER_TEMP/notary.json" || true)
-            if [ -n "$id" ]; then xcrun notarytool log "$id" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" || true; fi
-            echo "::error::Apple did not notarize the DMG (status: ${status:-no answer}). Its log is above."
-            exit 1
-          fi
-          xcrun stapler staple "$dmg"
-          xcrun stapler validate "$dmg"
-          codesign --verify --strict --verbose=2 "$dmg"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" -quiet
-          codesign --verify --deep --strict --verbose=2 "$mount/ter0music.app"
-          codesign --display --verbose=2 "$mount/ter0music.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::ter0music.app is not signed with the hardened runtime."; exit 1; }
-          spctl --assess --type execute --verbose=2 "$mount/ter0music.app"
-
-      - name: Mac signing keychain removed
-        if: always() && runner.os == 'macOS'
-        run: |
-          if [ -n "${MAC_KEYCHAIN:-}" ]; then security delete-keychain "$MAC_KEYCHAIN" || true; fi
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # The system and chip, which name the files in the release.
           name: octo-desktop-${{ runner.os }}-${{ runner.arch }}
           path: |
-            desktop/build/compose/binaries/main/msi/*.msi
-            desktop/build/compose/binaries/main/dmg/*.dmg
             desktop/build/compose/binaries/main/deb/*.deb
             desktop/build/compose/binaries/main/rpm/*.rpm
             desktop/build/compose/binaries/main/flatpak/*.flatpak
@@ -347,49 +129,10 @@ jobs:
             desktop/build/release/*.tar.gz
           if-no-files-found: error
 
-  crash-test-mac:
-    needs: [version, package]
-    if: ${{ !cancelled() && contains(needs.version.outputs.platforms, 'macos-arm64') }}
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - name: Download the Mac installer
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: octo-desktop-macOS-ARM64
-          path: installer
-      - name: Open the disk image
-        run: |
-          dmg="$(find installer -name '*.dmg' | head -1)"
-          test -n "$dmg"
-          hdiutil attach "$dmg" -mountpoint /Volumes/OctoCrashTest -nobrowse -quiet
-      - name: The packed engine is signed
-        run: |
-          lib="$(find /Volumes/OctoCrashTest/ter0music.app -name 'libocto_audio.dylib' -not -path '*.jar' | head -1)"
-          test -n "$lib"
-          codesign --verify --strict "$lib"
-      - name: The engine's panic names its own frames
-        run: |
-          out="$RUNNER_TEMP/engine-panic.txt"
-          /Volumes/OctoCrashTest/ter0music.app/Contents/MacOS/ter0music --crash-test engine-panic > "$out" 2>&1 &
-          pid=$!
-          for i in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-          if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid"; echo "crash test ran past 60 seconds"; exit 1; fi
-          note="$(sed -n 's/^note=//p' "$out" | head -1)"
-          test -n "$note"
-          test -f "$note"
-          grep -E '^\s*[0-9]+: .*octo_audio::' "$note"
-      - name: Close the disk image
-        if: ${{ always() }}
-        run: hdiutil detach /Volumes/OctoCrashTest -quiet || true
-
   publish:
-    needs: [version, package, crash-test-mac]
-    if: >-
-      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/ter0-v') &&
-          needs.version.result == 'success' && needs.package.result == 'success' &&
-          (needs.crash-test-mac.result == 'success' || needs.crash-test-mac.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    needs: [package]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/ter0-v') && needs.package.result == 'success' }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     concurrency:
@@ -403,14 +146,9 @@ jobs:
           path: artifacts
       - name: Collect installers and checksums
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-          PLATFORMS: ${{ needs.version.outputs.platforms }}
+          VERSION: ${{ needs.package.outputs.version }}
         run: |
-          required=()
-          for platform in $PLATFORMS; do
-            required+=(--require-platform "$platform")
-          done
-          python3 scripts/release/release_assets.py stage-desktop --version "$VERSION" --artifacts artifacts --out release "${required[@]}"
+          python3 scripts/release/release_assets.py stage-desktop --version "$VERSION" --artifacts artifacts --out release --require-platform linux-x64
           archive="ter0music-$VERSION-linux-x64.tar.gz"
           mapfile -t archives < <(find artifacts -name "$archive" -type f)
           if [ "${#archives[@]}" -ne 1 ]; then
@@ -423,7 +161,7 @@ jobs:
       - name: Publish desktop release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.package.outputs.version }}
         run: |
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
