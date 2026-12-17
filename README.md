@@ -138,7 +138,7 @@ Linux x64 only (tested on CachyOS with KDE Plasma 6). No sudo needed.
    ./install.sh
    ```
 
-3. Start **ter0music** from the app menu (if the icon doesn't show at
+3. Start **zer0play** from the app menu (if the icon doesn't show at
    first, log out and back in, or run `kbuildsycoca6`).
 
 ## Update
@@ -156,13 +156,13 @@ you may need to reopen the app from the menu once. Check the version
 in **Settings → About**. The update log is normally at
 `~/.cache/ter0music-update.log`.
 
-**Using 1.2.3 or earlier without an Update button?** Quit ter0music
+**Using 1.2.3 or earlier without an Update button?** Quit zer0play
 from the tray and repeat the install steps with version 1.2.4 or later
 on that computer. This one-time manual update keeps your settings.
 
 ## Uninstall
 
-Quit ter0music from the tray first. Closing the window can leave it
+Quit zer0play from the tray first. Closing the window can leave it
 running. On the computer you want to uninstall it from, run these
 commands as the user who installed it. No sudo is needed.
 
@@ -186,8 +186,8 @@ out and back in.
 You need JDK 25, a Rust toolchain (cargo) and git.
 
 ```sh
-git clone https://github.com/Ter0zak/ter0music.git
-cd ter0music
+git clone https://github.com/Ter0zak/zer0play.git
+cd zer0play
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew --no-daemon :desktop:createDistributable
 packaging/install.sh
 ```
@@ -200,7 +200,7 @@ The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
   cover uploads.
 - **AudioMuse-AI** (optional): install its Navidrome plugin, and set the
   plugin's API URL and **API token** in Navidrome › Plugins.
-- **Discord** (optional): the build carries ter0music's Discord
+- **Discord** (optional): the build carries zer0play's Discord
   application. Turn it on in Settings › System › Discord.
 
 ## What's different from Octo
@@ -210,7 +210,7 @@ The built app lands in `desktop/build/compose/binaries/main/app/ter0music/`.
   by default: Settings › Home › Octo server extras.
 - **Updates come from this repo**, not Octo's: the title bar's Update
   button installs the newest release here (Octo's own updater is off).
-- ter0music carries neither Octo's name nor its logo.
+- zer0play carries neither Octo's name nor its logo.
 
 ## Android
 

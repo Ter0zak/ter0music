@@ -131,7 +131,7 @@ class IssueDraftTest {
     @Test
     fun wordsCellsSeenTextAndTheLooksLikeLine() {
         val plain = IssueDraft.build(caseInput("plain"))
-        assertEquals("winters27/octo-player", plain.repo)
+        assertEquals("Ter0zak/zer0play", plain.repo)
         assertTrue(plain.body.endsWith("**Crash details:** Octo copied them to your clipboard. Paste them below.\n"))
         assertTrue(!plain.clipboard.contains("<details>"))
         val withLog = IssueDraft.build(caseInput("single_report_with_log"))

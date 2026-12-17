@@ -29,7 +29,7 @@ class FakeReleases : AutoCloseable {
     init {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
-                if (request.url.encodedPath == "/repos/winters27/octo/releases") return MockResponse.Builder().body(releases).build()
+                if (request.url.encodedPath == "/repos/Ter0zak/zer0play/releases") return MockResponse.Builder().body(releases).build()
                 val name = request.url.pathSegments.last()
                 if (name.endsWith(".msi") || name.endsWith(".AppImage")) {
                     onDownload?.invoke(name)?.let { return it }

@@ -46,15 +46,15 @@
       "sources": [
         {
           "type": "archive",
-          "url": "https://github.com/winters27/octo/releases/download/desktop-v1.12.0/Octo-1.12.0-linux-x64-portable.zip",
+          "url": "https://github.com/Ter0zak/zer0play/releases/download/ter0-v1.12.0/Octo-1.12.0-linux-x64-portable.zip",
           "sha256": "filled in by flatpak.py flathub from the released zip",
           "dest": "octo",
           "only-arches": ["x86_64"],
           "x-checker-data": {
             "type": "json",
-            "url": "https://api.github.com/repos/winters27/octo/releases",
-            "version-query": "[.[] | select(.tag_name | startswith(\"desktop-v\")) | select(.prerelease | not)] | first | .tag_name | sub(\"^desktop-v\"; \"\")",
-            "url-query": "\"https://github.com/winters27/octo/releases/download/desktop-v\" + $version + \"/Octo-\" + $version + \"-linux-x64-portable.zip\""
+            "url": "https://api.github.com/repos/Ter0zak/zer0play/releases",
+            "version-query": "[.[] | select(.tag_name | startswith(\"ter0-v\")) | select(.prerelease | not)] | first | .tag_name | sub(\"^ter0-v\"; \"\")",
+            "url-query": "\"https://github.com/Ter0zak/zer0play/releases/download/ter0-v\" + $version + \"/Octo-\" + $version + \"-linux-x64-portable.zip\""
           }
         },
         {

@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private const val REPO = "Ter0zak/ter0music"
+private const val REPO = "Ter0zak/zer0play"
 
 class GitHubIssuesTest {
     private val web = MockWebServer()

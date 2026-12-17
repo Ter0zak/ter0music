@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class BrowserChoiceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val url = "https://github.com/Ter0zak/ter0music/issues/new?title=x"
+    private val url = "https://github.com/Ter0zak/zer0play/issues/new?title=x"
 
     private fun handler(pkg: String) = ResolveInfo().apply { activityInfo = ActivityInfo().apply { packageName = pkg; name = "$pkg.Main" } }
 

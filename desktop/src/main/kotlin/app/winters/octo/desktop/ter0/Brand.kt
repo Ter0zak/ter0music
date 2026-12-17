@@ -146,7 +146,7 @@ object Brand {
 
     // Where a crash report's "Report on GitHub" goes: ter0music's own
     // repository, not Octo's, whose developer can't fix ter0music's changes.
-    const val ISSUES_REPO = "Ter0zak/ter0music"
+    const val ISSUES_REPO = "Ter0zak/zer0play"
 }
 
 // Octo's crash-report draft, pointed at ter0music's repository.

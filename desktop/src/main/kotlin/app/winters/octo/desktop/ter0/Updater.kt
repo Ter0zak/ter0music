@@ -49,7 +49,7 @@ import okhttp3.Request
 
 // Only the installed copy checks GitHub. Download and verify before quitting.
 object Updater {
-    const val REPO = "Ter0zak/ter0music"
+    const val REPO = "Ter0zak/zer0play"
 
     // Quits the app the way the tray's Quit does; set where the window is made.
     var quit: () -> Unit = {}

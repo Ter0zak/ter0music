@@ -53,15 +53,15 @@ const val PORTABLE_MARK = "octo-portable"
 // What the Flatpak copy says in place of the updater.
 const val FLATPAK_UPDATES =
     "This is the Flatpak copy, so Flatpak keeps it up to date: use your software center, or flatpak update. " +
-        "A copy installed from a .flatpak file updates by installing the next one from Octo's releases page."
+        "A copy installed from a .flatpak file updates by installing the next one from zer0play's releases page."
 
 // What an AppImage unpacked by hand says in place of the updater.
 const val UNPACKED_APPIMAGE_UPDATES =
-    "This Octo runs from an AppImage's unpacked files, so it doesn't update itself. Run the AppImage itself and it does."
+    "This zer0play runs from an AppImage's unpacked files, so it doesn't update itself. Run the AppImage itself and it does."
 
-// What an AppImage in a folder Octo can't write to says.
+// What an AppImage in a folder zer0play can't write to says.
 fun lockedAppImageUpdates(file: File): String =
-    "Octo can't replace its AppImage in ${file.absoluteFile.parent}. Keep it in a folder of your own, such as ~/Applications, and it updates itself."
+    "zer0play can't replace its AppImage in ${file.absoluteFile.parent}. Keep it in a folder of your own, such as ~/Applications, and it updates itself."
 
 fun updaterAvailability(
     version: String? = System.getProperty("octo.version"),
@@ -74,7 +74,7 @@ fun updaterAvailability(
     unpackedAppImage: Boolean = inUnpackedAppImageFolder(),
     replaceable: (File) -> Boolean = ::canReplaceAppImage,
 ): UpdaterAvailability {
-    if (!Brand.SELF_UPDATE) return UpdaterAvailability.Off("ter0music doesn't update itself. New versions come from its own repository.")
+    if (!Brand.SELF_UPDATE) return UpdaterAvailability.Off("zer0play doesn't update itself. New versions come from its own repository.")
     val running = PlayerVersion.parse(version) ?: return UpdaterAvailability.Off("This is a development build, so it doesn't update itself.")
     // A Flatpak can't run an installer, and Flatpak itself keeps it up to date.
     if (flatpak) return UpdaterAvailability.Off(FLATPAK_UPDATES)
@@ -85,8 +85,8 @@ fun updaterAvailability(
     if (appImage != null) {
         return if (replaceable(appImage.file)) UpdaterAvailability.On(running) else UpdaterAvailability.Off(lockedAppImageUpdates(appImage.file))
     }
-    if (portable) return UpdaterAvailability.Off("This is the portable copy. New versions are on Octo's releases page.")
-    if (!installed) return UpdaterAvailability.Off("Only an installed Octo updates itself.")
+    if (portable) return UpdaterAvailability.Off("This is the portable copy. New versions are on zer0play's releases page.")
+    if (!installed) return UpdaterAvailability.Off("Only an installed zer0play updates itself.")
     return UpdaterAvailability.On(running)
 }
 

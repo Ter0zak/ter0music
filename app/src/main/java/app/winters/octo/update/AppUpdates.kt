@@ -89,7 +89,7 @@ class AppUpdates @Inject constructor(
         PlayerUpdater(
             PlayerApp.Android,
             version,
-            ReleaseFeed(client, File(folder, "releases.json"), "zer0play/$version (android)", apiBase = api, repository = "Ter0zak/ter0music"),
+            ReleaseFeed(client, File(folder, "releases.json"), "zer0play/$version (android)", apiBase = api, repository = "Ter0zak/zer0play-releases"),
             client,
             folder,
             keys,

@@ -365,8 +365,8 @@ compose.desktop {
             appResourcesRootDir.set(layout.dir(shareAppNatives.map { it.destinationDir }))
             // The installers need a first number above 0 (macOS insists).
             packageVersion = packageNumbers
-            description = "ter0music: a Navidrome music player, based on Octo Player"
-            vendor = "ter0music"
+            description = "zer0play: a Navidrome music player, based on Octo Player"
+            vendor = "zer0play"
             copyright = "Copyright Winters. Licensed under the GPL, version 3 or later."
             // The license page of the Windows installer and the Linux
             // packages. The Mac's disk image has none: jpackage would make it

@@ -52,7 +52,7 @@ METAINFO = HERE / f"{APP_ID}.metainfo.xml"
 LAUNCHER = HERE / "octo-launcher"
 ICON = ROOT / "desktop/icons/octo.png"
 FLATHUB_REPO = "https://dl.flathub.org/repo/flathub.flatpakrepo"
-RELEASES = "https://github.com/winters27/octo/releases/download"
+RELEASES = "https://github.com/Ter0zak/zer0play/releases/download"
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?")
 
 

@@ -47,7 +47,7 @@ data class Draft(
 }
 
 object IssueDraft {
-    const val APP_REPO = "winters27/octo-player"
+    const val APP_REPO = "Ter0zak/zer0play"
     const val SERVER_REPO = "winters27/octo"
     const val TITLE_UNITS = 120
 

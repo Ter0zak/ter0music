@@ -14,7 +14,7 @@ import java.security.MessageDigest
 
 // The public repository the players' releases are published on, beside
 // the server's own.
-const val OCTO_REPOSITORY = "winters27/octo"
+const val OCTO_REPOSITORY = "Ter0zak/zer0play"
 val GITHUB_API: HttpUrl = "https://api.github.com/".toHttpUrl()
 
 // How the updater's choices are kept, the same on both apps.

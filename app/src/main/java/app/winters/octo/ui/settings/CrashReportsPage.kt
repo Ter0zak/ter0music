@@ -315,7 +315,7 @@ class CrashReportsViewModel @Inject constructor(
         viewModelScope.launch {
             val draft = IssueDraft.build(
                 CrashReports.draftInput(record.report, record.report.details),
-                appRepo = "Ter0zak/ter0music",
+                appRepo = "Ter0zak/zer0play",
             )
             val copied = copy(draft.clipboard)
             copyFailed = !copied

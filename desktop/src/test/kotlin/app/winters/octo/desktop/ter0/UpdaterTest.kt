@@ -22,7 +22,7 @@ class UpdaterTest {
     fun pinsTheExactLinuxAsset() {
         val release = checkNotNull(Updater.parseRelease(metadata))
         assertEquals(hash, release.sha256)
-        assertEquals("https://github.com/Ter0zak/ter0music/releases/download/ter0-v1.2.4/ter0music-1.2.4-linux-x64.tar.gz", release.url)
+        assertEquals("https://github.com/Ter0zak/zer0play/releases/download/ter0-v1.2.4/ter0music-1.2.4-linux-x64.tar.gz", release.url)
         assertNull(Updater.parseRelease(metadata.replace("linux-x64", "linux-arm64")))
         assertNull(Updater.parseRelease(metadata.replace("v1.2.4", "v1.2.5")))
         assertNull(Updater.parseRelease(metadata.replace(hash, "bad")))
