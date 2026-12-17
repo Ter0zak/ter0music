@@ -5,10 +5,8 @@
 # DEB, RPM, Flatpak bundle, AppImage, pacman package and a portable zip on
 # Linux. Run by hand from the Actions tab, the installers are kept as the
 # run's artifacts. On a ter0-v<version> tag (ter0-v1.2.0, or
-# ter0-v1.3.0-beta.1 for an early version) they are also published,
-# signed, as a release on the public Octo repository, where the installed
-# apps find them (publish-player-release.yml). A release goes out with
-# every system's files or not at all.
+# ter0-v1.3.0-beta.1 for an early version) the installers are also published
+# as a release in this repository. A release requires every selected system.
 #
 # The Mac DMG is built only while MACOS_DMG (below) is "on", or when a run
 # by hand asks for it (its macos box). While it is "off", a tag's release
@@ -244,6 +242,18 @@ jobs:
             fi
           done
 
+      - name: Linux installer archive
+        if: runner.os == 'Linux' && startsWith(github.ref, 'refs/tags/ter0-v')
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          folder="ter0music-$VERSION-linux-x64"
+          mkdir -p "$RUNNER_TEMP/$folder" desktop/build/release
+          cp -a desktop/build/compose/binaries/main/app/ter0music "$RUNNER_TEMP/$folder/"
+          cp packaging/install.sh "$RUNNER_TEMP/$folder/"
+          cp desktop/src/main/resources/ter0music-icon.svg "$RUNNER_TEMP/$folder/ter0music.svg"
+          tar -C "$RUNNER_TEMP" -czf "desktop/build/release/$folder.tar.gz" "$folder"
+
       - name: Notarize the DMG
         if: runner.os == 'macOS'
         # Signs the disk image itself, has Apple notarize it, staples the
@@ -267,8 +277,8 @@ jobs:
           # Verify the packed app's signature before uploading to Apple so a
           # broken seal fails in seconds instead of after a notary round-trip.
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" -quiet
-          codesign --verify --deep --strict --verbose=2 "$mount/Octo.app"
-          codesign --display --verbose=2 "$mount/Octo.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::Octo.app is not signed with the hardened runtime."; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$mount/ter0music.app"
+          codesign --display --verbose=2 "$mount/ter0music.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::ter0music.app is not signed with the hardened runtime."; exit 1; }
           hdiutil detach "$mount" -quiet
           xcrun notarytool submit "$dmg" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" \
             --wait --timeout 1h --output-format json > "$RUNNER_TEMP/notary.json" || true
@@ -285,9 +295,9 @@ jobs:
           codesign --verify --strict --verbose=2 "$dmg"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
           hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" -quiet
-          codesign --verify --deep --strict --verbose=2 "$mount/Octo.app"
-          codesign --display --verbose=2 "$mount/Octo.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::Octo.app is not signed with the hardened runtime."; exit 1; }
-          spctl --assess --type execute --verbose=2 "$mount/Octo.app"
+          codesign --verify --deep --strict --verbose=2 "$mount/ter0music.app"
+          codesign --display --verbose=2 "$mount/ter0music.app" 2>&1 | grep -q 'flags=.*runtime' || { echo "::error::ter0music.app is not signed with the hardened runtime."; exit 1; }
+          spctl --assess --type execute --verbose=2 "$mount/ter0music.app"
 
       - name: Mac signing keychain removed
         if: always() && runner.os == 'macOS'
@@ -307,6 +317,7 @@ jobs:
             desktop/build/compose/binaries/main/appimage/*.AppImage
             desktop/build/compose/binaries/main/pacman/*.pkg.tar.zst
             desktop/build/compose/binaries/main/zip/*.zip
+            desktop/build/release/*.tar.gz
           if-no-files-found: error
 
   crash-test-mac:
@@ -327,13 +338,13 @@ jobs:
           hdiutil attach "$dmg" -mountpoint /Volumes/OctoCrashTest -nobrowse -quiet
       - name: The packed engine is signed
         run: |
-          lib="$(find /Volumes/OctoCrashTest/Octo.app -name 'libocto_audio.dylib' -not -path '*.jar' | head -1)"
+          lib="$(find /Volumes/OctoCrashTest/ter0music.app -name 'libocto_audio.dylib' -not -path '*.jar' | head -1)"
           test -n "$lib"
           codesign --verify --strict "$lib"
       - name: The engine's panic names its own frames
         run: |
           out="$RUNNER_TEMP/engine-panic.txt"
-          /Volumes/OctoCrashTest/Octo.app/Contents/MacOS/Octo --crash-test engine-panic > "$out" 2>&1 &
+          /Volumes/OctoCrashTest/ter0music.app/Contents/MacOS/ter0music --crash-test engine-panic > "$out" 2>&1 &
           pid=$!
           for i in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
           if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid"; echo "crash test ran past 60 seconds"; exit 1; fi
@@ -346,22 +357,49 @@ jobs:
         run: hdiutil detach /Volumes/OctoCrashTest -quiet || true
 
   publish:
-    needs: [version, package]
-    if: startsWith(github.ref, 'refs/tags/ter0-v')
-    uses: ./.github/workflows/publish-player-release.yml
-    with:
-      app: desktop
-      tag: ${{ github.ref_name }}
-      artifacts: octo-desktop-*
-      platforms: ${{ needs.version.outputs.platforms }}
-    secrets:
-      OCTO_RELEASES_TOKEN: ${{ secrets.OCTO_RELEASES_TOKEN }}
-      OCTO_UPDATE_SIGNING_KEY: ${{ secrets.OCTO_UPDATE_SIGNING_KEY }}
-
-  mirror:
-    needs: publish
+    needs: [version, package, crash-test-mac]
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/ter0-v') &&
+          needs.version.result == 'success' && needs.package.result == 'success' &&
+          (needs.crash-test-mac.result == 'success' || needs.crash-test-mac.result == 'skipped') }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    uses: ./.github/workflows/mirror-player-release.yml
-    with:
-      tag: ${{ github.ref_name }}
+    concurrency:
+      group: desktop-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: octo-desktop-*
+          path: artifacts
+      - name: Collect installers and checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PLATFORMS: ${{ needs.version.outputs.platforms }}
+        run: |
+          required=()
+          for platform in $PLATFORMS; do
+            required+=(--require-platform "$platform")
+          done
+          python3 scripts/release/release_assets.py stage-desktop --version "$VERSION" --artifacts artifacts --out release "${required[@]}"
+          archive="ter0music-$VERSION-linux-x64.tar.gz"
+          mapfile -t archives < <(find artifacts -name "$archive" -type f)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "::error::Expected one Linux installer archive named $archive."
+            exit 1
+          fi
+          cp "${archives[0]}" "release/$archive"
+          (cd release && sha256sum -- * > ../SHA256SUMS)
+          mv SHA256SUMS release/
+      - name: Publish desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --title "zer0play Desktop $VERSION" --generate-notes "${flags[@]}"
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
