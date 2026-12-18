@@ -1,19 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <!-- Zero Play -->
+  <!-- Soft Waveform Crest -->
   <defs>
-    <linearGradient id="rose" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop stop-color="#ff4fa7"/>
-      <stop offset="1" stop-color="#ff7ca6"/>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/>
     </linearGradient>
-    <linearGradient id="fold" x1="0%" y1="80%" x2="100%" y2="20%">
-      <stop stop-color="#ce67ef"/>
-      <stop offset="0.8" stop-color="#9856ff"/>
-      <stop offset="1" stop-color="#ce72f3"/>
+    <linearGradient id="crest" gradientUnits="userSpaceOnUse" x1="88" y1="88" x2="424" y2="424">
+      <stop offset="0" stop-color="#F5A9CB"/>
+      <stop offset="1" stop-color="#C9B6F5"/>
     </linearGradient>
   </defs>
-  <rect x="16" y="16" width="480" height="480" rx="88" fill="#100e15"/>
-  <path fill="url(#rose)" fill-rule="evenodd" d="M68 256C68 156 134 82 224 82Q286 82 334 130L422 214Q466 256 422 298L334 382Q286 430 224 430C134 430 68 356 68 256Z
-    M275 171C210 130 137 170 137 256C137 342 210 382 275 341Z
-    M310 191Q301 186 301 197V315Q301 326 310 321L408 262Q418 256 408 250Z"/>
-  <path fill="url(#fold)" d="M90 347C134 400 197 388 275 341L408 262Q434 246 415 207L422 214Q466 256 422 298L334 382Q286 430 224 430C163 430 116 400 90 347Z"/>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#09090C" stroke="url(#rim)" stroke-width="2"/>
+  <circle cx="256" cy="256" r="171" fill="none" stroke="url(#crest)" stroke-width="34"/>
+  <rect x="187" y="178" width="34" height="156" rx="17" fill="url(#crest)"/>
+  <rect x="245" y="204" width="34" height="104" rx="17" fill="url(#crest)"/>
+  <rect x="303" y="230" width="34" height="52" rx="17" fill="url(#crest)"/>
 </svg>
