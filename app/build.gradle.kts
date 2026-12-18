@@ -14,8 +14,8 @@ android {
         applicationId = "app.ter0zak.ter0music"
         minSdk = 29
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.0.2"
+        versionCode = 29
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Trying the updater from a debug build: -Pocto.updates.force=true,
         // and -Pocto.updates.api=<address> for a pretend GitHub.
