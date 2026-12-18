@@ -3,6 +3,19 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.19
+
+- **Song info panel**: trimmed redundant metadata rows (Title, Artist, Album,
+  Album artist, Composer, Track, Disc, Added) and added clickable **In
+  playlists** chips to jump straight to any playlist containing the track.
+- **Discovery links**: added "Playlists featuring this artist" on Artist pages
+  and "Similar albums" ranked by shared genre on Album pages.
+- **Queue**: Up Next header now displays remaining queue time alongside track
+  count.
+- **Updater bridge**: Desktop updater now accepts both `ter0music-` and
+  `zer0play-` release archives and tags so future releases can switch cleanly
+  to `zer0play-` filenames.
+
 ## 1.4.18
 
 - **New app icon**: updated the zer0play Desktop and Android icons to the
