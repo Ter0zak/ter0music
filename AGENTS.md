@@ -36,6 +36,11 @@ global instructions; where the two disagree, the user's win.
   calls; sequence them.
 - Prefer one consolidated `rg` pass over repeated broad greps when locating
   symbols and paths.
+- **Always include a Manual Test Checklist:** Whenever finishing a batch of
+  changes or preparing a new version, always remind the user of every
+  user-facing update included and provide a short bulleted checklist of what to
+  manually test (for both Desktop and Android, as applicable) so nothing gets
+  overlooked.
 
 ## Shipping & Release Automation
 
