@@ -29,6 +29,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -255,7 +256,8 @@ fun AnimatedVisibilityScope.PlayerOverlay(
     val topInk = tall?.let { if (lightTop) DarkInk else Color.White }
     val phoneCalm = rememberSystemReduceMotion()
     val calm = LocalReduceMotion.current || prefs.reduceMotion || phoneCalm
-    val colorFade = if (calm) snap<Color>() else tween(CoverFadeMs.toInt(), easing = EaseInOutCubicCurve)
+    val colorFade: FiniteAnimationSpec<Color> =
+        if (calm) snap() else tween(CoverFadeMs.toInt(), easing = EaseInOutCubicCurve)
     val base by animateColorAsState(colors.base, colorFade, label = "player base")
     val ink by animateColorAsState(inkWanted, colorFade, label = "player ink")
     val dolly = backgroundDolly()
