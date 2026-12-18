@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.2
+
+- **Mixes icon**: updated the shared Mixes / Sonic Mix icon to the new
+  continuous audio waveform + 4-point sparkle mark across Desktop and Android.
+
 ## 1.5.1
 
 - **App icon**: updated the zer0play Desktop and Android icons (launcher,
