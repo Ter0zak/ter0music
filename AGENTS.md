@@ -12,33 +12,23 @@ global instructions; where the two disagree, the user's win.
   app. Sign in against the real server there; keep scrobbling off in that
   profile so test listening does not scrobble.
 
-## Testing (opt-in)
+## Testing & CI Guardrails
 
-- **Local `:desktop:test` and other test suites are opt-in**: do not run them
-  by default unless explicitly asked. Rely on quick compile checks (such as
-  `./gradlew --no-daemon :desktop:compileKotlin` or `:app:compileDebugKotlin`)
-  or manual testing instead.
-- Whenever local `:desktop:test` runs **are** explicitly requested on Linux:
-  - Always wrap Gradle `:desktop:test` runs with `xvfb-run -a` (e.g.,
-    `xvfb-run -a ./gradlew --no-daemon :desktop:test --tests ...`) so Compose
-    Desktop UI test windows render on an off-screen virtual display instead of
-    popping up over the user's KDE Wayland desktop.
-  - Prepend `env -u WAYLAND_DISPLAY` if a test still tries to connect to Wayland
-    (`env -u WAYLAND_DISPLAY xvfb-run -a ./gradlew --no-daemon :desktop:test --tests ...`).
-  - Run scoped/targeted test classes first rather than the full 342-class suite
-    (a full `:desktop:test` run takes ~25 minutes; never start it in the
-    foreground).
-  - Source-scanning tests catch most style regressions in seconds:
-    `SizesTest`, `ColorLiteralsTest`, `CrispIconSourceTest`,
-    `FetchHandoffTest`, `NotInLibraryMarkTest`.
-  - Scene tests cover key surfaces: `PlayerRhythmTest` (full player cover
-    stability), `TitleRowTest` (title row geometry), `A11yTest` (24 dp click
-    targets). Scene tests save screenshots when asked with `OCTO_SHOTS=1`
-    (writes `build/shots` or `OCTO_SHOTS_DIR`).
-  - Known baseline failures, pre-existing on this fork, are listed in
-    `FOLLOW-UPS.md`. Diff failure lists against that before investigating.
-- Shared components have many consumers. Before changing `RatingStars`,
-  `PlayButton`, `IconAction`, or the bottom bar, list every call site carefully.
+### Local Testing (Opt-In Only)
+- **Do not run test suites by default.** Skip `:desktop:test`, UI test suites, and full Android/Desktop test sweeps after normal changes. Rely on fast, targeted compile checks (such as `./gradlew --no-daemon :desktop:compileKotlin` or `:app:compileDebugKotlin`) and leave runtime verification to manual testing unless explicitly asked.
+- **When tests are explicitly requested:** Run only the specific test class needed—never the full 342-class / 2,400+ suite (a full `:desktop:test` run takes ~25 minutes; never start it in the foreground).
+- **Desktop test wrapper:** Always wrap requested local desktop tests with `env -u WAYLAND_DISPLAY xvfb-run -a` (e.g., `env -u WAYLAND_DISPLAY xvfb-run -a ./gradlew --no-daemon :desktop:test --tests ...`) so Compose Desktop UI windows render off-screen instead of popping up over KDE Wayland.
+- Helpful targeted tests when explicitly requested:
+  - Source-scanning tests (fast): `SizesTest`, `ColorLiteralsTest`, `CrispIconSourceTest`, `FetchHandoffTest`, `NotInLibraryMarkTest`.
+  - Scene tests: `PlayerRhythmTest`, `TitleRowTest`, `A11yTest` (save screenshots with `OCTO_SHOTS=1` to `build/shots` or `OCTO_SHOTS_DIR`).
+  - Diff any failure list against pre-existing baseline failures in `FOLLOW-UPS.md` before investigating.
+- Shared components have many consumers. Before changing `RatingStars`, `PlayButton`, `IconAction`, or the bottom bar, list every call site carefully.
+
+### CI & Release Workflows
+- **Keep tests out of release pipelines:** Never add `:desktop:test` or heavy test suites to `.github/workflows/desktop-installers.yml` or `.github/workflows/android-release.yml`. Full Linux tests belong strictly in `.github/workflows/desktop-tests.yml` (`workflow_dispatch` only—never on push, PR, or tag).
+- **Linux-only Desktop CI:** Keep `desktop-installers.yml` on `ubuntu-24.04` only, building `ter0music-<version>-linux-x64.tar.gz` (plus `.AppImage` only when explicitly requested). Never re-add `windows-latest`, `macos-15`, `crash-test-mac`, or unused formats (DEB, RPM, Flatpak, Pacman, portable zip).
+- **Preserve build caching:** Keep `gradle/actions/setup-gradle` (`cache-provider: basic`, with `cache: gradle` omitted from `actions/setup-java`) and `Swatinem/rust-cache` intact, along with `--build-cache --parallel`.
+- **Avoid extra dry runs:** Do not trigger `workflow_dispatch` runs unless a workflow file itself changed. Note that `workflow_dispatch` on `android-release.yml` is a dry run only—publishing requires a `v*` tag (Android → `Ter0zak/zer0play-releases`) or a `ter0-v*` tag (Desktop → `Ter0zak/zer0play`).
 
 ## Working habits
 
