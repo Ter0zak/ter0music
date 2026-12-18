@@ -3,6 +3,11 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.1
+
+- **App icon**: updated the zer0play Desktop and Android icons (launcher,
+  tray, window, and splash screen) to the new interlocking `0▶` mark.
+
 ## 1.5.0
 
 - **zer0play releases**: Desktop GitHub Release archives and AppImages are now
