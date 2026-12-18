@@ -21,5 +21,6 @@ internal fun compactInfo(facts: List<SongFact>, opened: SongFormat?, songId: Str
     }
 
 private val hiddenTechnicalFields = setOf(
+    "Title", "Artist", "Album", "Album artist", "Composer", "Track", "Disc", "Added",
     "Track gain", "Track peak", "Album gain", "Album peak", "ISRC", "ISRCs", "Recording MBID",
 )

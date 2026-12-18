@@ -680,9 +680,8 @@ private fun ArtistHero(artwork: String?) {
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.3f),
-                        0.35f to Color.Transparent,
-                        0.55f to Color.Transparent,
+                        0f to Color.Transparent,
+                        0.58f to Color.Transparent,
                         1f to Color.Black,
                     ),
                 ),

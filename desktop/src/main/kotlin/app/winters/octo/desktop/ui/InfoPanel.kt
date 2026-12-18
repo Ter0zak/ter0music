@@ -8,14 +8,25 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -133,13 +144,14 @@ fun InfoPanel(app: AppState, modifier: Modifier = Modifier) {
             }
         }
         items(facts, key = { it.label }) { fact ->
-            Row(Modifier.fillMaxWidth().padding(vertical = Space.S), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = Space.Xs), horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                 Txt(fact.label, DesktopType.meta, OctoColors.TextMuted, Modifier.width(FactLabelWidth))
                 SelectionContainer(Modifier.weight(1f)) {
                     Txt(fact.value, DesktopType.table, OctoColors.TextPrimary, maxLines = 6)
                 }
             }
         }
+        if (!outside) item(key = "ter0:in-playlists") { InPlaylistsSection(app, song) }
         if (Brand.SONIC && !outside) item(key = "ter0:sonic") { SoundsLike(app, song) }
         if (Brand.ABOUT_ARTIST && !outside) item(key = "ter0:about") { AboutArtistCard(app, song) }
     }
@@ -164,6 +176,40 @@ private fun Head(app: AppState, song: Song, outside: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
                     Txt("Not in your library", DesktopType.meta, OctoColors.TextMuted)
                     FetchButton(app, song, ControlHeight.S, IconSize.Table, tint = OctoColors.TextSecondary)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InPlaylistsSection(app: AppState, song: Song) {
+    val containing = app.playlists.filter { song.id in app.playlistMemberIds(it.id) }
+    if (containing.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = Space.M), verticalArrangement = Arrangement.spacedBy(Space.Xs)) {
+        Txt("In playlists", DesktopType.meta, OctoColors.TextSecondary)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.Xs),
+            verticalArrangement = Arrangement.spacedBy(Space.Xs),
+        ) {
+            containing.forEach { playlist ->
+                val shape = RoundedCornerShape(999.dp)
+                Row(
+                    modifier = Modifier
+                        .clip(shape)
+                        .background(OctoColors.Accent.copy(alpha = 0.12f), shape)
+                        .border(1.dp, OctoColors.Accent.copy(alpha = 0.35f), shape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(role = Role.Button) {
+                            app.fullPlayer = false
+                            app.navigator.go(Page.Playlist(playlist.id))
+                        }
+                        .padding(horizontal = Space.M, vertical = Space.Xxs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.Xxs),
+                ) {
+                    Txt(playlist.name, DesktopType.meta, OctoColors.TextPrimary, maxLines = 1)
                 }
             }
         }

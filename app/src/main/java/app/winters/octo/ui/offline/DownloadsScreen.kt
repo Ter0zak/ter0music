@@ -153,7 +153,7 @@ class OfflineDownloadsViewModel @Inject constructor(
         .map { loaders.downloadTotals().doneTotals(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val offlineBytes = offline.doneVersion.conflate().map { downloads.totalDownloadedBytes() }
+    val offlineBytes = offline.doneVersion.map { downloads.totalDownloadedBytes() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val audioCacheBytes = streamCache.usedBytes
     var coverCacheBytes by mutableStateOf<Long?>(null)
