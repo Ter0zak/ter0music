@@ -3,6 +3,24 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.4.18
+
+- **New app icon**: updated the zer0play Desktop and Android icons to the
+  AudioMuse Mix Star mark with its pastel gradient.
+- **Mixes & bottom bar**: colored the sidebar Mixes star, removed the outer
+  circle on Album/Artist Mix buttons for a larger star, added the Mix star
+  inline after Stars and Heart in the bottom player bar, and made the cover,
+  title, artist, and album all right-clickable.
+- **Visual & playback polish**: gradual 3/4/5-star rating glow, full-size
+  cover lightbox when clicking Album or Playlist artwork, smooth fade-out on
+  auto-dismissing playlist notices, background playlist-membership indexing
+  for cold right-click checkmarks, OpenSubsonic ReplayGain fallback gain, and
+  removed the unused Radio icon on Artist pages.
+- **Linux & What's New**: once-per-update What's New dialog, expanded KDE
+  tray menu (Favorite, Start Mix with star icon, Toggle Mini-Player), MPRIS
+  artwork and seek polish, Dolphin "Open With" audio MIME types, and Linux
+  `.AppImage` published alongside `.tar.gz`.
+
 ## 1.4.17
 
 - **AudioMuse Mix**: updated the AudioMuse Mix icon to the new star-soundwave
