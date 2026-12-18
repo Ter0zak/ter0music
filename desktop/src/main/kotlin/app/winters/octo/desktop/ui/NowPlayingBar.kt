@@ -6,6 +6,9 @@ import app.winters.octo.desktop.ter0.rememberCounted
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.volumeColor
 import app.winters.octo.desktop.ter0.QualityBadge
+import app.winters.octo.desktop.ter0.AudioMuseMixButton
+import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.sonicMix
 import app.winters.octo.desktop.ter0.ArtistAlbumLine
 import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ratingOf
@@ -186,17 +189,7 @@ fun PlayerBar(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifier
         if (over) Box(Modifier.matchParentSize().background(DropLit, MenuShape))
         Row(Modifier.fillMaxSize().padding(horizontal = Space.L), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
             val live = state.live
-            OctoTooltip(if (song != null) "Open the player" else "") {
-                val thumb = Modifier
-                    .size(FrameSize.PlayerThumb)
-                    .clickable(enabled = song != null, role = Role.Button) { app.fullPlayer = true }
-                    .semantics { contentDescription = "Open the player" }
-                if (live != null) {
-                    LiveCover(app, live, thumb, Corner.ArtMShape, small = true)
-                } else {
-                    Cover(song?.coverArt, thumb, shape = Corner.ArtMShape, placeholder = OctoIcons.Songs, retry = true)
-                }
-            }
+            PlayerCover(app, song, live, FrameSize.PlayerThumb)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { if (live != null && song != null) LiveSongZone(app, song, live) else SongZone(app, song, compact = compact) }
@@ -220,6 +213,44 @@ fun PlayerBar(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifier
     }
 }
 
+@Composable
+internal fun PlayerCover(app: AppState, song: Song?, live: LiveNow?, size: Dp) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val menu = if (live == null && song != null) songMenuTarget(app, song) else Modifier
+    OctoTooltip(if (song != null) "Open the player" else "") {
+        val thumb = Modifier
+            .size(size)
+            .then(menu)
+            .then(if (song != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clip(Corner.ArtMShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = FocusRing(Corner.ArtMShape),
+                enabled = song != null,
+                role = Role.Button,
+            ) {
+                app.fullPlayer = true
+            }
+            .semantics { contentDescription = "Open the player" }
+            .alpha(if (hovered) 0.84f else 1f)
+        if (live != null) {
+            LiveCover(app, live, thumb, Corner.ArtMShape, small = true)
+        } else {
+            Cover(song?.coverArt, thumb, shape = Corner.ArtMShape, placeholder = OctoIcons.Songs, retry = true)
+        }
+    }
+}
+
+@Composable
+private fun songMenuTarget(app: AppState, song: Song): Modifier {
+    val pointer = LocalPointer.current
+    val outside = isOutside(app, song)
+    return Modifier.onRightClick {
+        app.popups.showAt(pointer.point) { close -> SongMenu(app, listOf(song), close, outside = outside) }
+    }
+}
+
 private const val PlayerDrop = "player"
 
 // The song's title (which opens its album), the artist as a link, and the
@@ -233,14 +264,14 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, comp
                 Txt("Nothing playing", DesktopType.emphasis, OctoColors.TextMuted)
             } else {
                 val album = song.albumId?.takeIf(String::isNotBlank)
-                MarkedTitle(song, DesktopType.emphasis) { title ->
+                MarkedTitle(song, DesktopType.emphasis, modifier = songMenuTarget(app, song)) { title ->
                     CutTxt(
                         song.title,
                         DesktopType.emphasis,
                         OctoColors.TextPrimary,
                         if (album != null) {
                             title
-                                .pointerHoverIcon(PointerIcon.Hand)
+                                .hoverLift(Corner.ControlShape)
                                 .clickable(role = Role.Button) { app.navigator.go(Page.Album(album)) }
                                 .semantics { contentDescription = "${song.title}, open its album" }
                         } else {
@@ -286,6 +317,9 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, comp
                 tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
             )
             if (!compact) RatingStars(app, song, app.ratingOf(song))
+        }
+        if (song != null && Sonic.offered) {
+            AudioMuseMixButton("Sonic Mix", { app.sonicMix(song) }, size = ControlHeight.S, iconSize = IconSize.Toolbar)
         }
     }
 }

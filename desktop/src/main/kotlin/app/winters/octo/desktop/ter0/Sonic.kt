@@ -1,9 +1,7 @@
 package app.winters.octo.desktop.ter0
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,8 +33,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import app.winters.octo.design.AudioMuseOledBlack
-import app.winters.octo.design.AudioMuseRimWidth
 import app.winters.octo.design.ControlHeight
 import app.winters.octo.design.Corner
 import app.winters.octo.design.CutTxt
@@ -54,10 +50,7 @@ import app.winters.octo.design.OctoInk
 import app.winters.octo.design.Space
 import app.winters.octo.design.TooltipPopup
 import app.winters.octo.design.Txt
-import app.winters.octo.design.audioMuseGradientBrush
 import app.winters.octo.design.audioMuseGradientTint
-import app.winters.octo.design.buttonMotion
-import app.winters.octo.design.rememberButtonLook
 import app.winters.octo.design.rememberTooltipState
 import app.winters.octo.design.tabStop
 import app.winters.octo.design.tooltipTarget
@@ -220,9 +213,6 @@ fun AudioMuseIcon(size: Dp = IconSize.Table, modifier: Modifier = Modifier) {
     Glyph(OctoIcons.AudioMuse, modifier = modifier.audioMuseGradientTint(), size = size)
 }
 
-// Circular AudioMuse mix toolbar button matching the adjacent Shuffle button's
-// size and motion: pure OLED black interior, 1.5dp 3-stop gradient rim, and
-// gradient star-soundwave glyph.
 @Composable
 fun AudioMuseMixButton(
     description: String,
@@ -230,19 +220,15 @@ fun AudioMuseMixButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     size: Dp = ControlHeight.L,
+    iconSize: Dp = IconSize.Toolbar + 4.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val look = rememberButtonLook(interaction)
+    val hovered by interaction.collectIsHoveredAsState()
     val tip = rememberTooltipState()
     Box(
         modifier
             .size(size)
-            .buttonMotion(look, CircleShape, OctoColors.FocusRing)
-            .alpha(if (enabled) 1f else OctoInk.DisabledAlpha)
             .clip(CircleShape)
-            .background(AudioMuseOledBlack)
-            .border(AudioMuseRimWidth, audioMuseGradientBrush(), CircleShape)
-            .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .tabStop(LocalTabStops.current)
             .tooltipTarget(tip)
@@ -250,7 +236,14 @@ fun AudioMuseMixButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        AudioMuseIcon(size = IconSize.Toolbar)
+        AudioMuseIcon(
+            size = iconSize,
+            modifier = Modifier.alpha(when {
+                !enabled -> OctoInk.DisabledAlpha
+                hovered -> 1f
+                else -> 0.88f
+            }),
+        )
         TooltipPopup(tip, description)
     }
 }

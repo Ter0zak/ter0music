@@ -5,7 +5,6 @@ import app.winters.octo.design.Txt
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,20 +27,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.winters.octo.design.ControlHeight
-import app.winters.octo.design.Corner
 import app.winters.octo.design.Focus
 import app.winters.octo.design.IconAction
 import app.winters.octo.design.IconSize
 import app.winters.octo.design.LineSlider
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
-import app.winters.octo.design.OctoTooltip
 import app.winters.octo.design.Space
 import app.winters.octo.design.chromeFilm
 import app.winters.octo.desktop.AppState
@@ -50,9 +43,8 @@ import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.clearUpcoming
 import app.winters.octo.desktop.removePlayed
 import app.winters.octo.desktop.setAutoplay
-import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.ui.DropLit
-import app.winters.octo.desktop.ui.LiveCover
+import app.winters.octo.desktop.ui.PlayerCover
 import app.winters.octo.desktop.ui.LiveLine
 import app.winters.octo.desktop.ui.LiveSongZone
 import app.winters.octo.desktop.ui.LiveTransport
@@ -102,17 +94,7 @@ fun PlayerStrip(app: AppState, backdrop: HazeState?, modifier: Modifier = Modifi
         if (over) Box(Modifier.matchParentSize().background(DropLit))
         Row(Modifier.fillMaxSize().padding(horizontal = Space.L), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.M)) {
-                OctoTooltip(if (song != null) "Open the player" else "") {
-                    val thumb = Modifier
-                        .size(StripCover)
-                        .clickable(enabled = song != null, role = Role.Button) { app.fullPlayer = true }
-                        .semantics { contentDescription = "Open the player" }
-                    if (live != null) {
-                        LiveCover(app, live, thumb, Corner.ArtMShape, small = true)
-                    } else {
-                        Cover(song?.coverArt, thumb, shape = Corner.ArtMShape, placeholder = OctoIcons.Songs, retry = true)
-                    }
-                }
+                PlayerCover(app, song, live, StripCover)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (live != null && song != null) LiveSongZone(app, song, live) else SongZone(app, song, stacked = true)
                 }

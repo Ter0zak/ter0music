@@ -213,14 +213,20 @@ private fun AlbumArt(app: AppState, album: AlbumWithSongs, modifier: Modifier, o
     val setting = settings.appearance.animatedArtSetting
     LaunchedEffect(album.id, album.animatedArt) { app.animated.note(album.id, album.animatedArt) }
     val art = if (setting == AnimatedArtSetting.Off) null else album.animatedArt ?: app.animated.artOf(album.id).value
+    var viewingCover by remember(album.id) { mutableStateOf(false) }
     AnimatedCover(
         app.animated,
         album.id,
         setting.onAlbumPage(art),
-        seen = LocalWindowShown.current && !app.fullPlayer,
+        seen = LocalWindowShown.current && !app.fullPlayer && !viewingCover,
         shape = Corner.ArtLShape,
-        modifier = modifier,
+        modifier = modifier.openCoverOnClick { viewingCover = true },
     ) { Cover(album.coverArt, it, shape = Corner.ArtLShape, online = online) }
+    if (viewingCover) {
+        CoverLightbox({ viewingCover = false }) {
+            Cover(album.coverArt, it, shape = Corner.ArtLShape, online = online)
+        }
+    }
 }
 
 // How much of an album is in the library, under its facts, with a way to

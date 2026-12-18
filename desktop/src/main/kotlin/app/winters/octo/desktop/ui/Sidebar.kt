@@ -22,6 +22,7 @@ import app.winters.octo.desktop.ter0.sortPlaylists
 import app.winters.octo.desktop.ter0.Ter0Settings
 import app.winters.octo.desktop.ter0.PlaylistSortButton
 import app.winters.octo.desktop.ter0.Brand
+import app.winters.octo.desktop.ter0.AudioMuseIcon
 import app.winters.octo.desktop.ter0.MixesIcon
 import app.winters.octo.desktop.pages.capsMiddle
 import app.winters.octo.desktop.pages.serverUpdateWaits
@@ -205,7 +206,9 @@ fun Sidebar(
                 library.forEach { place ->
                     item(key = "p:${place.label}") {
                         val selected = lit == SidebarItem.Top(place.page) || (place.page == Page.Mixes && app.navigator.current.page is Page.MixDetail)
-                        SidebarEntry(app, place.label, library.map { it.label }) { NavRow(place.label, place.icon, selected, rail) { go(place.page) } }
+                        SidebarEntry(app, place.label, library.map { it.label }) {
+                            NavRow(place.label, place.icon, selected, rail, colorfulMix = place.page == Page.Mixes) { go(place.page) }
+                        }
                     }
                 }
             }
@@ -504,6 +507,7 @@ private fun NavRow(
     mark: String? = null,
     state: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    colorfulMix: Boolean = false,
     onClick: () -> Unit,
 ) {
     val named = listOfNotNull(label, mark, state).joinToString(", ")
@@ -532,7 +536,11 @@ private fun NavRow(
             SelectedFill(selected && LocalOctoSurfaces.current.light) {
                 Row(Modifier.padding(horizontal = if (rail) Space.None else Space.M), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.L)) {
                     Box {
-                        Glyph(icon, size = IconSize.Toolbar, tint = if (selected) selectedTint else OctoColors.TextSecondary)
+                        if (colorfulMix) {
+                            AudioMuseIcon(size = IconSize.Toolbar)
+                        } else {
+                            Glyph(icon, size = IconSize.Toolbar, tint = if (selected) selectedTint else OctoColors.TextSecondary)
+                        }
                         // On the rail the dot sits on the icon's corner.
                         if (mark != null && rail) NavMark(Modifier.align(Alignment.TopEnd))
                     }

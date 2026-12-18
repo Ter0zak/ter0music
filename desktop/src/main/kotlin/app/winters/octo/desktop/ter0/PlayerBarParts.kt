@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.winters.octo.design.Corner
+import app.winters.octo.design.hoverLift
 import app.winters.octo.design.CutTxt
 import app.winters.octo.design.DesktopType
 import app.winters.octo.design.LocalTabStops
@@ -54,7 +54,7 @@ private fun Link(text: String, id: String?, modifier: Modifier, what: String, op
             DesktopType.table,
             OctoColors.TextSecondary,
             modifier
-                .pointerHoverIcon(PointerIcon.Hand)
+                .hoverLift(Corner.ControlShape)
                 .tabStop(LocalTabStops.current)
                 .clickable(role = Role.Button) { open(id) }
                 .semantics { contentDescription = "$text, $what" },

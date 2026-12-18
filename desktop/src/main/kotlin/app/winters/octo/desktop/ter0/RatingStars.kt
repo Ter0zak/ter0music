@@ -59,12 +59,18 @@ fun RatingStars(
     // slack becomes the gap to the next star; at the table's own size the
     // box is the icon and the row keeps its own gap.
     val gap = if (hitSize == iconSize) Space.Xxs else Space.None
+    val shown = if (hover > 0) hover else rating
+    val glow = when (shown) {
+        3 -> 0.3f
+        4 -> 0.65f
+        5 -> 1f
+        else -> 0f
+    }
     Row(
         Modifier.onPointerEvent(PointerEventType.Exit) { hover = 0 },
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         (1..5).forEach { star ->
-            val shown = if (hover > 0) hover else rating
             val lit = star <= shown
             val starTint = when {
                 shown == 5 && lit -> OctoColors.Accent
@@ -84,7 +90,8 @@ fun RatingStars(
                 GlowIcon(
                     crispPainter(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
                     tint = starTint,
-                    lit = lit && shown >= 4,
+                    lit = lit && glow > 0f,
+                    glowStrength = glow,
                     modifier = Modifier.size(iconSize),
                 )
             }

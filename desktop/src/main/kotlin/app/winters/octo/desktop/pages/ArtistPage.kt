@@ -2,6 +2,10 @@ package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.FanCard
 import app.winters.octo.desktop.ter0.rememberCoverTint
+import app.winters.octo.desktop.ter0.AudioMuseMixButton
+import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.artistSonicSeed
+import app.winters.octo.desktop.ter0.sonicMix
 import app.winters.octo.desktop.ter0.PopularMix
 import app.winters.octo.desktop.ter0.artistLinks
 import app.winters.octo.desktop.ter0.ArtistLinks
@@ -342,6 +346,11 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                         active = heartLit,
                         tint = if (heartLit) OctoColors.Accent else OctoColors.TextSecondary,
                     )
+                    if (Sonic.offered) {
+                        val tracks = ownSongs.ifEmpty { original }
+                        val seed = remember(ranked, tracks, Ter0Settings.skipTagged) { artistSonicSeed(ranked, tracks) }
+                        if (seed != null) AudioMuseMixButton("AudioMuse Mix", { app.sonicMix(seed) })
+                    }
                     HeaderIcon(OctoIcons.Radio, "Start radio", { app.startArtistRadio(id, name) })
                     if (!settings.libraryOnly && app.connection != null && besideName) {
                         TextAction(
