@@ -151,6 +151,7 @@ fun ListHeader(
     onMore: (() -> Unit)? = null,
     facts: List<String> = emptyList(),
     description: String? = null,
+    onDownload: (() -> Unit)? = null,
     picture: @Composable (Modifier, Shape) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -190,6 +191,7 @@ fun ListHeader(
                 control = null,
                 actions = {
                     if (playable || counting) PlayShuffleButtons(onPlay, onShuffle, enabled = playable)
+                    if (onDownload != null) HeaderButton(OctoIcons.Download, "Download playlist", onDownload)
                     if (onMore != null) HeaderButton(OctoIcons.More, "More", onMore, Modifier.pressSpot(LocalPressSpot.current))
                 },
                 modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 10.dp),

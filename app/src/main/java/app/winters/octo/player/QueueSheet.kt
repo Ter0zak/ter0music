@@ -485,17 +485,17 @@ private fun PartHeading(title: String) {
     )
 }
 
-// What is to come: the count and length of the listener's own songs (those
-// the player holds and, past them, the rest of the queue: `tailCount` songs
-// playing `tailMs`), and how many Autoplay added after them. A summary too
-// long for one line breaks only between facts ("40,500 songs ·" over
-// "3,619 hr 38 min"), never inside one.
+// Count and duration of upcoming entries, including the rest beyond the
+// loaded window and the songs Autoplay has already added.
 internal fun queueSummary(rows: List<QueueEntry>, tailCount: Int = 0, tailMs: Long = 0): String {
-    val (auto, own) = rows.partition { it.autoplay }
+    val autoplayCount = rows.count { it.autoplay }
+    val remainingMs = rows.sumOf { it.durationMs.coerceAtLeast(0) } + tailMs
     val facts = listOfNotNull(
-        songs(own.size + tailCount),
-        ((own.sumOf { it.durationMs } + tailMs) / 1000).toInt().asLength(),
-        auto.size.takeIf { it > 0 }?.let { "$it from Autoplay" },
+        songs(rows.size + tailCount),
+        remainingMs.takeIf { it > 0 }?.let {
+            if (it < 60_000) "Under 1 min left" else "${(it / 1000).toInt().asLength()} left"
+        },
+        autoplayCount.takeIf { it > 0 }?.let { "$it from Autoplay" },
     )
     return factsLine(facts, " · ")
 }

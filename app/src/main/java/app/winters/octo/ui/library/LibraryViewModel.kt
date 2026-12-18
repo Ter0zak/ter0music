@@ -47,7 +47,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 // What the Songs list shows: its order and the filter typed over it.
-data class SongsQuestion(val order: SortOrder, val filter: LibraryQuery)
+data class SongsQuestion(val order: SortOrder, val filter: LibraryQuery, val downloadedOnly: Boolean = false) {
+    val filtered get() = filter.filters || downloadedOnly
+
+    fun spec() = ListSpec.Songs(SongScope.All, order, filter.takeIf { it.filters }, downloadedOnly)
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -79,20 +83,21 @@ class LibraryViewModel @Inject constructor(
     // The Songs list's filters, for this visit only: the words typed and
     // the chips on.
     val songFilter = MutableStateFlow(LibraryQuery())
+    val downloadedOnly = MutableStateFlow(false)
 
     private var handle: ListHandle<SongsQuestion, TrackEntity>? = null
 
     // The Songs list in pages, once its order is read.
     val songs: StateFlow<ListHandle<SongsQuestion, TrackEntity>?> = songOrder.filterNotNull().map { order ->
-        val question = SongsQuestion(order, songFilter.value)
+        val question = SongsQuestion(order, songFilter.value, downloadedOnly.value)
         handle?.also { it.ask(question) } ?: ListHandle(
             viewModelScope,
             question,
-            { q -> loaders.songs(SongScope.All, q.order, q.filter) },
+            { q -> loaders.songs(SongScope.All, q.order, q.filter, q.downloadedOnly) },
             reads,
             { _, loader -> db.tableChanges(loader.tables) },
             initialKey = saved.get<String>(ANCHOR)?.let { runCatching { RowKey.of(it) }.getOrNull() },
-            filtered = { it.filter.filters },
+            filtered = { it.filtered },
         ).also { handle = it }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -111,7 +116,12 @@ class LibraryViewModel @Inject constructor(
     fun filterSongs(query: LibraryQuery) {
         songFilter.value = query
         val order = songOrder.value ?: return
-        handle?.ask(SongsQuestion(order, query))
+        handle?.ask(SongsQuestion(order, query, downloadedOnly.value))
+    }
+
+    fun setDownloadedOnly(on: Boolean) {
+        downloadedOnly.value = on
+        filterSongs(songFilter.value)
     }
 
     fun setOrder(list: SortList, order: SortOrder) {
@@ -126,13 +136,13 @@ class LibraryViewModel @Inject constructor(
 
     private fun songSpec(): ListSpec.Songs? {
         val q = handle?.asked?.value ?: return null
-        return ListSpec.Songs(SongScope.All, q.order, q.filter.takeIf { it.filters })
+        return q.spec()
     }
 
     // Plays every song shown, in the order shown, or shuffled.
     fun playSongs(shuffle: Boolean) {
         val spec = songSpec() ?: return
-        if (spec.filter == null) {
+        if (spec.filter == null && !spec.downloadedOnly) {
             playback.playList(spec, null, shuffle, "Songs")
         } else {
             viewModelScope.launch { playFiltered(spec, null, shuffle) }
@@ -143,7 +153,7 @@ class LibraryViewModel @Inject constructor(
     fun playSong(item: ListItem<TrackEntity>) {
         val spec = songSpec() ?: return
         val start = ListStart.Row(item.row.id, item.key)
-        if (spec.filter == null) playback.playList(spec, start, source = "Songs") else viewModelScope.launch { playFiltered(spec, start, false) }
+        if (spec.filter == null && !spec.downloadedOnly) playback.playList(spec, start, source = "Songs") else viewModelScope.launch { playFiltered(spec, start, false) }
     }
 
     private var picksUsed = 0

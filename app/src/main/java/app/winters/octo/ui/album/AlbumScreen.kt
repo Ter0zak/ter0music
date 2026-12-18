@@ -195,6 +195,9 @@ class AlbumViewModel @AssistedInject constructor(
     val album: StateFlow<AlbumEntity?> =
         dao.album(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val similarAlbums = dao.similarAlbums(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val artistCredits: StateFlow<List<ArtistCredit>> = album
         .map { it?.let { it.artistId to it.artist } }
@@ -658,6 +661,7 @@ private fun HeldAlbumSongs(id: String, vm: AlbumViewModel, onOpen: (NavKey) -> U
     // counts the rows.
     val listed = tracks.any { isFind(it.id) }
     val moreByArtist by vm.moreByArtist.collectAsStateWithLifecycle()
+    val similarAlbums by vm.similarAlbums.collectAsStateWithLifecycle()
     val highlight by vm.highlight.collectAsStateWithLifecycle()
 
     val pickable = remember(tracks) { tracks.map { Pickable(it.id, it) } }
@@ -712,8 +716,11 @@ private fun HeldAlbumSongs(id: String, vm: AlbumViewModel, onOpen: (NavKey) -> U
             }
             album?.let { a ->
                 if (moreByArtist.isNotEmpty()) {
-                    item(key = "more-by-artist") { MoreByArtist(a.artist, moreByArtist, onOpen) }
+                    item(key = "more-by-artist") { RelatedAlbums("More by ${a.artist}", moreByArtist, onOpen) }
                 }
+            }
+            if (similarAlbums.isNotEmpty()) {
+                item(key = "similar-albums") { RelatedAlbums("Similar albums", similarAlbums, onOpen) }
             }
         }
     }
@@ -729,6 +736,7 @@ private fun BigAlbumSongs(id: String, handle: ListHandle<Boolean, TrackEntity>, 
     val hasFinds by vm.hasFinds.collectAsStateWithLifecycle()
     val asked by handle.asked.collectAsStateWithLifecycle()
     val moreByArtist by vm.moreByArtist.collectAsStateWithLifecycle()
+    val similarAlbums by vm.similarAlbums.collectAsStateWithLifecycle()
     val highlight by vm.highlight.collectAsStateWithLifecycle()
     val playCounts by vm.playCounts.collectAsStateWithLifecycle()
     val menuContext = remember(id) { SongMenuContext(albumId = id) }
@@ -787,8 +795,11 @@ private fun BigAlbumSongs(id: String, handle: ListHandle<Boolean, TrackEntity>, 
             }
             album?.let { a ->
                 if (moreByArtist.isNotEmpty()) {
-                    item(key = "more-by-artist") { MoreByArtist(a.artist, moreByArtist, onOpen) }
+                    item(key = "more-by-artist") { RelatedAlbums("More by ${a.artist}", moreByArtist, onOpen) }
                 }
+            }
+            if (similarAlbums.isNotEmpty()) {
+                item(key = "similar-albums") { RelatedAlbums("Similar albums", similarAlbums, onOpen) }
             }
         }
     }

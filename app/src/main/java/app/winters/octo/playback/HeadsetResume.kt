@@ -35,6 +35,7 @@ fun headsetKind(type: Int): HeadsetKind? = when (type) {
     AudioDeviceInfo.TYPE_USB_HEADSET,
     -> HeadsetKind.Wired
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    AudioDeviceInfo.TYPE_HEARING_AID,
     AudioDeviceInfo.TYPE_BLE_HEADSET,
     AudioDeviceInfo.TYPE_BLE_SPEAKER,
     -> HeadsetKind.Bluetooth
@@ -106,8 +107,14 @@ class HeadsetResume(
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             val fresh = addedDevices.filter { it.isSink && known.add(it.id) }
-            val device = fresh.firstOrNull { headsetKind(it.type) != null } ?: return
-            val kind = headsetKind(device.type) ?: return
+            val settings = prefs()
+            val (device, kind) = fresh.firstNotNullOfOrNull { device ->
+                when (headsetKind(device.type)) {
+                    HeadsetKind.Wired -> HeadsetKind.Wired.takeIf { settings.resumeWired }
+                    HeadsetKind.Bluetooth -> HeadsetKind.Bluetooth.takeIf { settings.resumeBluetooth }
+                    null -> null
+                }?.let { device to it }
+            } ?: return
             pending?.let(handler::removeCallbacks)
             val check = Runnable { if (device.id in known) connected(kind) }
             pending = check

@@ -106,7 +106,7 @@ object SettingsIndex {
         listOf("headphones", "cable", "wired", "usb", "plug"), section = "Headphones",
     )
     val ResumeBluetooth = add(
-        "resume_bluetooth", SettingsPage.Playback, "Resume when Bluetooth connects", "Plays again when Bluetooth reconnects",
+        "resume_bluetooth", SettingsPage.Playback, "Auto-resume on Bluetooth connect", "Plays again when a Bluetooth audio device reconnects",
         listOf("bluetooth", "speaker", "car", "headphones"), section = "Headphones",
     )
     val ResumeAlways = add(

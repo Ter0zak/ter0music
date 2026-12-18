@@ -275,6 +275,9 @@ interface DownloadDao {
     @Query("SELECT progress FROM download WHERE sourceId = :sourceId AND serverId = :serverId")
     fun progressOf(sourceId: String, serverId: String): Flow<Float?>
 
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM download WHERE state = 'Done'")
+    suspend fun totalDownloadedBytes(): Long
+
     @Query(IS_DONE_SQL)
     suspend fun isDone(trackId: String): Boolean
 

@@ -1,5 +1,6 @@
 package app.winters.octo.ui.artist
 
+import app.winters.octo.playlists.displayPlaylistName
 import app.winters.octo.ui.common.AudioMuseHeaderButton
 import app.winters.octo.ui.common.factsLine
 import android.util.Log
@@ -129,6 +130,7 @@ import app.winters.octo.ui.nav.AlbumRoute
 import app.winters.octo.ui.nav.ArtistRoute
 import app.winters.octo.ui.nav.OnlineAlbumRoute
 import app.winters.octo.ui.nav.OnlineArtistRoute
+import app.winters.octo.ui.nav.PlaylistRoute
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -182,6 +184,10 @@ class ArtistViewModel @AssistedInject constructor(
     }
     val artist: StateFlow<ArtistEntity?> =
         dao.artist(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val featuredPlaylists = artist.filterNotNull()
+        .flatMapLatest { db.userDao().playlistsFeaturingArtist(id, it.name) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val totalPlays: StateFlow<Int> = dao.artistTracks(id)
         .map { tracks -> db.playTotalsDao().playCountMap(tracks.map { it.id }).values.sum() }
@@ -321,6 +327,7 @@ fun ArtistScreen(
     val shelves = remember(albumList, separateReleases) {
         if (separateReleases) groupReleases(albumList, { splitLines(it.releaseTypes) }) else emptyList()
     }
+    val featuredPlaylists by vm.featuredPlaylists.collectAsStateWithLifecycle()
     val extras by vm.extras.collectAsStateWithLifecycle()
     val top = extras?.topSongs.orEmpty()
     val about = extras?.about
@@ -505,6 +512,21 @@ fun ArtistScreen(
                     Column {
                         SectionTitle("About", Modifier.padding(top = 8.dp))
                         About(text)
+                    }
+                }
+            }
+            if (featuredPlaylists.isNotEmpty()) {
+                wide("featured-playlists") {
+                    Column {
+                        SectionTitle("Playlists featuring this artist")
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(featuredPlaylists, key = { it.id }) { playlist ->
+                                QuietButton(displayPlaylistName(playlist.name)) { onOpen(PlaylistRoute(playlist.id)) }
+                            }
+                        }
                     }
                 }
             }

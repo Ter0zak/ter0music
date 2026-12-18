@@ -1,6 +1,5 @@
 package app.winters.octo.ui.settings
 
-import android.content.Context
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import app.winters.octo.OctoApp
 import app.winters.octo.ambient.AmbienceViewModel
 import app.winters.octo.ambient.AmbientArea
 import app.winters.octo.ambient.AmbientPrefs
@@ -28,7 +26,7 @@ import app.winters.octo.ui.nav.HomeSectionsRoute
 import androidx.navigation3.runtime.NavKey
 import app.winters.octo.player.PlayerPrefs
 import app.winters.octo.player.PlayerSettings
-import app.winters.octo.playlists.PlaylistArt
+import app.winters.octo.offline.CoverCache
 import app.winters.octo.playlists.PlaylistArtSettings
 import app.winters.octo.theme.LocalActiveTheme
 import app.winters.octo.theme.LocalDeviceDark
@@ -42,16 +40,12 @@ import app.winters.octo.ui.settings.rows.ChoiceRow
 import app.winters.octo.ui.settings.rows.SettingsGroup
 import app.winters.octo.ui.settings.rows.SettingsPageFrame
 import app.winters.octo.ui.settings.rows.SwitchRow
-import coil3.SingletonImageLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val StrengthChoices = mapOf(
     AmbientStrength.Off to Choice("Off", "The plain background everywhere."),
@@ -81,8 +75,7 @@ class MotionViewModel @Inject constructor(private val settings: PlayerSettings) 
 
 @HiltViewModel
 class ImageCacheViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val playlistArt: PlaylistArt,
+    private val covers: CoverCache,
     private val feedback: Feedback,
 ) : ViewModel() {
     var clearing by mutableStateOf(false)
@@ -93,12 +86,7 @@ class ImageCacheViewModel @Inject constructor(
         clearing = true
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    val loader = OctoApp.coverLoader ?: SingletonImageLoader.get(context)
-                    loader.memoryCache?.clear()
-                    loader.diskCache?.clear()
-                }
-                playlistArt.clearCache()
+                covers.clear()
                 feedback.show("Image cache cleared")
             } finally {
                 clearing = false

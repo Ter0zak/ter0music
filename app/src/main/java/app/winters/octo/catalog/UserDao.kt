@@ -335,6 +335,27 @@ interface UserDao {
     )
     suspend fun playlistsContainingAll(trackIds: List<String>, count: Int): List<String>
 
+    @Query(
+        """
+        SELECT p.* FROM playlist p
+        WHERE p.itemSet >= 0 AND EXISTS (
+            SELECT 1 FROM playlist_item i
+            LEFT JOIN track t ON t.id = i.trackId
+            LEFT JOIN online_song o ON o.id = i.trackId
+            WHERE i.playlistId = p.id AND i.itemSet = p.itemSet AND (
+                t.artistId = :artistId
+                OR o.artist = :artistName COLLATE NOCASE
+                OR EXISTS (
+                    SELECT 1 FROM source_track s WHERE s.mergedId = t.id
+                    AND instr(char(10) || lower(s.artists) || char(10), char(10) || lower(:artistName) || char(10)) > 0
+                )
+            )
+        )
+        ORDER BY p.updatedAt DESC, p.id
+        """,
+    )
+    fun playlistsFeaturingArtist(artistId: String, artistName: String): Flow<List<PlaylistEntity>>
+
     // Every playlist as its list shows it, the one changed last first, then
     // by id; one being deleted is left out.
     @Query(PLAYLIST_ROWS_SQL)

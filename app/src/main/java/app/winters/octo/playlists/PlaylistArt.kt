@@ -140,6 +140,8 @@ class PlaylistArt @Inject constructor(
         keepStandIn(standInKey(spec.id, spec.name, spec.line), picture)
     }
 
+    internal fun diskBytes(): Long = folder.listFiles()?.sumOf { it.length() } ?: 0L
+
     /** Clears in-memory and on-disk playlist cover caches. */
     suspend fun clearCache() {
         palettes.evictAll()

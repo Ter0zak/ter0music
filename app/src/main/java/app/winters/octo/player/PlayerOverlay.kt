@@ -172,6 +172,7 @@ import app.winters.octo.playback.speedLabel
 import app.winters.octo.radio.effectiveDiscoveryPercent
 import app.winters.octo.radio.radioDiscoveryLabel
 import app.winters.octo.player.immersive.CoverFadeMs
+import app.winters.octo.player.immersive.EaseInOutCubicCurve
 import app.winters.octo.player.immersive.PlayerBackground
 import app.winters.octo.player.immersive.movingBackgroundFps
 import app.winters.octo.player.immersive.accentInk
@@ -252,8 +253,11 @@ fun AnimatedVisibilityScope.PlayerOverlay(
     val lightTop by produceState(false, tall) { value = tall?.let { LoopTops.lightTop(context, it) } ?: false }
     val inkWanted = colors.content
     val topInk = tall?.let { if (lightTop) DarkInk else Color.White }
-    val base by animateColorAsState(colors.base, tween(600), label = "player base")
-    val ink by animateColorAsState(inkWanted, tween(CoverFadeMs.toInt()), label = "player ink")
+    val phoneCalm = rememberSystemReduceMotion()
+    val calm = LocalReduceMotion.current || prefs.reduceMotion || phoneCalm
+    val colorFade = if (calm) snap<Color>() else tween(CoverFadeMs.toInt(), easing = EaseInOutCubicCurve)
+    val base by animateColorAsState(colors.base, colorFade, label = "player base")
+    val ink by animateColorAsState(inkWanted, colorFade, label = "player ink")
     val dolly = backgroundDolly()
     // The moving background's frames, which the progress line steps on.
     val ticker = remember { FrameTicker() }
@@ -291,7 +295,6 @@ fun AnimatedVisibilityScope.PlayerOverlay(
     BackHandler(onBack = onClose)
     LightOnDarkBars(darkIcons = inkWanted.isDarkInk, darkStatus = (topInk ?: inkWanted).isDarkInk)
     // The display rate what moves needs, handed back on close.
-    val phoneCalm = rememberSystemReduceMotion()
     val powerSave = rememberPowerSave()
     val refreshNeed = playerRefreshNeed(
         playing = now.isPlaying,
@@ -764,7 +767,7 @@ private fun AnimatedVisibilityScope.ArtStage(
                     scaleY = 1f - 0.08f * fold
                 },
         ) {
-            PlayerArt(now.artwork, side, now.isPlaying, artModifier, loop.square, loop.play)
+            PlayerArt(now.artwork, side, now.isPlaying, calm, artModifier, loop.square, loop.play)
         }
     }
 }
@@ -979,7 +982,7 @@ private fun PlaybackActionRow(now: NowPlaying, model: PlayerViewModel, onQueue: 
                 painterResource(OctoIcons.AudioMuse),
                 "AudioMuse mix",
                 tint = OctoColors.TextPrimary,
-                modifier = Modifier.audioMuseGradientTint(),
+                modifier = Modifier.size(28.dp).audioMuseGradientTint(),
             )
         }
         ActionButton(OctoIcons.Lyrics, "Lyrics", false, model::toggleLyrics)
@@ -1156,13 +1159,15 @@ private fun AnimatedVisibilityScope.PlayerArt(
     ref: String?,
     side: Dp,
     playing: Boolean,
+    calm: Boolean,
     artModifier: Modifier,
     loop: AnimatedClip? = null,
     loopPlay: LoopPlay = LoopPlay.StillOnly,
 ) {
+    val reducedMotion = calm || LocalReduceMotion.current
     val scale by animateFloatAsState(
-        if (playing) 1f else 0.84f,
-        spring(dampingRatio = 0.6f, stiffness = 300f),
+        if (reducedMotion || playing) 1f else 0.94f,
+        if (reducedMotion) snap() else tween(260, easing = EaseInOutCubicCurve),
         label = "art size",
     )
     val shape = RoundedCornerShape(percent = PlayerArtCorner)

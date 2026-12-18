@@ -99,11 +99,11 @@ fun albumFacts(year: Int?, songs: String, length: String?, genre: String?, avera
         libraryNote,
     )
 
-// The artist's other albums in a row, at the foot of the page.
+// A row of related releases at the foot of the page.
 @Composable
-internal fun MoreByArtist(artist: String, albums: List<AlbumEntity>, onOpen: (NavKey) -> Unit) {
+internal fun RelatedAlbums(title: String, albums: List<AlbumEntity>, onOpen: (NavKey) -> Unit) {
     Column(Modifier.padding(top = 16.dp)) {
-        SectionTitle("More by $artist")
+        SectionTitle(title)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

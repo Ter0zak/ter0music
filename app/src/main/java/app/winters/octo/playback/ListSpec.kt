@@ -35,7 +35,12 @@ sealed interface ListSpec {
     // Every song, the liked ones or a genre's, in an order, through the
     // Songs list's filter when there is one.
     @Serializable(with = SongsSerializer::class)
-    data class Songs(val scope: SongScope, val order: SortOrder, val filter: LibraryQuery? = null) : ListSpec
+    data class Songs(
+        val scope: SongScope,
+        val order: SortOrder,
+        val filter: LibraryQuery? = null,
+        val downloadedOnly: Boolean = false,
+    ) : ListSpec
 
     // An album's songs, with the songs it is missing found online or not.
     @Serializable
@@ -214,7 +219,13 @@ internal abstract class WordsSerializer<T, W>(
 }
 
 @Serializable
-internal class SongsWire(val scope: String, val genre: String? = null, val order: String, val filter: LibraryQuery? = null)
+internal class SongsWire(
+    val scope: String,
+    val genre: String? = null,
+    val order: String,
+    val filter: LibraryQuery? = null,
+    val downloadedOnly: Boolean = false,
+)
 
 internal object SongsSerializer : WordsSerializer<ListSpec.Songs, SongsWire>("songs", SongsWire.serializer()) {
     override fun toWire(value: ListSpec.Songs) = SongsWire(
@@ -226,6 +237,7 @@ internal object SongsSerializer : WordsSerializer<ListSpec.Songs, SongsWire>("so
         genre = (value.scope as? SongScope.Genre)?.name,
         order = value.scope.list.words(value.order),
         filter = value.filter,
+        downloadedOnly = value.downloadedOnly,
     )
 
     override fun fromWire(wire: SongsWire): ListSpec.Songs {
@@ -235,7 +247,7 @@ internal object SongsSerializer : WordsSerializer<ListSpec.Songs, SongsWire>("so
             "genre" -> SongScope.Genre(wire.genre ?: throw SerializationException("a genre's songs need the genre"))
             else -> throw SerializationException("unknown songs scope ${wire.scope}")
         }
-        return ListSpec.Songs(scope, scope.list.decode(wire.order), wire.filter)
+        return ListSpec.Songs(scope, scope.list.decode(wire.order), wire.filter, wire.downloadedOnly)
     }
 }
 

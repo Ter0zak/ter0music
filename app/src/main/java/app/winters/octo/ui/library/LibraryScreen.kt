@@ -70,8 +70,6 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.OctoType
 import app.winters.octo.catalog.TrackEntity
 import app.winters.octo.livelists.liveListQueryFrom
-import app.winters.octo.playback.ListSpec
-import app.winters.octo.sort.SongScope
 import app.winters.octo.sort.SortList
 import app.winters.octo.sort.SortOrder
 import app.winters.octo.sort.Sorted
@@ -306,6 +304,7 @@ fun SongsScreen(onBack: (() -> Unit)?, onOpen: (NavKey) -> Unit = {}, vm: Librar
     val meta by vm.songMeta.collectAsStateWithLifecycle()
     val total by vm.songTotal.collectAsStateWithLifecycle()
     val query by vm.songFilter.collectAsStateWithLifecycle()
+    val downloadedOnly by vm.downloadedOnly.collectAsStateWithLifecycle()
     val choices by vm.songChoices.collectAsStateWithLifecycle()
     val shuffleWaiting by vm.shuffleWaiting.collectAsStateWithLifecycle()
     // Search opens from the title's line and stays open while it narrows the
@@ -325,7 +324,7 @@ fun SongsScreen(onBack: (() -> Unit)?, onOpen: (NavKey) -> Unit = {}, vm: Librar
     BackHandler(enabled = searching) { closeSearch() }
     // A filter's count shows once its pass has counted it.
     val shownCount = meta?.count
-    val count = if (query.filters) shownCount?.let { filteredCount(it, total) } else shownCount?.takeIf { it > 0 }?.let { songCountLine(it) }
+    val count = if (query.filters || downloadedOnly) shownCount?.let { filteredCount(it, total) } else shownCount?.takeIf { it > 0 }?.let { songCountLine(it) }
     val toggleSearch = {
         if (searching) {
             closeSearch()
@@ -351,12 +350,17 @@ fun SongsScreen(onBack: (() -> Unit)?, onOpen: (NavKey) -> Unit = {}, vm: Librar
     val playable = (meta?.count ?: meta?.shown ?: 0) > 0
     LibraryPage("Songs", onBack, onOpen = onOpen, count = count, lead = lead, tail = if (playable) playShuffleItems({ vm.playSongs(false) }, { vm.playSongs(true) }, shuffling = shuffleWaiting) else emptyList(), panel = {
         if (known != null) {
+            FilterChip("Downloaded only", downloadedOnly, Modifier.padding(start = 20.dp, bottom = 4.dp)) {
+                vm.setDownloadedOnly(!downloadedOnly)
+            }
             SearchPanel(searching) {
                 SongFilterRow(
                     query,
                     choices,
                     vm::filterSongs,
-                    onSaveAsLive = { onOpen(LiveListEditRoute(start = liveListQueryFrom(emptyList(), query, known))) },
+                    onSaveAsLive = if (downloadedOnly) null else {
+                        { onOpen(LiveListEditRoute(start = liveListQueryFrom(emptyList(), query, known))) }
+                    },
                     focusOnOpen = focusOnOpen,
                     onFocused = { focusOnOpen = false },
                 )
@@ -369,6 +373,10 @@ fun SongsScreen(onBack: (() -> Unit)?, onOpen: (NavKey) -> Unit = {}, vm: Librar
                 CircularProgressIndicator(color = OctoColors.Accent, modifier = Modifier.size(28.dp))
             }
             total == 0 -> CopyNote { EmptyLibraryNote() }
+            meta?.count == 0 && downloadedOnly -> NoMatchesNote {
+                vm.setDownloadedOnly(false)
+                vm.filterSongs(query.cleared())
+            }
             meta?.count == 0 && query.filters -> NoMatchesNote { vm.filterSongs(query.cleared()) }
             else -> PagedSongs(list, known, vm)
         }
@@ -394,7 +402,7 @@ private fun PagedSongs(handle: ListHandle<SongsQuestion, TrackEntity>, order: So
         handle,
         items,
         pickOf = { key, item -> if (item.row.id == key) Pickable(key, item.row, item.key).picked() else null },
-        base = ListSpec.Songs(SongScope.All, asked.order, asked.filter.takeIf { it.filters }),
+        base = asked.spec(),
     ) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = rowsPadding(rail)) {

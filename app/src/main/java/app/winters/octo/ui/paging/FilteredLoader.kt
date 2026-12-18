@@ -28,6 +28,7 @@ class FilterInputs(
     val songs: suspend (List<String>) -> List<TrackEntity>,
     val now: () -> Long = System::currentTimeMillis,
     val random: Random = Random.Default,
+    val downloaded: suspend (List<String>) -> Set<String> = { emptySet() },
 )
 
 // A song list as the Songs page's filter leaves it, in its order: today's
@@ -46,13 +47,18 @@ class FilteredLoader(
     // the list runs Z to A.
     private val heading: ((TrackEntity) -> String)? = null,
     private val descending: Boolean = false,
+    private val downloadedOnly: Boolean = false,
 ) : ListLoader<TrackEntity> {
     private val query = query.copy(sort = null, limit = null)
     private val readsLikes = this.query.rules.any { it.field == QueryField.Favourite }
     private val readsPlays = this.query.rules.any { it.field == QueryField.Plays || it.field == QueryField.LastPlayed }
 
     override val tables: Array<String> =
-        (base.tables.toList() + listOfNotNull(if (readsLikes) "liked_track" else null, if (readsPlays) PLAY_TOTAL else null)).distinct().toTypedArray()
+        (base.tables.toList() + listOfNotNull(
+            "liked_track".takeIf { readsLikes },
+            PLAY_TOTAL.takeIf { readsPlays },
+            "download".takeIf { downloadedOnly },
+        )).distinct().toTypedArray()
 
     override val order: Comparator<RowKey> get() = base.order
 
@@ -66,8 +72,9 @@ class FilteredLoader(
         val ids = rows.map { it.row.id }
         val liked = if (readsLikes) inputs.liked(ids) else emptySet()
         val listening = if (readsPlays) inputs.plays(ids) else emptyMap()
-        val test = query.matcher(inputs.now(), TrackFields(liked, listening)) ?: return rows
-        return rows.filter { test(it.row) }
+        val test = query.matcher(inputs.now(), TrackFields(liked, listening))
+        val downloaded = if (downloadedOnly) inputs.downloaded(ids) else emptySet()
+        return rows.filter { (!downloadedOnly || it.row.id in downloaded) && test?.invoke(it.row) != false }
     }
 
     override suspend fun after(key: RowKey?, limit: Int): List<Keyed<TrackEntity>> {

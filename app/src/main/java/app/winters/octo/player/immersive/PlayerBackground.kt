@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -165,7 +167,7 @@ private fun DrawnBackground(prefs: PlayerPrefs, colors: PlayerColors, now: NowPl
             if (prefs.liveBackground && LiveBackgroundSupported) {
                 MeshBackground(colors, now.isPlaying)
             } else {
-                ClassicArtwork(now.artwork)
+                ClassicArtwork(now.artwork, prefs.reduceMotion || rememberSystemReduceMotion())
             }
         }
     }
@@ -333,7 +335,7 @@ private fun ColourFill(colors: PlayerColors, background: BackgroundPrefs) {
 // background when it is not moving or the phone cannot draw the mesh. A
 // live station washes in its song's artwork, else its logo.
 @Composable
-private fun ClassicArtwork(ref: String?) {
+private fun ClassicArtwork(ref: String?, calm: Boolean) {
     val context = LocalPlatformContext.current
     val model = remember(ref) {
         ArtworkRef.decode(ref)?.let { artworkRequest(context, it) }
@@ -343,12 +345,40 @@ private fun ClassicArtwork(ref: String?) {
                 }
             }
     }
-    if (model != null) {
-        AsyncImage(
-            model = model,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(80.dp).alpha(0.6f),
-        )
+    // Keep the outgoing wash until the incoming image is ready to fade in.
+    var loading by remember(model) { mutableStateOf(model != null) }
+    var shown by remember { mutableStateOf(model) }
+    if (model == null) SideEffect { shown = null }
+    Box(Modifier.fillMaxSize().alpha(0.6f)) {
+        if (loading && model != shown) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = {
+                    shown = model
+                    loading = false
+                },
+                onError = {
+                    shown = null
+                    loading = false
+                },
+                modifier = Modifier.fillMaxSize().alpha(0f),
+            )
+        }
+        Crossfade(
+            shown,
+            animationSpec = if (calm) snap() else tween(CoverFadeMs.toInt(), easing = EaseInOutCubicCurve),
+            label = "classic artwork",
+        ) { cover ->
+            if (cover != null) {
+                AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(80.dp),
+                )
+            }
+        }
     }
 }

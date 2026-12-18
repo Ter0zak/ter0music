@@ -25,7 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +57,7 @@ import app.winters.octo.mixes.MixKind
 import app.winters.octo.mixes.MixStore
 import app.winters.octo.mixes.MixTrack
 import app.winters.octo.mixes.mixGradientColors
+import app.winters.octo.offline.OfflineDownloads
 import app.winters.octo.playback.PlaybackConnection
 import app.winters.octo.ui.common.Artwork
 import app.winters.octo.ui.common.BackButton
@@ -66,6 +70,7 @@ import app.winters.octo.ui.common.RootHeaderActions
 import app.winters.octo.ui.common.SongRow
 import app.winters.octo.ui.common.screenPadding
 import app.winters.octo.ui.common.songs
+import app.winters.octo.ui.library.FilterChip
 import app.winters.octo.ui.nav.MixDetailRoute
 import coil3.compose.AsyncImage
 import dagger.assisted.Assisted
@@ -73,7 +78,10 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel(assistedFactory = MixDetailViewModel.Factory::class)
@@ -82,12 +90,17 @@ class MixDetailViewModel @AssistedInject constructor(
     private val mixStore: MixStore,
     private val playback: PlaybackConnection,
     private val db: CatalogDatabase,
+    private val offline: OfflineDownloads,
 ) : ViewModel() {
     private val _mix = MutableStateFlow(mixStore.mixOf(id))
     val mix: StateFlow<Mix?> = _mix
 
     private val _tracks = MutableStateFlow<List<MixTrack>>(emptyList())
     val tracks: StateFlow<List<MixTrack>> = _tracks
+    val downloadedTracks = combine(tracks, offline.doneVersion) { rows, _ ->
+        val downloaded = offline.doneAmong(rows.map { it.track.id })
+        rows.filter { it.track.id in downloaded }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _loading = MutableStateFlow(true)
     val loading: StateFlow<Boolean> = _loading
@@ -123,9 +136,11 @@ class MixDetailViewModel @AssistedInject constructor(
         }
     }
 
-    fun play(shuffle: Boolean, startIndex: Int = 0) {
+    fun download() = offline.download(_tracks.value.map { it.track.id })
+
+    fun play(rows: List<MixTrack>, shuffle: Boolean, startIndex: Int = 0) {
         val mix = _mix.value ?: return
-        val ids = _tracks.value.map { it.track.id }
+        val ids = rows.map { it.track.id }
         if (ids.isEmpty()) return
         playback.playMix(mix.id, mix.title, ids, startIndex = startIndex, shuffle = shuffle)
     }
@@ -173,6 +188,10 @@ fun MixDetailScreen(
 ) {
     val mix by vm.mix.collectAsStateWithLifecycle()
     val tracks by vm.tracks.collectAsStateWithLifecycle()
+    val downloaded by vm.downloadedTracks.collectAsStateWithLifecycle()
+    var downloadedOnly by rememberSaveable(id) { mutableStateOf(false) }
+    val shown = if (downloadedOnly) downloaded else tracks
+    val canDownload = tracks.any { !it.track.onPhone && it !in downloaded }
     val loading by vm.loading.collectAsStateWithLifecycle()
     val playCounts by vm.playCounts.collectAsStateWithLifecycle()
     val photoUrl by vm.photoUrl.collectAsStateWithLifecycle()
@@ -205,11 +224,22 @@ fun MixDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (tracks.isNotEmpty()) {
-                                PlayShuffleButtons({ vm.play(shuffle = false) }, { vm.play(shuffle = true) })
+                            if (shown.isNotEmpty()) {
+                                PlayShuffleButtons({ vm.play(shown, shuffle = false) }, { vm.play(shown, shuffle = true) })
                             }
                             QuietButton(if (loading) "Refreshing…" else "Refresh mix") {
                                 if (!loading) vm.refresh()
+                            }
+                        }
+                        if (tracks.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilterChip("Downloaded only", downloadedOnly) { downloadedOnly = !downloadedOnly }
+                                if (canDownload) {
+                                    QuietButton("Download mix", onClick = vm::download)
+                                }
                             }
                         }
                     }
@@ -221,13 +251,17 @@ fun MixDetailScreen(
                         CircularProgressIndicator(color = OctoColors.Accent, modifier = Modifier.size(28.dp))
                     }
                 }
+            } else if (downloadedOnly && shown.isEmpty()) {
+                item(key = "no-downloads") {
+                    Text("No downloaded songs in this mix", Modifier.padding(20.dp), color = OctoColors.TextMuted)
+                }
             } else {
-                itemsIndexed(tracks, key = { _, row -> row.track.id }) { index, row ->
+                itemsIndexed(shown, key = { _, row -> row.track.id }) { index, row ->
                     SongRow(
                         row.track,
                         subtitle = { it.artist },
                         playCount = playCounts[row.track.id],
-                    ) { vm.play(shuffle = false, startIndex = index) }
+                    ) { vm.play(shown, shuffle = false, startIndex = index) }
                 }
             }
         }

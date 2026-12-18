@@ -101,6 +101,20 @@ interface CatalogDao {
     )
     suspend fun trackPlaces(): List<TrackPlace>
 
+    @Query(
+        """
+        SELECT a.* FROM album a
+        JOIN track t ON t.albumId = a.id
+        WHERE a.id != :albumId AND t.genre IN (
+            SELECT DISTINCT genre FROM track WHERE albumId = :albumId AND TRIM(genre) != ''
+        )
+        GROUP BY a.id
+        ORDER BY COUNT(DISTINCT t.genre) DESC, COUNT(*) DESC, a.sortKey, a.id
+        LIMIT 12
+        """,
+    )
+    fun similarAlbums(albumId: String): Flow<List<AlbumEntity>>
+
     @Query("SELECT * FROM album WHERE artistId = :artistId ORDER BY year DESC, sortKey")
     fun artistAlbums(artistId: String): Flow<List<AlbumEntity>>
 

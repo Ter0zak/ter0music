@@ -1,3 +1,12 @@
+## 1.0.4
+
+- The AudioMuse Mix Star has a new look on the splash screen and in Now Playing.
+- Now Playing has a cleaner layout, smoother cover-color transitions, and a subtle play/pause artwork animation. Up next shows the remaining queue time.
+- Artist pages have full-bleed artwork and links to playlists featuring the artist. Album pages suggest similar releases from your library by genre.
+- Adding a song already in a playlist shows a duplicate warning.
+- Downloads shows offline, audio cache, and cover cache sizes, with one-tap cache clearing. Download directly from playlist and mix headers, or filter Songs and mix tracks to downloads.
+- Playback settings offer optional Bluetooth auto-resume.
+
 **Your mixes**, **romanized lyrics**, **Android Auto covers & star ratings**, and **5-star ratings on Artist & Album pages**.
 
 ## Home & Mixes

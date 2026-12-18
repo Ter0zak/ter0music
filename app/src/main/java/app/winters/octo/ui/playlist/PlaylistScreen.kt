@@ -1,6 +1,7 @@
 package app.winters.octo.ui.playlist
 
 import app.winters.octo.covers.playlistGlyph
+import app.winters.octo.offline.OfflineDownloads
 import app.winters.octo.ui.common.phonePlaylistFooter
 import app.winters.octo.ui.common.PlaylistArtwork
 import androidx.compose.foundation.background
@@ -77,6 +78,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @HiltViewModel(assistedFactory = PlaylistViewModel.Factory::class)
 class PlaylistViewModel @AssistedInject constructor(
     @Assisted private val id: String,
+    private val offline: OfflineDownloads,
     userDao: UserDao,
     private val store: PlaylistStore,
     private val playback: PlaybackConnection,
@@ -138,6 +140,8 @@ class PlaylistViewModel @AssistedInject constructor(
 
     fun play(item: ListItem<PlaylistRowView>?) =
         playback.playList(ListSpec.Playlist(id), item?.let { ListStart.Row(it.row.track.id, it.key) }, source = name())
+
+    fun download() = offline.downloadPlaylist(id)
 
     fun shuffle() = playback.playList(ListSpec.Playlist(id), null, shuffle = true, source = name())
 
@@ -291,6 +295,7 @@ fun PlaylistScreen(
                                 if (playlist.sourceId != null && phoneOnly > 0) phoneOnlyNote(phoneOnly) else null,
                             ),
                             description = playlist.serverId?.let { descriptionsMap[it] },
+                            onDownload = (vm::download).takeIf { (counts?.serverOnly ?: 0) > 0 },
                         ) { modifier, shape ->
                             PlaylistArtwork(playlist.id, playlist.name, covers, 240.dp, modifier, shape, footer = phonePlaylistFooter(songCount), glyph = playlistGlyph(playlist.octoNotice, null), serverId = summary?.serverId) {
                                 PlaylistCover(covers, 240.dp, modifier, shape)

@@ -199,7 +199,7 @@ fun PlaybackPage(onBack: () -> Unit, highlight: String?, vm: PlaybackViewModel =
                 SettingsIndex.ResumeBluetooth,
                 checked = prefs.resumeBluetooth,
                 onChange = vm::setResumeBluetooth,
-                helper = "If losing them paused it ${resumeWindowWords()}.",
+                helper = "If losing the Bluetooth device paused playback ${resumeWindowWords()}.",
             )
             if (prefs.resumeWired || prefs.resumeBluetooth) {
                 SwitchRow(

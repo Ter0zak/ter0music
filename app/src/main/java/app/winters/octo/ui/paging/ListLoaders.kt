@@ -98,12 +98,13 @@ class ListLoaders internal constructor(
         liked = { ids -> ids.chunked(900).flatMap { dao.ids(rawQuery("SELECT trackId FROM liked_track WHERE trackId IN ${marks(it.size)}", it.map { id -> SqlValue.Text(id) })) }.toSet() },
         plays = { ids -> totals.playsOf(ids).mapValues { (_, p) -> Listening(p.plays, p.lastPlayedAt) } },
         songs = { ids -> ids.chunked(900).flatMap { db.dao().tracksByIdsUnordered(it) } },
+        downloaded = { ids -> ids.chunked(900).flatMap { db.downloadDao().doneAmong(it) }.toSet() },
     )
 
     // A song list, through its filter when it has one.
-    fun songs(scope: SongScope, order: SortOrder, filter: LibraryQuery? = null): ListLoader<TrackEntity> {
+    fun songs(scope: SongScope, order: SortOrder, filter: LibraryQuery? = null, downloadedOnly: Boolean = false): ListLoader<TrackEntity> {
         val base = songLists.loader(scope, order)
-        if (filter == null || !filter.filters) return base
+        if (filter?.filters != true && !downloadedOnly) return base
         val sort = order.by as? SongSort
         val heading: ((TrackEntity) -> String)? = when (sort) {
             SongSort.Title -> { t -> t.sortKey }
@@ -111,7 +112,7 @@ class ListLoaders internal constructor(
             SongSort.Album -> { t -> t.albumSortKey }
             else -> null
         }
-        return FilteredLoader(base, filter, inputs, if (scope == SongScope.All) heading else null, order.descending)
+        return FilteredLoader(base, filter ?: LibraryQuery(), inputs, if (scope == SongScope.All) heading else null, order.descending, downloadedOnly)
     }
 
     fun albumLibrary(albumId: String) = albumLibraryLoader(dao, albumId)
@@ -187,8 +188,8 @@ class ListLoaders internal constructor(
         return when (spec) {
             is ListSpec.Songs -> if (fill && readsUserData(spec.scope, spec.order)) {
                 val keep: suspend (List<TrackEntity>) -> List<TrackEntity> = { rows ->
-                    if (spec.filter?.filters == true) {
-                        val filtered = FilteredLoader(StaticLoader(rows), spec.filter, inputs)
+                    if (spec.filter?.filters == true || spec.downloadedOnly) {
+                        val filtered = FilteredLoader(StaticLoader(rows), spec.filter ?: LibraryQuery(), inputs, downloadedOnly = spec.downloadedOnly)
                         filtered.after(null, rows.size).map { it.row }
                     } else {
                         rows
@@ -197,7 +198,7 @@ class ListLoaders internal constructor(
                 sortCopies.fillSongs(owner, spec.scope, spec.order, keep)
                 sortCopies.loader(owner, spec.order.by as SongSort, downloads = false, down = spec.order.descending)
             } else {
-                songs(spec.scope, spec.order, spec.filter)
+                songs(spec.scope, spec.order, spec.filter, spec.downloadedOnly)
             }
             // A fill walks only its own copy; any other reader of an album
             // whose listing holds no find reads the library's songs.

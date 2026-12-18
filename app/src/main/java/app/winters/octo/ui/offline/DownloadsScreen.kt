@@ -24,6 +24,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +45,13 @@ import app.winters.octo.ui.common.SongTitle
 import app.winters.octo.catalog.UserDao
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoType
+import app.winters.octo.offline.CoverCache
+import app.winters.octo.offline.DownloadDao
 import app.winters.octo.offline.DownloadRow
 import app.winters.octo.offline.DownloadStatus
 import app.winters.octo.offline.OfflineDownloads
 import app.winters.octo.offline.Reasons
+import app.winters.octo.offline.StreamCache
 import app.winters.octo.playback.PlaybackConnection
 import app.winters.octo.sort.SortList
 import app.winters.octo.sort.SortOrder
@@ -55,6 +59,7 @@ import app.winters.octo.sort.SortSettings
 import app.winters.octo.sort.Sorted
 import app.winters.octo.sort.sortDownloads
 import app.winters.octo.ui.common.Artwork
+import app.winters.octo.ui.common.QuietButton
 import app.winters.octo.ui.common.ListRowSide
 import app.winters.octo.ui.common.SongRowCover
 import app.winters.octo.ui.common.SongRowCoverCorner
@@ -85,6 +90,7 @@ import app.winters.octo.ui.paging.RowPlaceholder
 import app.winters.octo.ui.paging.listRows
 import app.winters.octo.ui.paging.rememberListRows
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +102,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 
 // What the Downloads page lists: the server in use's downloads, in an order.
@@ -104,6 +112,9 @@ data class DownloadsQuestion(val order: SortOrder, val sourceId: String?)
 @HiltViewModel
 class OfflineDownloadsViewModel @Inject constructor(
     private val offline: OfflineDownloads,
+    private val streamCache: StreamCache,
+    private val covers: CoverCache,
+    downloads: DownloadDao,
     private val playback: PlaybackConnection,
     private val feedback: Feedback,
     private val sorting: SortSettings,
@@ -141,6 +152,38 @@ class OfflineDownloadsViewModel @Inject constructor(
     val done: StateFlow<Pair<Int, Long>?> = combine(offline.doneVersion, source) { _, s -> s }.conflate()
         .map { loaders.downloadTotals().doneTotals(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val offlineBytes = offline.doneVersion.conflate().map { downloads.totalDownloadedBytes() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val audioCacheBytes = streamCache.usedBytes
+    var coverCacheBytes by mutableStateOf<Long?>(null)
+        private set
+    var clearingCache by mutableStateOf(false)
+        private set
+
+    fun measureCaches() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { streamCache.refreshUsed() }
+            coverCacheBytes = covers.usedBytes()
+        }
+    }
+
+    fun clearCaches() {
+        if (clearingCache) return
+        clearingCache = true
+        viewModelScope.launch {
+            try {
+                streamCache.clear()
+                covers.clear()
+                feedback.show("Cache cleared")
+            } catch (_: IOException) {
+                feedback.show("Could not clear all cached files")
+            } finally {
+                clearingCache = false
+                measureCaches()
+            }
+        }
+    }
 
     // How far a download on its way has come, as it ticks.
     fun progressOf(row: DownloadRow): Flow<Float> = offline.progressOf(row.sourceId, row.serverId)
@@ -205,6 +248,9 @@ fun DownloadsScreen(onBack: () -> Unit, vm: OfflineDownloadsViewModel = hiltView
     val names by vm.playlistNames.collectAsStateWithLifecycle()
     val anyKnown by vm.any.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
+    val offlineBytes by vm.offlineBytes.collectAsStateWithLifecycle()
+    val audioCacheBytes by vm.audioCacheBytes.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.measureCaches() }
     val songMenu = LocalSongMenu.current
     var confirming by remember { mutableStateOf(false) }
 
@@ -225,8 +271,11 @@ fun DownloadsScreen(onBack: () -> Unit, vm: OfflineDownloadsViewModel = hiltView
             )
             if (paged != null && asked != null && anyKnown != null) {
                 TopOnNewOrder(asked.order, state)
-                val items = rememberListRows(paged, state, above = if (anyKnown == false) 1 else 0)
+                val items = rememberListRows(paged, state, above = if (anyKnown == false) 2 else 1)
                 LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 140.dp)) {
+                    item(key = "storage") {
+                        DownloadStorage(offlineBytes, audioCacheBytes, vm.coverCacheBytes, vm.clearingCache, vm::clearCaches)
+                    }
                     if (anyKnown == false) {
                         item(key = "empty") {
                             Text(
@@ -285,6 +334,25 @@ fun DownloadsScreen(onBack: () -> Unit, vm: OfflineDownloadsViewModel = hiltView
                 onCancel = { confirming = false },
             )
         }
+    }
+}
+
+@Composable
+private fun DownloadStorage(offline: Long?, audio: Long, covers: Long?, clearing: Boolean, onClear: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text("Storage on this device", style = OctoType.section, color = OctoColors.TextPrimary)
+        StorageLine("Offline downloads", offline)
+        StorageLine("Audio cache", audio)
+        StorageLine("Cover cache", covers)
+        QuietButton(if (clearing) "Clearing cache…" else "Clear cache", enabled = !clearing, onClick = onClear)
+    }
+}
+
+@Composable
+private fun StorageLine(label: String, bytes: Long?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = OctoType.bodySmall, color = OctoColors.TextSecondary)
+        Text(bytes?.let(::sizeLabel) ?: "…", style = OctoType.bodySmall, color = OctoColors.TextMuted)
     }
 }
 
