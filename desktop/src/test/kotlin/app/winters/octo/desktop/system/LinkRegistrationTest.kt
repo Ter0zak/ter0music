@@ -98,7 +98,7 @@ class LinkRegistrationTest {
             val program = "${mount.path}/usr/bin/Octo"
             assertTrue(registerWithLinuxDesktop(program, applications, makeDefault = false, env = env))
             mount.deleteRecursively()
-            val entry = java.io.File(applications, "ter0music.desktop").readText()
+            val entry = java.io.File(applications, "ter0music-appimage.desktop").readText()
             assertTrue("Exec=\"${image.absoluteFile.path}\" %U" in entry, entry)
             assertFalse(mount.name in entry, "nothing points into the mounted files")
             val icon = java.io.File(entry.lineSequence().first { it.startsWith("Icon=") }.substringAfter('='))

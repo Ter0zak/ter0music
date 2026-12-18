@@ -191,7 +191,8 @@ fun queueItem(entry: QueueEntry, address: SongAddress?): QueueItem {
     val song = entry.song
     val live = isRadio(song.id)
     val gain = song.replayGain?.let {
-        if (it.trackGain == null && it.albumGain == null) null else ReplayGainInfo(it.trackGain, it.trackPeak, it.albumGain, it.albumPeak)
+        val trackGain = it.trackGain ?: if (it.albumGain == null) it.fallbackGain else null
+        if (trackGain == null && it.albumGain == null) null else ReplayGainInfo(trackGain, it.trackPeak, it.albumGain, it.albumPeak)
     }
     return QueueItem(
         id = itemId(entry.key),

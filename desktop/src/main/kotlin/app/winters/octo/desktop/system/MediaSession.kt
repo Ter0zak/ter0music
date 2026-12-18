@@ -60,7 +60,7 @@ class ServerCovers(
     // A picture from the web, as a PNG at `size` at most through the image
     // loader, or as sent (when it is a picture, and not too big) without one.
     private suspend fun fromWeb(url: String): CoverArt? = withContext(Dispatchers.IO) {
-        val name = sha("web/" + url).take(24) + ".img"
+        val name = sha("web/$size/$url").take(24) + ".img"
         val file = File(folder, name)
         if (file.isFile && file.length() > 0) return@withContext CoverArt(file.readBytes(), file)
         val loader = images()
@@ -79,7 +79,7 @@ class ServerCovers(
 
     override suspend fun load(coverId: String): CoverArt? = withContext(Dispatchers.IO) {
         val server = client() ?: return@withContext null
-        val name = sha(server.primaryUrl.host + "/" + coverId).take(24) + ".img"
+        val name = sha("${server.primaryUrl}/$size/$coverId").take(24) + ".img"
         val file = File(folder, name)
         if (file.isFile && file.length() > 0) return@withContext CoverArt(file.readBytes(), file)
         val loader = images()
@@ -191,6 +191,7 @@ class MediaSession(
 ) : AutoCloseable {
     private var shown: NowPlaying? = null
     private var coverJob: Job? = null
+    private var shownArt: CoverArt? = null
     private var volumeShown: Float? = null
     private var modesShown: Pair<Boolean, RepeatMode>? = null
     private val jobs = ArrayList<Job>()
@@ -242,12 +243,20 @@ class MediaSession(
         if (now == null) {
             if (before != null) {
                 coverJob?.cancel()
+                shownArt = null
                 controls.clear()
             }
             return
         }
         if (before == null || before.entryKey != now.entryKey || before.trackFields() != now.trackFields()) {
-            showTrack(now)
+            if (before == null || !sameArtwork(before, now)) {
+                coverJob?.cancel()
+                shownArt = null
+                controls.showTrack(now, null)
+                loadCover(now)
+            } else {
+                controls.showTrack(now, shownArt)
+            }
             tell(now, jumped = false)
         } else if (before != now) {
             // After waiting for sound the song is behind where a system
@@ -259,11 +268,9 @@ class MediaSession(
     // What the system shows about a song, apart from playing and paused.
     private fun NowPlaying.trackFields() = copy(playing = false, canPrevious = false, canNext = false, speed = 1f, buffering = false)
 
-    private fun showTrack(now: NowPlaying) {
-        coverJob?.cancel()
-        controls.showTrack(now, null)
-        loadCover(now)
-    }
+    private fun sameArtwork(before: NowPlaying, now: NowPlaying): Boolean =
+        before.entryKey == now.entryKey && before.coverId == now.coverId && before.artUrl == now.artUrl &&
+            before.live == now.live && (!now.live || (before.title == now.title && before.artist == now.artist))
 
     private fun loadCover(now: NowPlaying) {
         val cover = now.coverId
@@ -272,7 +279,8 @@ class MediaSession(
             val art = (if (now.live) covers.live(now) else cover?.let { covers.load(it) }) ?: return@launch
             // Still the same song: show it again with its cover.
             val current = shown ?: return@launch
-            if (current.entryKey != now.entryKey || current.title != now.title || current.artUrl != now.artUrl) return@launch
+            if (!sameArtwork(current, now)) return@launch
+            shownArt = art
             controls.showTrack(current, art)
             tell(current, jumped = false)
         }
@@ -312,8 +320,11 @@ class MediaSession(
 
     fun handle(event: SystemEvent) {
         logSystemEvent(event, systemLog)
-        // A live station plays on from wherever it is: nothing to seek.
-        if ((event is SystemEvent.SeekTo || event is SystemEvent.SeekBy) && shown?.live == true) return
+        if (event is SystemEvent.SeekTo || event is SystemEvent.SeekBy) {
+            val expected = if (event is SystemEvent.SeekTo) event.entryKey else (event as SystemEvent.SeekBy).entryKey
+            val current = nowPlayingOf(player.state.value) ?: return
+            if (current.live || (expected != null && (current.entryKey != expected || !current.canSeek))) return
+        }
         when (event) {
             SystemEvent.Play -> player.resume()
             SystemEvent.Pause -> player.pause()

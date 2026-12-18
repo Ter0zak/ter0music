@@ -101,7 +101,7 @@ class MprisObject(
     fun playerProperties(): Map<String, Any> = synchronized(lock) {
         Mpris.playerProperties(now, volume, shuffle, repeat) + mapOf(
             "Metadata" to Mpris.metadata(now, artUrl),
-            "Position" to Mpris.micros(positionMs()),
+            "Position" to Mpris.micros(if (now?.live == false) positionMs() else 0),
         )
     }
 
@@ -121,14 +121,16 @@ class MprisObject(
 
     override fun Play() = events(SystemEvent.Play)
 
-    override fun Seek(offset: Long) = events(SystemEvent.SeekBy(offset / 1000))
+    override fun Seek(offset: Long) {
+        val current = synchronized(lock) { now }?.takeIf { it.canSeek } ?: return
+        events(SystemEvent.SeekBy(offset / 1000, current.entryKey))
+    }
 
     // Only for the song playing now, as the specification asks.
     override fun SetPosition(trackId: DBusPath, position: Long) {
-        val current = synchronized(lock) { now } ?: return
-        if (trackId.path != Mpris.trackPath(current) || position < 0) return
-        if (current.durationMs > 0 && position / 1000 > current.durationMs) return
-        events(SystemEvent.SeekTo(position / 1000))
+        val current = synchronized(lock) { now }?.takeIf { it.canSeek } ?: return
+        if (trackId.path != Mpris.trackPath(current) || position !in 0L..Mpris.micros(current.durationMs)) return
+        events(SystemEvent.SeekTo(position / 1000, current.entryKey))
     }
 
     override fun OpenUri(uri: String) = events(SystemEvent.OpenUri(uri))

@@ -27,7 +27,7 @@ import java.awt.SystemTray
 import java.awt.TrayIcon
 
 // What the tray icon's menu (the menu bar's, on macOS) can do.
-enum class TrayAction { PlayPause, Next, Previous, ShowWindow, MiniPlayer, Quit }
+enum class TrayAction { PlayPause, Next, Previous, ShowWindow, MiniPlayer, Favorite, StartMix, Quit }
 
 // One line of the tray menu.
 sealed interface TrayEntry {
@@ -239,9 +239,17 @@ private fun screenDensity(): Density = Density(
 // The tray icon kept by `keeper`, with the same picture, menu and tooltip as
 // OctoTray below, drawn at the size Compose's tray uses on Linux.
 @Composable
-fun KeptTray(tray: ShownTray, keeper: TrayKeeper, icon: Painter, now: NowPlaying?, miniPlayerOpen: Boolean, read: CopyRunState? = null) {
+fun KeptTray(
+    tray: ShownTray, keeper: TrayKeeper, icon: Painter, now: NowPlaying?, miniPlayerOpen: Boolean,
+    read: CopyRunState? = null, favoriteEnabled: Boolean = false, starred: Boolean = false, mixEnabled: Boolean = false,
+) {
     val image = remember(icon) { icon.toAwtImage(screenDensity(), LayoutDirection.Ltr, Size(22f, 22f)) }
-    val entries = trayMenu(now, miniPlayerOpen)
+    val entries = trayMenu(now, miniPlayerOpen).toMutableList()
+    val transportEnd = entries.indexOfLast { it is TrayEntry.Action && it.action == TrayAction.Previous } + 1
+    entries.addAll(transportEnd, listOf(
+        TrayEntry.Action(TrayAction.Favorite, if (starred) "Remove current track from favorites" else "Favorite current track", favoriteEnabled),
+        TrayEntry.Action(TrayAction.StartMix, "Start Mix", mixEnabled),
+    ))
     val tooltip = trayTooltip(now, read)
     SideEffect { tray.show(image, tooltip, entries) }
     LaunchedEffect(keeper) { keeper.keep() }

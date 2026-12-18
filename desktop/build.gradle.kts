@@ -1,3 +1,4 @@
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
@@ -880,4 +881,10 @@ if (signsForMac && hostName.startsWith("mac")) {
                 logger.lifecycle("Re-signed and verified ${app.name}")
             }
         }
+}
+
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("CHANGELOG.md")) {
+        into("release-notes")
+    }
 }

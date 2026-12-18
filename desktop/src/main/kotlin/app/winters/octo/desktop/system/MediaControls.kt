@@ -15,10 +15,10 @@ sealed interface SystemEvent {
     data object Stop : SystemEvent
 
     // Go to this place in the song.
-    data class SeekTo(val positionMs: Long) : SystemEvent
+    data class SeekTo(val positionMs: Long, val entryKey: Long? = null) : SystemEvent
 
     // Move by this much from where the song is (MPRIS's Seek).
-    data class SeekBy(val offsetMs: Long) : SystemEvent
+    data class SeekBy(val offsetMs: Long, val entryKey: Long? = null) : SystemEvent
 
     // Bring the window forward (MPRIS's Raise).
     data object Raise : SystemEvent

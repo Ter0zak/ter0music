@@ -40,6 +40,8 @@ data class NowPlaying(
     val station: String = "",
     val stream: String = "",
 ) {
+    val canSeek: Boolean get() = !live && durationMs > 0
+
     // How fast the place in the song moves on right now: 0 while paused,
     // waiting for sound, or on a live station, which has no place.
     val rate: Double get() = if (playing && !buffering && !live) speed.toDouble() else 0.0

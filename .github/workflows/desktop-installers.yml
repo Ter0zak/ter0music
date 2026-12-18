@@ -1,9 +1,9 @@
-# Builds the Linux desktop installer tarball (ter0music-<version>-linux-x64.tar.gz)
+# Builds the Linux desktop installer tarball and AppImage
 # on ubuntu-24.04 (fixed Ubuntu so glibc compatibility for the Rust audio engine
 # does not drift).
 #
-# Run by hand from the Actions tab (workflow_dispatch), the tarball is kept as a
-# workflow artifact. On a ter0-v<version> tag (ter0-v1.4.17, or
+# Run by hand from the Actions tab (workflow_dispatch), both packages are kept
+# as workflow artifacts. On a ter0-v<version> tag (ter0-v1.4.17, or
 # ter0-v1.5.0-beta.1 for a prerelease) it is published directly as a GitHub
 # Release in this repository.
 #
@@ -73,8 +73,8 @@ jobs:
       - name: Build number
         run: echo "OCTO_BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
-      - name: Build desktop distributable
-        # Builds the jpackage app image (and runs checkPackagedNatives via finalizedBy).
+      - name: Build desktop distributable and AppImage
+        # Reuses the jpackage app image for both packages.
         env:
           VERSION: ${{ steps.version.outputs.version }}
           IS_TAG: ${{ steps.version.outputs.is_tag }}
@@ -83,7 +83,7 @@ jobs:
           if [ "$IS_TAG" = "true" ]; then
             options+=(-PoctoDesktopVersion="$VERSION")
           fi
-          ./gradlew :desktop:createDistributable "${options[@]}"
+          ./gradlew :desktop:packageAppImage "${options[@]}"
 
       - name: Package Linux installer archive
         env:
@@ -102,6 +102,12 @@ jobs:
             echo "::error::Built app image is missing bin/ter0music or lib/app/ter0music.cfg."
             exit 1
           fi
+          image="desktop/build/compose/binaries/main/appimage/Octo-$VERSION-linux-x64.AppImage"
+          if [ ! -s "$image" ] || [ ! -x "$image" ]; then
+            echo "::error::Expected an executable AppImage at $image."
+            exit 1
+          fi
+          cp -p "$image" "desktop/build/release/$folder.AppImage"
           archive="desktop/build/release/$folder.tar.gz"
           tar -C "$RUNNER_TEMP" -czf "$archive" "$folder"
           # Verify exact layout expected by Updater.kt and packaging/install.sh.
@@ -122,7 +128,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ter0music-linux-x64
-          path: desktop/build/release/ter0music-*.tar.gz
+          path: |
+            desktop/build/release/ter0music-*.tar.gz
+            desktop/build/release/ter0music-*.AppImage
           if-no-files-found: error
 
   publish:
@@ -148,8 +156,9 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
         run: |
           archive="release/ter0music-$VERSION-linux-x64.tar.gz"
-          if [ ! -f "$archive" ]; then
-            echo "::error::Expected Linux installer archive at $archive."
+          image="release/ter0music-$VERSION-linux-x64.AppImage"
+          if [ ! -s "$archive" ] || [ ! -s "$image" ]; then
+            echo "::error::Expected both $archive and $image."
             exit 1
           fi
 
@@ -183,6 +192,6 @@ jobs:
             flags+=(--prerelease)
           fi
 
-          gh release create "$GITHUB_REF_NAME" "$archive" --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" "$archive" "$image" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --title "zer0play Desktop $VERSION" "${flags[@]}"
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

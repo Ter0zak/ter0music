@@ -19,8 +19,7 @@ folder, with its own Java runtime and the audio engine).
   packages.py self-test
       Checks the layouts, names and versions, with no tools.
 
-The AppImage replaces itself when Octo updates (update/AppImageUpdate.kt):
-the app's updater takes Octo-<version>-linux-x64.AppImage from the release.
+The desktop release workflow publishes the AppImage alongside the installer archive.
 A pacman install updates with sudo pacman -U, as Settings > About says.
 """
 import argparse
@@ -41,6 +40,7 @@ APP_ID = "app.winters.octo"
 # The entry name the deb and rpm install and the app writes for itself
 # (system/LinkRegistration.kt); the media controls name it too.
 ENTRY = "octo-Octo.desktop"
+APPIMAGE_ENTRY = "ter0music-appimage.desktop"
 FLATPAK_ENTRY = HERE / "flatpak" / f"{APP_ID}.desktop"
 APPRUN = HERE / "appimage" / "AppRun"
 PKGBUILD = HERE / "pacman" / "PKGBUILD.in"
@@ -107,14 +107,18 @@ def pkgver(version: str) -> str:
 def appdir(image: Path, work: Path, version: str) -> Path:
     folder = work / "Octo.AppDir"
     shutil.copytree(image, folder / "usr", symlinks=True)
-    # The image comes from createDistributable, never the portable zip, but
-    # an AppImage updates itself, so it must never carry the portable mark.
+    # Remove the portable-zip marker from the bundled launcher.
     (folder / "usr" / "lib" / "app" / "octo-portable").unlink(missing_ok=True)
     shutil.copyfile(APPRUN, folder / "AppRun")
     (folder / "AppRun").chmod(0o755)
-    (folder / ENTRY).write_text(entry_for("Octo", "octo", [f"X-AppImage-Version={version}"]), encoding="utf-8", newline="\n")
-    shutil.copyfile(ICON, folder / "octo.png")
-    shutil.copyfile(ICON, folder / ".DirIcon")
+    entry = entry_for("ter0music", "ter0music", [f"X-AppImage-Version={version}"])
+    entry = entry.replace("Name=Octo\n", "Name=zer0play\n")
+    entry = entry.replace("audio/opus;", "audio/opus;audio/x-opus+ogg;")
+    entry = entry.replace("audio/wav;", "audio/wav;audio/x-wav;").replace("audio/aiff;", "audio/aiff;audio/x-aiff;")
+    (folder / APPIMAGE_ENTRY).write_text(entry, encoding="utf-8", newline="\n")
+    icon = image / "lib" / "ter0music.png"
+    shutil.copyfile(icon, folder / "ter0music.png")
+    shutil.copyfile(icon, folder / ".DirIcon")
     return folder
 
 
@@ -254,11 +258,11 @@ def self_test() -> None:
         assert refuses(lambda: appimagetool(impostor)), "a tool that isn't the pinned one never runs"
         (root / "work-appimage").mkdir()
         folder = appdir(image, root / "work-appimage", "1.13.0")
-        for name in ["AppRun", ENTRY, "octo.png", ".DirIcon", "usr/bin/ter0music", "usr/lib/ter0music.png"]:
+        for name in ["AppRun", APPIMAGE_ENTRY, "ter0music.png", ".DirIcon", "usr/bin/ter0music", "usr/lib/ter0music.png"]:
             assert (folder / name).is_file(), name
         assert not (folder / "usr/lib/app/octo-portable").exists(), "an AppImage must never look portable"
-        entry = (folder / ENTRY).read_text(encoding="utf-8")
-        assert "Exec=Octo %U" in entry and "Icon=octo\n" in entry and "X-AppImage-Version=1.13.0" in entry
+        entry = (folder / APPIMAGE_ENTRY).read_text(encoding="utf-8")
+        assert "Exec=ter0music %U" in entry and "Icon=ter0music\n" in entry and "X-AppImage-Version=1.13.0" in entry
         work = root / "work-pacman"
         work.mkdir()
         with tarfile.open(pacman_sources(image, work)) as tar:

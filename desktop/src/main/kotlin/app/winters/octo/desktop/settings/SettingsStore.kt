@@ -131,6 +131,7 @@ data class AppSettings(
     // Where each server's list of songs given another version was read to,
     // by server id, as "<seq> <epoch>" (see StreamVersionFeed).
     val versionCursors: Map<String, String> = emptyMap(),
+    val lastSeenDesktopVersion: String? = null,
 )
 
 // The Live radio page as the listener left it: what they typed in Where

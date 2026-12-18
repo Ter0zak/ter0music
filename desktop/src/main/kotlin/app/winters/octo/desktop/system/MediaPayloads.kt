@@ -126,7 +126,7 @@ object Mpris {
         "CanGoPrevious" to (now?.canPrevious == true),
         "CanPlay" to (now != null),
         "CanPause" to (now != null),
-        "CanSeek" to ((now?.durationMs ?: 0) > 0),
+        "CanSeek" to (now?.canSeek == true),
         "CanControl" to true,
     )
 
@@ -140,7 +140,7 @@ object Mpris {
         // app name), or the Flatpak's id.
         "DesktopEntry" to linuxDesktopId(),
         "SupportedUriSchemes" to listOf("file", "octo"),
-        "SupportedMimeTypes" to listOf("audio/mpeg", "audio/flac", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/wav", "audio/aiff"),
+        "SupportedMimeTypes" to AUDIO_TYPES,
         "CanSetFullscreen" to false,
         "Fullscreen" to false,
     )

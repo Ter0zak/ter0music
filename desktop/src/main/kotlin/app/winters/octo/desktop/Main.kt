@@ -217,7 +217,9 @@ fun main(args: Array<String>) {
     // The settings, or, while another program holds their file, a small
     // window of its own that waits for it: Octo never opens on its defaults
     // while the file is there. Closing that window quits.
-    val settings = when (val opening = SettingsStore.open(File(places.config, SettingsStore.FILE_NAME), SettingsStore.APP_WRITE_DELAY_MS)) {
+    val settingsFile = File(places.config, SettingsStore.FILE_NAME)
+    val freshInstall = !settingsFile.exists()
+    val settings = when (val opening = SettingsStore.open(settingsFile, SettingsStore.APP_WRITE_DELAY_MS)) {
         is SettingsOpen.Opened -> opening.store
         is SettingsOpen.Held -> waitForSettings(opening) ?: exitProcess(0)
     }
@@ -558,6 +560,9 @@ fun main(args: Array<String>) {
                         LocalAwtWindow provides window,
                     ) {
                         AudioDropZone(system::openFiles) { Shell(app, own, ::closeWindow) }
+                        LaunchedEffect(openingGone, system.windowVisible, windowState.isMinimized) {
+                            if (openingGone && system.windowVisible && !windowState.isMinimized) app.showWhatsNew(freshInstall)
+                        }
                     }
                 }
             }

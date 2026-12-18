@@ -137,6 +137,8 @@ fun ter0TrayMenu(entries: List<TrayEntry>, canRestart: Boolean): List<TrayLine> 
             TrayAction.Next -> listOf(TrayLine.Act(entry.label, "media-skip-forward", entry.enabled, entry.action))
             TrayAction.Previous -> listOf(TrayLine.Act(entry.label, "media-skip-backward", entry.enabled, entry.action))
             TrayAction.ShowWindow -> listOf(TrayLine.Act("Open ${Brand.NAME}", "window", entry.enabled, entry.action))
+            TrayAction.Favorite -> listOf(TrayLine.Act(entry.label, "emblem-favorite", entry.enabled, entry.action))
+            TrayAction.StartMix -> listOf(TrayLine.Act(entry.label, "media-playlist-shuffle", entry.enabled, entry.action))
             TrayAction.MiniPlayer -> listOf(TrayLine.Act(entry.label, "view-restore", entry.enabled, entry.action))
             TrayAction.Quit -> listOf(
                 TrayLine.Act("Restart", "view-refresh", canRestart, null),

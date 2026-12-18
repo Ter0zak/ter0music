@@ -351,7 +351,8 @@ fun AppState.addSongsToPlaylist(playlist: Playlist, songs: List<Song>) {
             client.updatePlaylist(playlist.id, songIdsToAdd = taken.map { it.id }, formPost = formPost, skipped = { skipped += it })
             // Songs the server could not keep (octoSkipped) are named once.
             val shownName = playlistLabel(playlist.name, monthlyYears(playlists.map { it.name }))
-            notice = if (skipped.isEmpty()) addedMessage(shownName, taken.size) else PlaylistFolderWords.SKIPPED_SONGS
+            if (skipped.isEmpty()) passingNotice(addedMessage(shownName, taken.size), showFor = 3_500)
+            else notice = PlaylistFolderWords.SKIPPED_SONGS
             refreshPlaylists()
         } catch (e: SubsonicException) {
             notice = "Couldn't add to the playlist: ${playlistFailure(e)}"
@@ -366,7 +367,7 @@ fun AppState.newPlaylistWith(name: String, songs: List<Song>, then: (String?) ->
         if (id != null) {
             usedPlaylist(id)
             val shownName = playlistLabel(name.trim(), monthlyYears(playlists.map { it.name }))
-            if (songs.isNotEmpty()) notice = addedMessage(shownName, songs.size)
+            if (songs.isNotEmpty()) passingNotice(addedMessage(shownName, songs.size), showFor = 3_500)
         }
         then(id)
     }

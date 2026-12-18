@@ -44,7 +44,10 @@ class MprisObjectTest {
     @Test
     fun seekingIsInMicroseconds() {
         mpris.Seek(-5_000_000)
-        assertEquals(SystemEvent.SeekBy(-5_000), heard.single())
+        assertTrue(heard.isEmpty())
+        mpris.update(now)
+        mpris.Seek(-5_000_000)
+        assertEquals(SystemEvent.SeekBy(-5_000, now.entryKey), heard.single())
     }
 
     @Test
@@ -54,7 +57,7 @@ class MprisObjectTest {
         mpris.SetPosition(DBusPath(Mpris.trackPath(now)), 300_000_000)
         assertTrue("another track, or past the end, is ignored", heard.isEmpty())
         mpris.SetPosition(DBusPath(Mpris.trackPath(now)), 90_000_000)
-        assertEquals(SystemEvent.SeekTo(90_000), heard.single())
+        assertEquals(SystemEvent.SeekTo(90_000, now.entryKey), heard.single())
     }
 
     @Test

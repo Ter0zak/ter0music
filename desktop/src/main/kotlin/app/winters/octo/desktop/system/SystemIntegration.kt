@@ -23,6 +23,11 @@ import androidx.compose.ui.window.isTraySupported
 import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.drawnStationPicture
 import app.winters.octo.desktop.liveSongCover
+import app.winters.octo.desktop.startRadio
+import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.sonicMix
+import app.winters.octo.playback.isRadio
+import app.winters.octo.subsonic.Song
 import androidx.compose.runtime.snapshotFlow
 import app.winters.octo.desktop.audio.CHECK_PLAY
 import app.winters.octo.desktop.settings.AppPlaces
@@ -95,6 +100,7 @@ class SystemIntegration(
         app.http,
         { app.connection?.client },
         File(places.cache, "now-playing"),
+        size = if (os == DesktopOs.Linux) 1200 else 600,
         images = { app.coverImages?.invoke() },
         drawn = { name, stream -> app.drawnStationPicture(name, stream) },
     )
@@ -113,7 +119,7 @@ class SystemIntegration(
 
     private val sleepWatch = if (os == DesktopOs.Linux) LinuxSleepWatch() else null
 
-    val trayAvailable: Boolean = !nativeHost && runCatching { isTraySupported }.getOrDefault(false)
+    private val awtTrayAvailable = !nativeHost && runCatching { isTraySupported }.getOrDefault(false)
     val trayState = TrayState()
     // The tray's icon, drawn from the vector at the size the tray asks for.
     val trayIcon: Painter? = OctoIconPainter(FlatShape)
@@ -124,7 +130,15 @@ class SystemIntegration(
     // Windows puts AWT's tray icons back itself when Explorer restarts and
     // the macOS menu bar stays, so both keep Compose's Tray, which also
     // shows their notices.
-    private val keptTray: ShownTray? = if (os == DesktopOs.Linux && trayAvailable) Ter0Tray.forLinux(::onTray, { if (windowVisible) hideWindow() else raise() }, { app.setVolume((app.player.state.value.volume + it).coerceIn(0f, 1f)) }, { Ter0Restart.restart(app, ::raise, quit) }) ?: AwtTray(::onTray) else null
+    private val keptTray: ShownTray? = if (os == DesktopOs.Linux && !nativeHost) {
+        Ter0Tray.forLinux(
+            ::onTray,
+            { if (windowVisible) hideWindow() else raise() },
+            { app.setVolume((app.player.state.value.volume + it).coerceIn(0f, 1f)) },
+            { Ter0Restart.restart(app, ::raise, quit) },
+        ) ?: if (awtTrayAvailable) AwtTray(::onTray) else null
+    } else null
+    val trayAvailable: Boolean = keptTray != null || awtTrayAvailable
     private val trayKeeper = keptTray?.let { tray -> TrayKeeper(tray, onGaveUp = ::trayGaveUp).also { keeper -> tray.listen(keeper::hear) } }
 
     // Whether Octo's icon is in the tray now, to bring a hidden window back from.
@@ -211,7 +225,9 @@ class SystemIntegration(
             app.scope.launch(Dispatchers.IO) {
                 when (os) {
                     DesktopOs.Windows -> registerLinksOnWindows(program)
-                    DesktopOs.Linux -> if (Brand.REGISTER_DESKTOP_ENTRY) registerWithLinuxDesktop(program, linuxApplicationsFolder()) else false
+                    DesktopOs.Linux -> if (Brand.REGISTER_DESKTOP_ENTRY || runningAppImage(program) != null) {
+                        registerWithLinuxDesktop(program, linuxApplicationsFolder(), makeDefault = Brand.REGISTER_DESKTOP_ENTRY)
+                    } else false
                     DesktopOs.Mac -> Unit
                 }
             }
@@ -421,9 +437,7 @@ class SystemIntegration(
             HotkeyAction.VolumeDown -> app.setVolume((player.state.value.volume - VOLUME_STEP).coerceAtLeast(0f))
             HotkeyAction.ShowHide -> if (windowVisible && windowInFront) putWindowAway() else raise()
             HotkeyAction.MiniPlayer -> toggleMiniPlayer()
-            HotkeyAction.Like -> player.state.value.current?.song?.let { song ->
-                if (!isOpenedFile(song.id) && !app.anyOutside(listOf(song))) app.setStarred(listOf(song), !app.isStarred(song))
-            }
+            HotkeyAction.Like -> favoriteCurrentTrack()
         }
     }
 
@@ -443,6 +457,15 @@ class SystemIntegration(
         if (!windowVisible && !miniPlayerOpen) raise()
     }
 
+    private fun Song.canSeedMix(): Boolean = app.connection != null && !isOpenedFile(id) && !isRadio(id)
+
+    private fun Song.canFavorite(): Boolean = canSeedMix() && !app.anyOutside(listOf(this))
+
+    private fun favoriteCurrentTrack() {
+        val song = app.player.state.value.current?.song?.takeIf { it.canFavorite() } ?: return
+        app.setStarred(listOf(song), !app.isStarred(song))
+    }
+
     fun onTray(action: TrayAction) {
         when (action) {
             TrayAction.PlayPause -> app.player.togglePlay()
@@ -450,6 +473,10 @@ class SystemIntegration(
             TrayAction.Previous -> app.player.previous()
             TrayAction.ShowWindow -> raise()
             TrayAction.MiniPlayer -> toggleMiniPlayer()
+            TrayAction.Favorite -> favoriteCurrentTrack()
+            TrayAction.StartMix -> app.player.state.value.current?.song?.takeIf { it.canSeedMix() }?.let { song ->
+                if (Sonic.offered) app.sonicMix(song) else app.startRadio(song)
+            } ?: Unit
             TrayAction.Quit -> quit()
         }
     }
@@ -494,7 +521,14 @@ class SystemIntegration(
             val kept = keptTray
             val keeper = trayKeeper
             if (kept != null && keeper != null) {
-                KeptTray(kept, keeper, icon, now, miniPlayerOpen, read.takeIf { !windowVisible })
+                val song = state.current?.song
+                val favoriteEnabled = song?.canFavorite() == true
+                KeptTray(
+                    kept, keeper, icon, now, miniPlayerOpen, read.takeIf { !windowVisible },
+                    favoriteEnabled = favoriteEnabled,
+                    starred = favoriteEnabled && song?.let(app::isStarred) == true,
+                    mixEnabled = song?.canSeedMix() == true,
+                )
             } else {
                 OctoTray(icon, trayState, now, miniPlayerOpen, ::onTray, read.takeIf { !windowVisible })
             }

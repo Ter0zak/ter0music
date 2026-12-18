@@ -750,7 +750,7 @@ fun ColumnScope.PlaylistChooser(app: AppState, songs: suspend () -> List<Song>, 
             Txt(it, OctoType.label, OctoColors.TextSecondary, Modifier.padding(start = Space.Xl, end = Space.Xl, top = Space.L - Space.Xxs, bottom = Space.Xxs).semantics { heading() })
         }
         group.items.forEach { playlist ->
-            val existingIds = app.playlistView(playlist.id)?.entry?.mapTo(HashSet()) { it.id }.orEmpty()
+            val existingIds = app.playlistMemberIds(playlist.id)
             val alreadyIn = targetIds.isNotEmpty() && targetIds.all { it in existingIds }
             MenuRow(
                 playlistLabel(playlist.name, years),

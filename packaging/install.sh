@@ -66,10 +66,11 @@ Type=Application
 Name=zer0play
 GenericName=Music Player
 Comment=Navidrome player
-Exec=env MALLOC_ARENA_MAX=2 $dest/bin/ter0music %U
+Exec=env MALLOC_ARENA_MAX=2 "$dest/bin/ter0music" %U
 Icon=ter0music
 Terminal=false
 Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/flac;audio/mp4;audio/aac;audio/ogg;audio/opus;audio/x-opus+ogg;audio/wav;audio/x-wav;audio/aiff;audio/x-aiff;
 StartupWMClass=ter0music
 DESKTOP
 

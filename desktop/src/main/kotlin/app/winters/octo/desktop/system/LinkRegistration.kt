@@ -21,7 +21,7 @@ fun installedProgram(
     if (separate) return null
     told?.takeIf(String::isNotBlank)?.let { return it }
     val name = running?.let { java.io.File(it).name.lowercase() } ?: return null
-    return running.takeIf { name == "octo.exe" || name == "octo" }
+    return running.takeIf { name == "octo.exe" || name == "octo" || name == Brand.ID }
 }
 
 // The command Windows runs for a link.
@@ -62,7 +62,7 @@ fun linuxDesktopEntry(program: String, icon: String = packageIcon(program)): Str
     return """
         [Desktop Entry]
         Type=Application
-        Name=Octo
+        Name=${Brand.SHOWN_NAME}
         Comment=A music player for Subsonic, Navidrome and Octo servers
         Exec="$program" %U
         Icon=$icon
@@ -106,14 +106,15 @@ fun registerWithLinuxDesktop(
         if (copied.isFailure) return false
         kept.path
     }
-    val entry = java.io.File(applications, LINUX_ENTRY)
+    val entryName = if (appImage == null) LINUX_ENTRY else APPIMAGE_ENTRY
+    val entry = java.io.File(applications, entryName)
     val text = linuxDesktopEntry(appImage?.file?.path ?: program, icon)
     if (entry.isFile && runCatching { entry.readText() }.getOrNull() == text) return true
     return runCatching {
         applications.mkdirs()
         entry.writeText(text)
         if (makeDefault) {
-            val process = ProcessBuilder("xdg-mime", "default", LINUX_ENTRY, "x-scheme-handler/octo").redirectErrorStream(true).start()
+            val process = ProcessBuilder("xdg-mime", "default", entryName, "x-scheme-handler/octo").redirectErrorStream(true).start()
             process.inputStream.readAllBytes()
             process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
         }
@@ -129,10 +130,14 @@ fun linuxApplicationsFolder(env: (String) -> String? = System::getenv, home: Str
 
 // The package's entry name, which the media controls announce too.
 private const val LINUX_ENTRY = Brand.ID + ".desktop"
+private const val APPIMAGE_ENTRY = Brand.ID + "-appimage.desktop"
 
 // The icon jpackage keeps beside the program: /opt/octo/bin/Octo has
 // /opt/octo/lib/Octo.png.
-private fun packageIcon(program: String): String = program.substringBeforeLast('/').substringBeforeLast('/') + "/lib/Octo.png"
+private fun packageIcon(program: String): String {
+    val launcher = java.io.File(program)
+    return java.io.File(launcher.parentFile?.parentFile, "lib/${launcher.name}.png").path
+}
 
 // The AppImage's icon, as kept in the user's own icons.
 private const val APP_ICON = "app.winters.octo.png"
@@ -145,7 +150,11 @@ fun inFlatpak(env: (String) -> String? = System::getenv): Boolean = !env("FLATPA
 // inside one, else the packages' entry. The media controls and notices name
 // it, so the desktop shows Octo's own name and icon beside them.
 fun linuxDesktopId(env: (String) -> String? = System::getenv): String =
-    env("FLATPAK_ID")?.takeIf(String::isNotBlank) ?: LINUX_ENTRY.removeSuffix(".desktop")
+    env("FLATPAK_ID")?.takeIf(String::isNotBlank)
+        ?: (if (runningAppImage(env = env) == null) LINUX_ENTRY else APPIMAGE_ENTRY).removeSuffix(".desktop")
 
 // The audio types the installers associate with Octo.
-private val AUDIO_TYPES = listOf("audio/mpeg", "audio/flac", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/wav", "audio/aiff")
+internal val AUDIO_TYPES = listOf(
+    "audio/mpeg", "audio/flac", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/x-opus+ogg",
+    "audio/wav", "audio/x-wav", "audio/aiff", "audio/x-aiff",
+)

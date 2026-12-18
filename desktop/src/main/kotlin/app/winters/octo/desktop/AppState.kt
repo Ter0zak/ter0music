@@ -133,6 +133,7 @@ import app.winters.octo.subsonic.playlistFolders
 import app.winters.octo.subsonic.FORM_POST_EXTENSION
 import app.winters.octo.subsonic.Playlist
 import app.winters.octo.subsonic.PlaylistAccess
+import app.winters.octo.subsonic.SubsonicClient
 import app.winters.octo.subsonic.access
 import app.winters.octo.subsonic.Song
 import app.winters.octo.subsonic.SubsonicException
@@ -144,6 +145,10 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
@@ -701,6 +706,17 @@ class AppState(
     // with the server it came from. See PlaylistActions.kt.
     internal val playlistViews = mutableStateMapOf<String, PlaylistView>()
     private val playlistViewOrder = ArrayDeque<String>()
+    private val playlistMembership = mutableStateMapOf<String, Set<String>>()
+    private var playlistRefresh: Job? = null
+
+    fun playlistMemberIds(id: String): Set<String> =
+        playlistMembership[id] ?: playlistView(id)?.entry?.mapTo(HashSet()) { it.id }.orEmpty()
+
+    private fun clearPlaylistMembership() {
+        playlistRefresh?.cancel()
+        playlistMembership.clear()
+        playlistsReadAt = 0
+    }
 
     // How many edits of each playlist are on their way to the server. A
     // fresh read is not shown until none are, so it cannot undo one.
@@ -1015,10 +1031,12 @@ class AppState(
         clearActiveRadioSession(cancelJob = true)
         together {
             show(connection, views)
+            playlists = emptyList()
             notice = note
             noticeDetail = null
             failedSongs.clear()
             failedOrder.clear()
+            clearPlaylistMembership()
             playlistViews.clear()
             playlistViewOrder.clear()
             playlistSaves.clear()
@@ -1304,6 +1322,7 @@ class AppState(
             fullPlayer = false
             failedSongs.clear()
             failedOrder.clear()
+            clearPlaylistMembership()
             playlistViews.clear()
             playlistViewOrder.clear()
             playlistSaves.clear()
@@ -1432,13 +1451,19 @@ class AppState(
         val client = connection?.client ?: return
         val home = home
         val folders = playlistFoldersOffered
-        scope.launch {
-            try {
-                playlists = client.playlists()
+        playlistRefresh?.cancel()
+        playlistRefresh = scope.launch {
+            val answer = try {
+                client.playlists()
+            } catch (_: SubsonicException) {
+                null
+            }
+            if (connection?.client !== client) return@launch
+            if (answer != null) {
+                playlists = answer
                 playlistsReadAt = System.currentTimeMillis()
-                home?.playlistsAnswered(playlists)
-            } catch (e: SubsonicException) {
-                // The sidebar keeps what it had.
+                home?.playlistsAnswered(answer)
+                launch { indexPlaylistMembership(client, answer) }
             }
             if (folders && LocalFolders.serves(this@AppState)) {
                 // ter0music: this app keeps them (LocalFolders).
@@ -1455,9 +1480,32 @@ class AppState(
         }
     }
 
+    // Keep membership independently of the bounded playlist page cache.
+    private suspend fun indexPlaylistMembership(client: SubsonicClient, answer: List<Playlist>) = coroutineScope {
+        val visible = answer.filterNot { it.octoImport }
+        val ids = visible.mapTo(HashSet()) { it.id }
+        (playlistMembership.keys - ids).forEach { playlistMembership.remove(it) }
+        for (batch in visible.chunked(4)) {
+            batch.map { playlist ->
+                async {
+                    try {
+                        val entries = client.playlist(playlist.id).entry
+                        ensureActive()
+                        if (connection?.client === client && playlists.any { it.id == playlist.id }) {
+                            playlistMembership[playlist.id] = entries.mapTo(HashSet()) { it.id }
+                        }
+                    } catch (_: SubsonicException) {
+                        // A transient failure can keep the last successful read.
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
     // Takes a playlist out of the sidebar's list at once.
     internal fun dropPlaylist(id: String) {
         playlists = playlists.filterNot { it.id == id }
+        playlistMembership.remove(id)
     }
 
     // When the sidebar's playlists were last read.
