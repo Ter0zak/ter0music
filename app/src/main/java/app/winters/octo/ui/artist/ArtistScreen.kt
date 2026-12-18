@@ -3,9 +3,11 @@ package app.winters.octo.ui.artist
 import app.winters.octo.ui.common.AudioMuseHeaderButton
 import app.winters.octo.ui.common.factsLine
 import android.util.Log
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -346,7 +351,7 @@ fun ArtistScreen(
     }
 
     Refreshable(onRefresh = vm::reloadExtras) {
-        ArtistGrid(grid) {
+        ArtistGrid(grid, edgeToEdge = artist != null) {
             // Across the whole screen, so the control line keeps the album
             // page's insets.
             artist?.let { a ->
@@ -360,6 +365,7 @@ fun ArtistScreen(
                                 songs(a.songCount),
                             ),
                         ),
+                        hero = true,
                         control = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FavouriteHeart(FavouriteKind.Artist, id)
@@ -544,7 +550,11 @@ private val ArtistRowGap = 18.dp
 
 // An artist page's grid: the header across the top, then albums in columns.
 @Composable
-fun ArtistGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) {
+fun ArtistGrid(
+    state: LazyGridState = rememberLazyGridState(),
+    edgeToEdge: Boolean = false,
+    content: LazyGridScope.() -> Unit,
+) {
     val padding = screenPadding(extraTop = DetailTopGap)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
@@ -553,7 +563,7 @@ fun ArtistGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGrid
         contentPadding = PaddingValues(
             start = GridSideMargin,
             end = GridSideMargin,
-            top = padding.calculateTopPadding(),
+            top = if (edgeToEdge) 0.dp else padding.calculateTopPadding(),
             bottom = padding.calculateBottomPadding(),
         ),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -605,7 +615,7 @@ private fun About(text: String) {
     }
 }
 
-// The top of an artist page: round picture, name, and what they have, then
+// The top of an artist page: picture, name, and what they have, then
 // one control line with `control` first and `actions` at the end.
 @Composable
 fun ArtistHeader(
@@ -614,10 +624,15 @@ fun ArtistHeader(
     details: String,
     control: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    hero: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Artwork(artwork, 160.dp, shape = ArtworkShape)
+            if (hero) {
+                ArtistHero(artwork)
+            } else {
+                Artwork(artwork, 160.dp, shape = ArtworkShape)
+            }
             Spacer(Modifier.height(16.dp))
             Text(name, style = OctoType.title, color = OctoColors.TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
             Text(
@@ -630,6 +645,26 @@ fun ArtistHeader(
         }
         if (control != null || actions != null) {
             HeaderControlLine(control, actions = actions, modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArtistHero(artwork: String?) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val height = (maxWidth * 0.85f).coerceAtMost(360.dp)
+        Box(Modifier.fillMaxWidth().height(height)) {
+            Artwork(artwork, height, Modifier.matchParentSize(), shape = RectangleShape, rim = false)
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.3f),
+                        0.35f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1f to Color.Black,
+                    ),
+                ),
+            )
         }
     }
 }

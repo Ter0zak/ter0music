@@ -43,6 +43,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -152,10 +153,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import coil3.compose.AsyncImage
 import app.winters.octo.catalog.isFind
-import app.winters.octo.design.AccentFill
 import app.winters.octo.design.artworkRim
-import app.winters.octo.design.GlassPopup
-import app.winters.octo.design.GlazeInset
 import app.winters.octo.design.GlazeClearFilm
 import app.winters.octo.design.GlowIcon
 import app.winters.octo.design.Glaze
@@ -170,8 +168,6 @@ import app.winters.octo.design.Spinner
 import app.winters.octo.design.elevation3
 import app.winters.octo.playback.AudioQuality
 import app.winters.octo.playback.NowPlaying
-import app.winters.octo.playback.SleepState
-import app.winters.octo.playback.sleepSummary
 import app.winters.octo.playback.speedLabel
 import app.winters.octo.radio.effectiveDiscoveryPercent
 import app.winters.octo.radio.radioDiscoveryLabel
@@ -197,7 +193,6 @@ import app.winters.octo.ui.common.LocalOwnedFinds
 import app.winters.octo.ui.common.LocalPressSpot
 import app.winters.octo.ui.common.LocalReduceMotion
 import app.winters.octo.ui.common.pressSpot
-import app.winters.octo.ui.common.rememberOpenedBeside
 import app.winters.octo.ui.menu.LocalSongMenu
 import app.winters.octo.ui.menu.SongMenuContext
 import app.winters.octo.ui.common.asClock
@@ -291,9 +286,6 @@ fun AnimatedVisibilityScope.PlayerOverlay(
     val tallPlay = rememberLoopPlay(open && !lyricsOpen)
     var showQueue by remember { mutableStateOf(false) }
     var showRadioMix by remember { mutableStateOf(false) }
-    // The sleep timer and the speed share one glass card: speed opens from
-    // the timer as its next page, or on its own from the speed mark.
-    var showTime by remember { mutableStateOf(false) }
     var showLyricsChooser by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
@@ -411,9 +403,6 @@ fun AnimatedVisibilityScope.PlayerOverlay(
                     onOpenMix,
                     onOpenQueue = { showQueue = true },
                     onOpenRadioMix = { showRadioMix = true },
-                    onOpenSleep = {
-                        showTime = true
-                    },
                     onChooseLyrics = { showLyricsChooser = true },
                 )
             }
@@ -442,15 +431,6 @@ fun AnimatedVisibilityScope.PlayerOverlay(
             onSaveDefault = model::saveRadioDefault,
             onDismiss = { showRadioMix = false },
         )
-        GlassPopup(
-            visible = showTime,
-            anchor = rememberOpenedBeside(showTime),
-            onDismiss = { showTime = false },
-            backdrop = backdrop,
-            title = "Sleep timer",
-        ) {
-            SleepPage(model, onDone = { showTime = false })
-        }
     }
 }
 
@@ -467,7 +447,6 @@ private fun AnimatedVisibilityScope.PlayerContent(
     onOpenMix: (String) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenRadioMix: () -> Unit,
-    onOpenSleep: () -> Unit,
     onChooseLyrics: () -> Unit,
 ) {
     val lyricsWanted by model.lyricsOpen.collectAsStateWithLifecycle()
@@ -483,7 +462,7 @@ private fun AnimatedVisibilityScope.PlayerContent(
         CompositionLocalProvider(LocalContentColor provides (topInk ?: LocalContentColor.current)) { TopLine(now, model, onClose, onOpenAlbum, onOpenPlaylist, onOpenMix) }
     }
     val controls: @Composable (Boolean) -> Unit = { roomy ->
-        with(player) { Controls(now, model, lyricsOpen, onClose, onOpenArtist, onOpenQueue, onOpenRadioMix, onOpenSleep, roomy) }
+        with(player) { Controls(now, model, onClose, onOpenArtist, onOpenQueue, onOpenRadioMix, roomy) }
     }
     val lyricsBar: @Composable () -> Unit = { LyricsBar(now, model, onChooseLyrics, onClose, Modifier.bleed(LyricsBarBleed)) }
     BoxWithConstraints(
@@ -505,13 +484,8 @@ private fun AnimatedVisibilityScope.PlayerContent(
                     TitleRow(now, model, onClose, onOpenArtist)
                     BarBlock(now, model)
                     Transport(now, model)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ActionButton(OctoIcons.Shuffle, "Shuffle", now.shuffle, model::toggleShuffle)
-                        ActionButton(OctoIcons.Repeat, "Repeat", now.repeatMode != Player.REPEAT_MODE_OFF, model::cycleRepeat)
-                        ActionButton(OctoIcons.Lyrics, "Lyrics", false, model::toggleLyrics)
-                        SleepCircle(model, onClick = onOpenSleep)
-                    }
-                    NowPlayingActions(now, onOpenQueue, onClose, onOpenArtist)
+                    PlaybackActionRow(now, model, onOpenQueue)
+                    NowPlayingRecommendations(now, onClose, onOpenArtist)
                 }
             }
         } else if (maxWidth > maxHeight) {
@@ -573,7 +547,7 @@ private fun AnimatedVisibilityScope.PlayerContent(
                     UprightPlayer(
                         now, model, calm, folded = lyricsOpen, shown = { shown },
                         header = header, artModifier = artModifier,
-                        onClose = onClose, onOpenArtist = onOpenArtist, onOpenQueue = onOpenQueue, onOpenRadioMix = onOpenRadioMix, onOpenSleep = onOpenSleep,
+                        onClose = onClose, onOpenArtist = onOpenArtist, onOpenQueue = onOpenQueue, onOpenRadioMix = onOpenRadioMix,
                     )
                 }
                 AnimatedVisibility(
@@ -824,12 +798,10 @@ private suspend fun settleSwipe(
 private fun AnimatedVisibilityScope.Controls(
     now: NowPlaying,
     model: PlayerViewModel,
-    lyricsOpen: Boolean,
     onClose: () -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenRadioMix: () -> Unit,
-    onOpenSleep: () -> Unit,
     roomy: Boolean,
 ) {
     val gap = if (roomy) 12.dp else 4.dp
@@ -844,7 +816,7 @@ private fun AnimatedVisibilityScope.Controls(
             Volume(model)
         }
         Spacer(Modifier.height(gap))
-        SwitchRow(now, model, lyricsOpen, onOpenQueue, onOpenRadioMix, onOpenSleep)
+        SwitchRow(now, model, onOpenQueue, onOpenRadioMix)
         Spacer(Modifier.height(gap))
     }
 }
@@ -867,7 +839,6 @@ private fun AnimatedVisibilityScope.UprightPlayer(
     onOpenArtist: (String) -> Unit,
     onOpenQueue: () -> Unit,
     onOpenRadioMix: () -> Unit,
-    onOpenSleep: () -> Unit,
 ) {
     val look = risesIn()
         .graphicsLayer { alpha = shown() }
@@ -881,7 +852,7 @@ private fun AnimatedVisibilityScope.UprightPlayer(
         Box(look) { BarBlock(now, model) }
         Box(look) { Transport(now, model) }
         Box(look) { Volume(model) }
-        Box(look) { SwitchRow(now, model, false, onOpenQueue, onOpenRadioMix, onOpenSleep) }
+        Box(look) { SwitchRow(now, model, onOpenQueue, onOpenRadioMix) }
     }
 }
 
@@ -997,7 +968,7 @@ private fun TitleRow(now: NowPlaying, model: PlayerViewModel, onClose: () -> Uni
 }
 
 @Composable
-private fun NowPlayingActions(now: NowPlaying, onQueue: () -> Unit, onClose: () -> Unit, onArtist: (String) -> Unit) {
+private fun PlaybackActionRow(now: NowPlaying, model: PlayerViewModel, onQueue: () -> Unit) {
     val trackId = now.trackId ?: return
     val menu = LocalSongMenu.current
     val sonic: SonicMixViewModel = hiltViewModel()
@@ -1011,11 +982,16 @@ private fun NowPlayingActions(now: NowPlaying, onQueue: () -> Unit, onClose: () 
                 modifier = Modifier.audioMuseGradientTint(),
             )
         }
-        IconButton(onClick = { open(SongPage.Info) }) { Icon(painterResource(OctoIcons.Info), "Song info") }
-        IconButton(onClick = { open(SongPage.Cast) }) { Icon(painterResource(OctoIcons.Cast), "Play on another device") }
+        ActionButton(OctoIcons.Lyrics, "Lyrics", false, model::toggleLyrics)
         IconButton(onClick = { open(SongPage.AddToPlaylist) }) { Icon(painterResource(OctoIcons.AddToLibrary), "Add to playlist") }
         IconButton(onClick = onQueue) { Icon(painterResource(OctoIcons.Queue), "Queue") }
     }
+}
+
+@Composable
+private fun NowPlayingRecommendations(now: NowPlaying, onClose: () -> Unit, onArtist: (String) -> Unit) {
+    val trackId = now.trackId ?: return
+    val sonic: SonicMixViewModel = hiltViewModel()
     val related by produceState(emptyList<ArtistEntity>(), trackId, now.artistId) {
         value = emptyList()
         value = sonic.relatedArtists(trackId, now.artistId)
@@ -1078,17 +1054,14 @@ private fun BarBlock(now: NowPlaying, model: PlayerViewModel) {
     }
 }
 
-// The row of switches under the controls. A station has no lyrics,
-// shuffle or repeat: its queue button lists the stations being surfed, and
-// the sleep timer stays.
+// Below the controls, live radio has a station list and a song has its
+// playback actions. A running song mix also shows its tuning control.
 @Composable
 private fun SwitchRow(
     now: NowPlaying,
     model: PlayerViewModel,
-    lyricsOpen: Boolean,
     onOpenQueue: () -> Unit,
     onOpenRadioMix: () -> Unit,
-    onOpenSleep: () -> Unit,
 ) {
     val live = now.live
     val activeRadio by model.activeRadio.collectAsStateWithLifecycle()
@@ -1109,54 +1082,16 @@ private fun SwitchRow(
                 onClick = onOpenRadioMix,
             )
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-        ) {
-            if (live != null) {
-                if (live.lineup.shows) {
-                    val sheet = LocalChoiceSheet.current
-                    ActionButton(
-                        icon = OctoIcons.Queue,
-                        description = "Stations",
-                        on = false,
-                        onClick = { sheet.show(stationList(live.lineup, model::playAt)) },
-                    )
-                }
-                SleepCircle(model, onClick = onOpenSleep)
-            } else {
-                ActionButton(
-                    icon = OctoIcons.Lyrics,
-                    description = "Lyrics",
-                    on = lyricsOpen,
-                    state = if (lyricsOpen) "Showing" else "Hidden",
-                    onClick = model::toggleLyrics,
-                )
-                ActionButton(
-                    icon = OctoIcons.Queue,
-                    description = "Up next",
-                    on = false,
-                    onClick = onOpenQueue,
-                )
-                SleepCircle(model, onClick = onOpenSleep)
-                ActionButton(
-                    icon = OctoIcons.Shuffle,
-                    description = "Shuffle",
-                    on = now.shuffle,
-                    onClick = model::toggleShuffle,
-                )
-                ActionButton(
-                    icon = if (now.repeatMode == Player.REPEAT_MODE_ONE) OctoIcons.RepeatOne else OctoIcons.Repeat,
-                    description = "Repeat",
-                    on = now.repeatMode != Player.REPEAT_MODE_OFF,
-                    state = when (now.repeatMode) {
-                        Player.REPEAT_MODE_ALL -> "All songs"
-                        Player.REPEAT_MODE_ONE -> "This song"
-                        else -> "Off"
-                    },
-                    onClick = model::cycleRepeat,
-                )
-            }
+        if (live == null) {
+            PlaybackActionRow(now, model, onOpenQueue)
+        } else if (live.lineup.shows) {
+            val sheet = LocalChoiceSheet.current
+            ActionButton(
+                icon = OctoIcons.Queue,
+                description = "Stations",
+                on = false,
+                onClick = { sheet.show(stationList(live.lineup, model::playAt)) },
+            )
         }
     }
 }
@@ -1447,7 +1382,11 @@ private fun Progress(now: NowPlaying, model: PlayerViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            now.quality?.let { QualityBadge(it, Modifier) }
+            val menu = LocalSongMenu.current
+            val openInfo = now.trackId?.let { id ->
+                { menu.open(id, SongMenuContext(fromPlayer = true), SongPage.Info) }
+            }
+            now.quality?.let { QualityBadge(it, Modifier, openInfo) }
         }
         Text(
             "-" + ((duration / 1000).toInt() - playedSeconds).coerceAtLeast(0).asClock(),
@@ -1461,9 +1400,9 @@ private fun Progress(now: NowPlaying, model: PlayerViewModel) {
 // What kind of file is playing, as a small glazed label: a waveform mark
 // and "LOSSLESS" or "HI-RES" for lossless files, or just the format, like
 // "OPUS". A tap shows everything, like "FLAC · 24-bit · 48 kHz", for a few
-// seconds.
+// seconds. A hold opens song info.
 @Composable
-private fun QualityBadge(quality: AudioQuality, modifier: Modifier) {
+private fun QualityBadge(quality: AudioQuality, modifier: Modifier, onOpenInfo: (() -> Unit)?) {
     val ink = when {
         quality.hiRes -> Color(0xFFFFD432)
         quality.lossless -> Color(0xFF33FFEE)
@@ -1479,8 +1418,15 @@ private fun QualityBadge(quality: AudioQuality, modifier: Modifier) {
     Glaze(
         modifier
             .height(24.dp)
-            .clickable(interactionSource = null, indication = null, role = Role.Button) { open = !open }
-            .clearAndSetSemantics { contentDescription = "${quality.label}, ${quality.full}" },
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onLongClickLabel = if (onOpenInfo != null) "Song info" else null,
+                onLongClick = onOpenInfo,
+                onClick = { open = !open },
+            )
+            .semantics { contentDescription = "${quality.label}, ${quality.full}" },
         backdrop = LocalHaze.current,
         film = GlazeClearFilm,
         picture = LocalGlassBackdrop.current,
@@ -1535,14 +1481,33 @@ private fun Transport(now: NowPlaying, model: PlayerViewModel) {
                 TransportButton(OctoIcons.Next, "Next station", 44.dp, model::next, nudge = 8.dp, enabled = lineup.hasNext)
             }
         } else {
-            TransportButton(OctoIcons.Previous, "Previous", 44.dp, model::previous, nudge = (-8).dp)
+            ActionButton(OctoIcons.Shuffle, "Shuffle", now.shuffle, model::toggleShuffle)
+            TransportButton(
+                OctoIcons.Previous, "Previous", 44.dp, model::previous,
+                nudge = (-8).dp, modifier = Modifier.weight(1f, fill = false),
+            )
             TransportButton(
                 if (now.isPlaying) OctoIcons.Pause else OctoIcons.Play,
                 if (now.isPlaying) "Pause" else "Play",
                 56.dp,
                 model::togglePlayPause,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            TransportButton(OctoIcons.Next, "Next", 44.dp, model::next, nudge = 8.dp)
+            TransportButton(
+                OctoIcons.Next, "Next", 44.dp, model::next,
+                nudge = 8.dp, modifier = Modifier.weight(1f, fill = false),
+            )
+            ActionButton(
+                icon = if (now.repeatMode == Player.REPEAT_MODE_ONE) OctoIcons.RepeatOne else OctoIcons.Repeat,
+                description = "Repeat",
+                on = now.repeatMode != Player.REPEAT_MODE_OFF,
+                state = when (now.repeatMode) {
+                    Player.REPEAT_MODE_ALL -> "All songs"
+                    Player.REPEAT_MODE_ONE -> "This song"
+                    else -> "Off"
+                },
+                onClick = model::cycleRepeat,
+            )
         }
     }
 }
@@ -1580,6 +1545,7 @@ private fun TransportButton(
     onClick: () -> Unit,
     nudge: Dp = 0.dp,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -1587,7 +1553,7 @@ private fun TransportButton(
     val shift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     Box(
-        Modifier
+        modifier
             .size(72.dp)
             .alpha(if (enabled) 1f else 0.3f)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button) {
@@ -1668,42 +1634,6 @@ private fun ActionButton(
             lit = on,
             modifier = Modifier.size(22.dp),
         )
-    }
-}
-
-@Composable
-private fun SleepCircle(model: PlayerViewModel, onClick: () -> Unit) {
-    val sleep by model.sleep.collectAsStateWithLifecycle()
-    val minutes = (sleep as? SleepState.Counting)?.let { ((it.remainingMs + 59_999) / 60_000).toInt() }
-    Box {
-        ActionButton(
-            icon = OctoIcons.SleepTimer,
-            description = "Sleep timer",
-            on = sleep != SleepState.Off,
-            state = when {
-                minutes != null -> "$minutes min left"
-                else -> sleepSummary(sleep)
-            },
-            onClick = onClick,
-        )
-        if (minutes != null) {
-            GlazeInset(
-                fill = AccentFill,
-                shape = CircleShape,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 6.dp, y = (-4).dp)
-                    .height(18.dp)
-                    .clearAndSetSemantics { },
-            ) {
-                Text(
-                    "$minutes",
-                    style = OctoType.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                )
-            }
-        }
     }
 }
 

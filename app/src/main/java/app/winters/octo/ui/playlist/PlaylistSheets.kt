@@ -600,8 +600,10 @@ fun PlaylistPickerPage(
         vm.add(playlist, source, newOnly, plan)
         onDone()
     }
-    val tap = { playlist: PlaylistSummary ->
-        if (start == null) {
+    val singleSong = (source as? AddSource.Ids)?.ids?.distinct()?.size == 1
+    val tap = tap@{ playlist: PlaylistSummary ->
+        if (checking != null) return@tap
+        if (start == null && !singleSong) {
             vm.addQuick(playlist, source)
             onDone()
         } else {
@@ -609,7 +611,11 @@ fun PlaylistPickerPage(
             scope.launch {
                 val (counts, plan) = vm.check(playlist, source)
                 checking = null
-                if (counts.asks) asking = Triple(playlist, counts, plan) else add(playlist, false, plan)
+                if (counts.asks) {
+                    asking = Triple(playlist, counts, plan)
+                } else {
+                    add(playlist, false, plan)
+                }
             }
         }
         Unit
