@@ -351,7 +351,6 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                         val seed = remember(ranked, tracks, Ter0Settings.skipTagged) { artistSonicSeed(ranked, tracks) }
                         if (seed != null) AudioMuseMixButton("AudioMuse Mix", { app.sonicMix(seed) })
                     }
-                    HeaderIcon(OctoIcons.Radio, "Start radio", { app.startArtistRadio(id, name) })
                     if (!settings.libraryOnly && app.connection != null && besideName) {
                         TextAction(
                             "Discovery radio",

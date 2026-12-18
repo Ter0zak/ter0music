@@ -26,20 +26,20 @@ import app.winters.octo.subsonic.Song
 // own ("QWER · 4th Mini Album 'CEREMONY'"). Octo showed the artist only, with
 // the album reached through the title. Both shorten to fit, the album first.
 @Composable
-fun ArtistAlbumLine(app: AppState, song: Song, stacked: Boolean = false) {
+fun ArtistAlbumLine(app: AppState, song: Song, stacked: Boolean = false, menuModifier: Modifier = Modifier) {
     val artist = song.displayArtist ?: song.artist.orEmpty()
     val album = song.album?.takeIf(String::isNotBlank)
     // In the strip, the album has a line of its own, under the artist.
     if (stacked) {
-        Link(artist, song.artistId, Modifier, "open the artist") { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
-        if (album != null) Link(album, song.albumId, Modifier, "open the album") { app.navigator.go(Page.Album(it)) }
+        Link(artist, song.artistId, menuModifier, "open the artist") { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
+        if (album != null) Link(album, song.albumId, menuModifier, "open the album") { app.navigator.go(Page.Album(it)) }
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
-        Link(artist, song.artistId, Modifier.weight(1f, fill = false), "open the artist") { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
+        Link(artist, song.artistId, menuModifier.weight(1f, fill = false), "open the artist") { app.navigator.go(Page.Artist(it, song.artist.orEmpty())) }
         if (album != null) {
             Txt("·", DesktopType.table, OctoColors.TextMuted)
-            Link(album, song.albumId, Modifier.weight(1f, fill = false), "open the album") { app.navigator.go(Page.Album(it)) }
+            Link(album, song.albumId, menuModifier.weight(1f, fill = false), "open the album") { app.navigator.go(Page.Album(it)) }
         }
     }
 }

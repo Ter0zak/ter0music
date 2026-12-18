@@ -279,7 +279,7 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, comp
                         },
                     )
                 }
-                ArtistAlbumLine(app, song, stacked)
+                ArtistAlbumLine(app, song, stacked, menuModifier = songMenuTarget(app, song))
             }
         }
         // A song found online can't be a favorite; its "+" adds it to the
@@ -297,45 +297,18 @@ internal fun SongZone(app: AppState, song: Song?, stacked: Boolean = false, comp
             val target = if (landed != null && isOutside(app, song)) song.copy(id = landed) else song
             val starred = app.isStarred(target)
             val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
-            val heartIconSize = if (compact) IconSize.Toolbar else IconSize.Prominent
-            if (compact) {
-                IconAction(
-                    if (starred) OctoIcons.Liked else OctoIcons.Like,
-                    if (starred) "Remove from favorites" else "Add to favorites",
-                    { app.setStarred(listOf(target), !starred) },
-                    size = ControlHeight.M,
-                    iconSize = heartIconSize,
-                    active = heartLit,
-                    tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
-                )
-                if (Sonic.offered) {
-                    AudioMuseMixButton("Sonic Mix", { app.sonicMix(song) }, size = ControlHeight.M, iconSize = IconSize.Transport)
-                }
-            } else {
-                Column(
-                    modifier = Modifier.padding(start = Space.Xs),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.Xxs),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.S),
-                    ) {
-                        IconAction(
-                            if (starred) OctoIcons.Liked else OctoIcons.Like,
-                            if (starred) "Remove from favorites" else "Add to favorites",
-                            { app.setStarred(listOf(target), !starred) },
-                            size = ControlHeight.M,
-                            iconSize = heartIconSize,
-                            active = heartLit,
-                            tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
-                        )
-                        if (Sonic.offered) {
-                            AudioMuseMixButton("Sonic Mix", { app.sonicMix(song) }, size = ControlHeight.M, iconSize = IconSize.Prominent)
-                        }
-                    }
-                    RatingStars(app, target, app.ratingOf(target))
-                }
+            if (!compact) RatingStars(app, target, app.ratingOf(target))
+            IconAction(
+                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                if (starred) "Remove from favorites" else "Add to favorites",
+                { app.setStarred(listOf(target), !starred) },
+                size = ControlHeight.M,
+                iconSize = IconSize.Toolbar,
+                active = heartLit,
+                tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else OctoColors.TextPrimary,
+            )
+            if (Sonic.offered) {
+                AudioMuseMixButton("Sonic Mix", { app.sonicMix(song) }, size = ControlHeight.M, iconSize = IconSize.Prominent)
             }
         }
     }

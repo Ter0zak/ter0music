@@ -348,16 +348,30 @@ fun Shell(app: AppState, frame: Frame?, onClose: () -> Unit) {
             // Notices live at the top shell layer so they stay visible above
             // the full player, sign-in page, and pop-ups, and clear the
             // downloads pill whenever narrow windows stack it above the bar.
-            app.notice?.let {
-                OverArt(enabled = overArt) {
-                    Notice(
-                        it, app.noticeDetail, app.actionFor(it), activeBackdrop,
-                        onHover = { over -> app.noticeHovered = over },
-                        onClose = { app.notice = null; app.noticeDetail = null; app.noticeHovered = false },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = PageSide, end = PageSide, bottom = noticeBottom),
-                    )
+            var lastNotice by remember { mutableStateOf<String?>(null) }
+            var lastNoticeDetail by remember { mutableStateOf<String?>(null) }
+            var lastNoticeAction by remember { mutableStateOf<app.winters.octo.desktop.NoticeAction?>(null) }
+            app.notice?.let { current ->
+                lastNotice = current
+                lastNoticeDetail = app.noticeDetail
+                lastNoticeAction = app.actionFor(current)
+            }
+            AnimatedVisibility(
+                visible = app.notice != null,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(280)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = PageSide, end = PageSide, bottom = noticeBottom),
+            ) {
+                lastNotice?.let { text ->
+                    OverArt(enabled = overArt) {
+                        Notice(
+                            text, lastNoticeDetail, lastNoticeAction, activeBackdrop,
+                            onHover = { over -> app.noticeHovered = over },
+                            onClose = { app.notice = null; app.noticeDetail = null; app.noticeHovered = false },
+                        )
+                    }
                 }
             }
             OverArt(enabled = overArt) { DragLabel(drag) }
