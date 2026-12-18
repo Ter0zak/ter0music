@@ -90,6 +90,8 @@ class OfflineViewModel @Inject constructor(
     fun setWifiOnly(on: Boolean) = change { setWifiOnly(on) }
     fun setStreamOnWifi(on: Boolean) = change { setStreamOnWifi(on) }
     fun setKeepLiked(on: Boolean) = change { setKeepLiked(on) }
+    fun setKeepFavoriteAlbums(on: Boolean) = change { setKeepFavoriteAlbums(on) }
+    fun setKeepFavoriteArtists(on: Boolean) = change { setKeepFavoriteArtists(on) }
     fun setDownloadFormat(format: DownloadFormat) = change { setDownloadFormat(format) }
 
     fun clearCache() {
@@ -198,10 +200,22 @@ fun StreamingPage(
                 onChange = offline::setWifiOnly,
             )
             SwitchRow(
-                SettingsIndex.KeepLiked,
+                SettingsIndex.FavoriteSongs,
                 checked = kept.keepLiked,
                 onChange = offline::setKeepLiked,
-                helper = "Liked songs from your server, kept in step with your likes.",
+                helper = SettingsIndex.FavoriteSongs.summary,
+            )
+            SwitchRow(
+                SettingsIndex.FavoriteAlbums,
+                checked = kept.keepFavoriteAlbums,
+                onChange = offline::setKeepFavoriteAlbums,
+                helper = SettingsIndex.FavoriteAlbums.summary,
+            )
+            SwitchRow(
+                SettingsIndex.FavoriteArtists,
+                checked = kept.keepFavoriteArtists,
+                onChange = offline::setKeepFavoriteArtists,
+                helper = SettingsIndex.FavoriteArtists.summary,
             )
             SwitchRow(
                 SettingsIndex.StreamOnWifi,

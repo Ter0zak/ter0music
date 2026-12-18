@@ -30,7 +30,7 @@ class OfflineWordsTest {
         assertEquals("Downloading, 42%", downloadDetail(row(DownloadStatus.Downloading, setOf(Reasons.MANUAL), progress = 0.42f), names))
         assertEquals("3.0 MB", downloadDetail(row(DownloadStatus.Done, setOf(Reasons.MANUAL), size = 3L shl 20), names))
         assertEquals("3.0 MB · Kept with Gym", downloadDetail(row(DownloadStatus.Done, setOf(Reasons.playlist("gym")), size = 3L shl 20), names))
-        assertEquals("Kept with Liked songs", keptBy(setOf(Reasons.LIKED, Reasons.playlist("gym")), names))
+        assertEquals("Kept with favorite songs", keptBy(setOf(Reasons.LIKED, Reasons.playlist("gym")), names))
         assertEquals("Kept with a playlist", keptBy(setOf(Reasons.playlist("gone")), names))
         assertNull(keptBy(setOf(Reasons.MANUAL, Reasons.LIKED), names))
     }

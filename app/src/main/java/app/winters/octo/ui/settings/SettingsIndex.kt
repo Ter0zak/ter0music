@@ -478,8 +478,16 @@ object SettingsIndex {
         "wifi_only", SettingsPage.Streaming, "Download on Wi-Fi only", "Downloads wait for Wi-Fi",
         listOf("mobile data", "cellular"), section = "Downloads",
     )
-    val KeepLiked = add(
-        "keep_liked", SettingsPage.Streaming, "Keep Liked songs downloaded", "Liked songs follow your likes offline",
+    val FavoriteSongs = add(
+        "keep_liked", SettingsPage.Streaming, "Favorite songs", "Automatically download songs you favorite",
+        listOf("offline", "likes", "auto download"), section = "Downloads",
+    )
+    val FavoriteAlbums = add(
+        "keep_favorite_albums", SettingsPage.Streaming, "Favorite albums", "Automatically download every song from albums you favorite",
+        listOf("offline", "likes", "auto download"), section = "Downloads",
+    )
+    val FavoriteArtists = add(
+        "keep_favorite_artists", SettingsPage.Streaming, "Favorite artists", "Automatically download library songs by artists you favorite",
         listOf("offline", "likes", "auto download"), section = "Downloads",
     )
     val StreamOnWifi = add(

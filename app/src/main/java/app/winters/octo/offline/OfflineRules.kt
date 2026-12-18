@@ -33,7 +33,7 @@ private const val DOWNLOAD_WRITE = "download page"
 private const val AFTER_SYNC_WRITE = "after-sync page"
 
 // Which stream of the rules walk just read a page.
-enum class RulesStream { Held, Liked, Playlist }
+enum class RulesStream { Held, Liked, Playlist, FavoriteAlbum, FavoriteArtist }
 
 // Points a test can stop the walks here at. Each does nothing in the app.
 internal open class RulesHooks {
@@ -62,14 +62,13 @@ internal open class RulesHooks {
     open suspend fun downloadLocked() {}
 }
 
-// The download table walked a page at a time: the rules (Liked songs, and
-// the playlists kept downloaded) brought in step with what is kept, an
-// album's or a playlist's songs downloaded, downloads looked over after a
-// sync, and downloads let go of. No step reads more than a page of any
+// The download table walked a page at a time: favorite and playlist rules
+// reconciled, manual album and playlist downloads queued, and downloads
+// refreshed after a sync or removed. No step reads more than a page of any
 // table at once.
 //
 // The rules walk reads its streams (the songs the server in use's
-// downloads hold, the liked songs, each kept playlist's songs) with no
+// downloads hold, the songs each favorite or playlist rule wants) with no
 // lock, each in song id order, and merges them by id in the database's own
 // order. A song whose downloads today's rule would change joins a page.
 // Each page is written in one transaction, under a shared hold of the
@@ -130,22 +129,24 @@ internal class OfflineRules(
     // finished downloads under the same keys that new ones replaced.
     private class Added(val heldBack: Boolean, val replaced: List<DownloadEntity>)
 
-    // Brings the server in use's downloads in step with the rules: Liked
-    // songs while `keepLiked`, and the songs of each playlist in
-    // `playlists`. New downloads never come from `refused`. A save part way
+    // Brings the server in use's downloads in step with the rules.
+    // New downloads never come from `refused`. A save part way
     // shows a song's copy moved before its like, so every walk waits for no
     // save to be part way, and one that a save began or ended across runs
     // again; the last holds the merge lock for its whole walk and goes
     // again only when it found a save part way as it entered.
-    suspend fun walk(keepLiked: Boolean, playlists: Set<String>, refused: String?) {
+    suspend fun walk(keepLiked: Boolean, playlists: Set<String>, refused: String?) =
+        walk(OfflineRulePrefs(keepLiked, playlists, keepFavoriteAlbums = false, keepFavoriteArtists = false), refused)
+
+    suspend fun walk(prefs: OfflineRulePrefs, refused: String?) {
         repeat(FREE_WALKS) {
             merge.awaitWhole()
             val before = merge.wholeStamp()
-            if (walkOnce(it + 1, keepLiked, playlists, refused) && merge.wholeStamp() == before) return
+            if (walkOnce(it + 1, prefs, refused) && merge.wholeStamp() == before) return
         }
         while (true) {
             merge.awaitWhole()
-            val done = merge.betweenRebuilds(HoldKind.Walk) { merge.whole && walkOnce(FREE_WALKS + 1, keepLiked, playlists, refused) }
+            val done = merge.betweenRebuilds(HoldKind.Walk) { merge.whole && walkOnce(FREE_WALKS + 1, prefs, refused) }
             if (done) return
         }
     }
@@ -153,14 +154,14 @@ internal class OfflineRules(
     // One walk from its opening. Answers false when a swap since the
     // opening stopped it. The item sets it pinned are let go of at its end,
     // however it ends.
-    private suspend fun walkOnce(attempt: Int, keepLiked: Boolean, playlists: Set<String>, refused: String?): Boolean {
+    private suspend fun walkOnce(attempt: Int, prefs: OfflineRulePrefs, refused: String?): Boolean {
         val owner = owners.walk()
         val pinned = ArrayList<String>()
         try {
             val source = serverInUse()
-            val opening = open(owner, playlists, pinned)
+            val opening = open(owner, prefs.keptPlaylists, pinned)
             hooks.opened(attempt)
-            return walkFrom(opening, source, keepLiked, refused)
+            return walkFrom(opening, source, prefs, refused)
         } finally {
             if (pinned.isNotEmpty()) withContext(NonCancellable) { pinned.forEach { releasePin(owner, it) } }
         }
@@ -190,31 +191,34 @@ internal class OfflineRules(
     // Merges the streams by song id, smallest first in the database's
     // order, gathering the songs today's rule would change into pages.
     // Holds one page of each stream and one page of songs.
-    private suspend fun walkFrom(opening: Opening, source: String?, keepLiked: Boolean, refused: String?): Boolean {
+    private suspend fun walkFrom(opening: Opening, source: String?, prefs: OfflineRulePrefs, refused: String?): Boolean {
         val held = Paged<HeldSong>(page) { last ->
             if (source == null) emptyList() else dao.heldPage(source, last?.trackId ?: "", page).also { hooks.read(RulesStream.Held) }
         }
-        val liked = if (!keepLiked) null else Paged<String>(page) { last -> dao.likedPage(last ?: "", page).also { hooks.read(RulesStream.Liked) } }
-        val sets = opening.sets.map { set ->
-            Reasons.playlist(set.id) to Paged<String>(page) { last ->
-                dao.setSongPage(set.id, set.itemSet, last ?: "", page).also { hooks.read(RulesStream.Playlist) }
+        val streams = buildList {
+            if (prefs.keepLiked) add(Reasons.LIKED to ruleStream(RulesStream.Liked, dao::likedPage))
+            if (prefs.keepFavoriteAlbums) {
+                add(Reasons.FAVORITE_ALBUM to ruleStream(RulesStream.FavoriteAlbum, dao::favoriteAlbumSongPage))
+            }
+            if (prefs.keepFavoriteArtists) {
+                add(Reasons.FAVORITE_ARTIST to ruleStream(RulesStream.FavoriteArtist, dao::favoriteArtistSongPage))
+            }
+            for (set in opening.sets) {
+                add(Reasons.playlist(set.id) to ruleStream(RulesStream.Playlist) { after, limit ->
+                    dao.setSongPage(set.id, set.itemSet, after, limit)
+                })
             }
         }
         val songs = ArrayList<RuleSong>(page)
         var pages = 0
         while (true) {
-            val heads = ArrayList<String>(sets.size + 2)
+            val heads = ArrayList<String>(streams.size + 1)
             held.peek()?.let { heads += it.trackId }
-            liked?.peek()?.let { heads += it }
-            for ((_, stream) in sets) stream.peek()?.let { heads += it }
+            for ((_, stream) in streams) stream.peek()?.let { heads += it }
             val id = heads.minWithOrNull(SqlOrder::text) ?: break
             val reasons = if (held.peek()?.trackId == id) Reasons.parse(held.take().reasons) else null
             val wanted = HashSet<String>()
-            if (liked != null && liked.peek() == id) {
-                liked.take()
-                wanted += Reasons.LIKED
-            }
-            for ((reason, stream) in sets) {
+            for ((reason, stream) in streams) {
                 if (stream.peek() == id) {
                     stream.take()
                     wanted += reason
@@ -228,6 +232,9 @@ internal class OfflineRules(
         }
         return songs.isEmpty() || write(++pages, songs, opening.baseline, source, refused)
     }
+
+    private fun ruleStream(kind: RulesStream, read: suspend (String, Int) -> List<String>) =
+        Paged<String>(page) { last -> read(last ?: "", page).also { hooks.read(kind) } }
 
     // Whether today's rule (planDownloads) does anything with one song,
     // taking it as one that can be downloaded: a page asks that of the

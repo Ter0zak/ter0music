@@ -47,6 +47,15 @@ data class OfflinePrefs(
     val keepLiked: Boolean = false,
     // Playlists whose songs are kept downloaded, by id.
     val keptPlaylists: Set<String> = emptySet(),
+    val keepFavoriteAlbums: Boolean = false,
+    val keepFavoriteArtists: Boolean = false,
+)
+
+internal data class OfflineRulePrefs(
+    val keepLiked: Boolean,
+    val keptPlaylists: Set<String>,
+    val keepFavoriteAlbums: Boolean,
+    val keepFavoriteArtists: Boolean,
 )
 
 private val Context.offlinePrefs by preferencesDataStore("offline")
@@ -57,7 +66,10 @@ private val DOWNLOAD_QUALITY = stringPreferencesKey("download_quality")
 private val DOWNLOAD_FORMAT = stringPreferencesKey("download_format")
 private val WIFI_ONLY = booleanPreferencesKey("wifi_only")
 private val STREAM_ON_WIFI = booleanPreferencesKey("stream_on_wifi")
+// Favorite songs uses the original key so existing choices carry over.
 private val KEEP_LIKED = booleanPreferencesKey("keep_liked")
+private val KEEP_FAVORITE_ALBUMS = booleanPreferencesKey("keep_favorite_albums")
+private val KEEP_FAVORITE_ARTISTS = booleanPreferencesKey("keep_favorite_artists")
 private val KEPT_PLAYLISTS = stringSetPreferencesKey("kept_playlists")
 
 private inline fun <reified T : Enum<T>> choice(name: String?, default: T): T =
@@ -66,6 +78,10 @@ private inline fun <reified T : Enum<T>> choice(name: String?, default: T): T =
 @Singleton
 class OfflineSettings @Inject constructor(@ApplicationContext private val context: Context) {
     val prefs: Flow<OfflinePrefs> = context.offlinePrefs.data.map(::offlinePrefsOf).distinctUntilChanged()
+
+    internal val rules = prefs.map {
+        OfflineRulePrefs(it.keepLiked, it.keptPlaylists, it.keepFavoriteAlbums, it.keepFavoriteArtists)
+    }.distinctUntilChanged()
 
     suspend fun setCacheSize(size: CacheSize) {
         context.offlinePrefs.edit { it[CACHE_SIZE] = size.name }
@@ -99,6 +115,14 @@ class OfflineSettings @Inject constructor(@ApplicationContext private val contex
         context.offlinePrefs.edit { it[KEEP_LIKED] = on }
     }
 
+    suspend fun setKeepFavoriteAlbums(on: Boolean) {
+        context.offlinePrefs.edit { it[KEEP_FAVORITE_ALBUMS] = on }
+    }
+
+    suspend fun setKeepFavoriteArtists(on: Boolean) {
+        context.offlinePrefs.edit { it[KEEP_FAVORITE_ARTISTS] = on }
+    }
+
     suspend fun setPlaylistKept(id: String, kept: Boolean) {
         context.offlinePrefs.edit { p ->
             val now = p[KEPT_PLAYLISTS].orEmpty()
@@ -110,6 +134,8 @@ class OfflineSettings @Inject constructor(@ApplicationContext private val contex
     suspend fun clearRules() {
         context.offlinePrefs.edit { p ->
             p[KEEP_LIKED] = false
+            p[KEEP_FAVORITE_ALBUMS] = false
+            p[KEEP_FAVORITE_ARTISTS] = false
             p[KEPT_PLAYLISTS] = emptySet()
         }
     }
@@ -126,6 +152,8 @@ class OfflineSettings @Inject constructor(@ApplicationContext private val contex
             p[WIFI_ONLY] = prefs.wifiOnly
             p[STREAM_ON_WIFI] = prefs.streamOnWifi
             p[KEEP_LIKED] = prefs.keepLiked
+            p[KEEP_FAVORITE_ALBUMS] = prefs.keepFavoriteAlbums
+            p[KEEP_FAVORITE_ARTISTS] = prefs.keepFavoriteArtists
             p[KEPT_PLAYLISTS] = p[KEPT_PLAYLISTS].orEmpty() + prefs.keptPlaylists
         }
     }
@@ -145,5 +173,7 @@ internal fun offlinePrefsOf(stored: Preferences): OfflinePrefs {
         streamOnWifi = stored[STREAM_ON_WIFI] ?: defaults.streamOnWifi,
         keepLiked = stored[KEEP_LIKED] ?: defaults.keepLiked,
         keptPlaylists = stored[KEPT_PLAYLISTS] ?: defaults.keptPlaylists,
+        keepFavoriteAlbums = stored[KEEP_FAVORITE_ALBUMS] ?: defaults.keepFavoriteAlbums,
+        keepFavoriteArtists = stored[KEEP_FAVORITE_ARTISTS] ?: defaults.keepFavoriteArtists,
     )
 }

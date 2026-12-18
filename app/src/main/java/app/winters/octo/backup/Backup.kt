@@ -128,6 +128,8 @@ data class OfflineBackup(
     val streamOnWifi: Boolean = offlineDefaults.streamOnWifi,
     val keepLiked: Boolean = offlineDefaults.keepLiked,
     val keptPlaylists: List<String> = emptyList(),
+    val keepFavoriteAlbums: Boolean = offlineDefaults.keepFavoriteAlbums,
+    val keepFavoriteArtists: Boolean = offlineDefaults.keepFavoriteArtists,
 ) {
     // The settings as the app keeps them, with the kept playlists by id.
     fun toPrefs(keptPlaylistIds: Set<String> = emptySet()) = OfflinePrefs(
@@ -140,6 +142,8 @@ data class OfflineBackup(
         streamOnWifi = streamOnWifi,
         keepLiked = keepLiked,
         keptPlaylists = keptPlaylistIds,
+        keepFavoriteAlbums = keepFavoriteAlbums,
+        keepFavoriteArtists = keepFavoriteArtists,
     )
 }
 
@@ -155,6 +159,8 @@ fun OfflinePrefs.toBackup(playlistNames: Map<String, String>) = OfflineBackup(
     streamOnWifi = streamOnWifi,
     keepLiked = keepLiked,
     keptPlaylists = keptPlaylists.mapNotNull(playlistNames::get).sorted(),
+    keepFavoriteAlbums = keepFavoriteAlbums,
+    keepFavoriteArtists = keepFavoriteArtists,
 )
 
 // The ListenBrainz choices. Who was connected, and how, is never in a

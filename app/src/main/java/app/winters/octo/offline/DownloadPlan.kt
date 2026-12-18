@@ -1,11 +1,13 @@
 package app.winters.octo.offline
 
-// Why a download is kept: asked for by hand, a liked song while Liked songs
-// are kept, or a song of a playlist that is kept. Saved in one column,
-// comma separated; playlist ids never hold a comma.
+// Why a download is kept: asked for by hand or wanted by a favorite or
+// playlist rule. Saved in one column, comma separated; playlist ids never
+// hold a comma.
 object Reasons {
     const val MANUAL = "manual"
     const val LIKED = "liked"
+    const val FAVORITE_ALBUM = "favorite_album"
+    const val FAVORITE_ARTIST = "favorite_artist"
     private const val PLAYLIST = "playlist:"
 
     fun playlist(id: String) = "$PLAYLIST$id"

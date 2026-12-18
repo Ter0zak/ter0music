@@ -7,6 +7,8 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import app.winters.octo.catalog.FAVOURITE_ALBUM_IDS_SQL
+import app.winters.octo.catalog.FAVOURITE_ARTIST_IDS_SQL
 import app.winters.octo.catalog.SourceTrackEntity
 import app.winters.octo.catalog.sortKey
 import app.winters.octo.ui.paging.Utf16Key
@@ -327,6 +329,22 @@ interface DownloadDao {
     // Liked songs by library id, a page at a time.
     @Query(LIKED_PAGE_SQL)
     suspend fun likedPage(after: String, limit: Int): List<String>
+
+    @Query(
+        """
+        SELECT id FROM track WHERE id > :after AND albumId IN ($FAVOURITE_ALBUM_IDS_SQL)
+        ORDER BY id LIMIT :limit
+        """,
+    )
+    suspend fun favoriteAlbumSongPage(after: String, limit: Int): List<String>
+
+    @Query(
+        """
+        SELECT id FROM track WHERE id > :after AND artistId IN ($FAVOURITE_ARTIST_IDS_SQL)
+        ORDER BY id LIMIT :limit
+        """,
+    )
+    suspend fun favoriteArtistSongPage(after: String, limit: Int): List<String>
 
     // The songs of one playlist's item set, a page at a time.
     @Query(SET_SONG_PAGE_SQL)

@@ -236,7 +236,9 @@ fun downloadDetail(row: DownloadRow, playlistNames: Map<String, String>): String
 // Which rule keeps a download that was not asked for by hand, if one does.
 fun keptBy(reasons: Set<String>, playlistNames: Map<String, String>): String? {
     if (Reasons.MANUAL in reasons) return null
-    if (Reasons.LIKED in reasons) return "Kept with Liked songs"
+    if (Reasons.LIKED in reasons) return "Kept with favorite songs"
+    if (Reasons.FAVORITE_ALBUM in reasons) return "Kept with favorite albums"
+    if (Reasons.FAVORITE_ARTIST in reasons) return "Kept with favorite artists"
     val playlist = reasons.firstNotNullOfOrNull { Reasons.playlistOf(it) } ?: return null
     return playlistNames[playlist]?.let { "Kept with $it" } ?: "Kept with a playlist"
 }

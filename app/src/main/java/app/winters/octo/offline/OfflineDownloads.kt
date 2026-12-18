@@ -341,8 +341,10 @@ class OfflineDownloads @Inject constructor(
         scope.launch {
             bypassCache.clearAll()
             invalidatedPaths.clear()
-            settings.clearRules()
-            rules.removeAll()
+            walks.withLock {
+                settings.clearRules()
+                rules.removeAll()
+            }
         }
     }
 
@@ -379,8 +381,7 @@ class OfflineDownloads @Inject constructor(
     // ids, and songs a rule wants that have just arrived download.
     suspend fun afterSync() {
         rules.refreshSwapped()
-        val prefs = settings.prefs.first()
-        followRules(prefs.keepLiked, prefs.keptPlaylists)
+        followRules()
         poke()
     }
 
@@ -478,30 +479,29 @@ class OfflineDownloads @Inject constructor(
 
     // Rules
 
-    // The rules follow their settings and the songs they name: a like, a
-    // playlist's songs and a playlist's new list of songs each ask for a
-    // walk, once changes have settled. Asks made while a walk runs become
-    // one more walk.
+    // Settings changes ask for a walk immediately. Favorite and playlist
+    // edits ask for a walk once the database changes settle. Requests made
+    // during a walk are combined into one more walk.
     @kotlin.OptIn(FlowPreview::class)
     private suspend fun watchRules() {
-        val songs = flow {
-            var changes = 0L
-            db.invalidationTracker.createFlow("liked_track", "playlist_item", "playlist").collect { emit(++changes) }
-        }
-        combine(settings.prefs.map { it.keepLiked to it.keptPlaylists }.distinctUntilChanged(), songs) { setting, _ -> setting }
-            .debounce(RULES_SETTLE_MS)
+        val changes = flow {
+            var revision = 0L
+            db.invalidationTracker.createFlow("liked_track", "liked_album", "liked_artist", "playlist_item", "playlist")
+                .collect { emit(++revision) }
+        }.debounce { if (it == 1L) 0L else RULES_SETTLE_MS }
+        combine(settings.rules, changes) { _, _ -> Unit }
             .conflate()
-            .collect { (keepLiked, playlists) ->
-                followRules(keepLiked, playlists)
+            .collect {
+                followRules()
                 poke()
             }
     }
 
     // One walk of the rules. Whether new downloads may come from the server
     // in use is asked first, outside every lock: it may ask the server.
-    private suspend fun followRules(keepLiked: Boolean, playlists: Set<String>) {
+    private suspend fun followRules() {
         val refused = refusedSource()
-        walks.withLock { rules.walk(keepLiked, playlists, refused) }
+        walks.withLock { rules.walk(settings.rules.first(), refused) }
     }
 
     // The downloads of the server in use are the ones the rules look at.
