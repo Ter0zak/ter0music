@@ -54,8 +54,8 @@ object Updater {
     // Quits the app the way the tray's Quit does; set where the window is made.
     var quit: () -> Unit = {}
 
-    internal data class Release(val tag: String, val sha256: String) {
-        val folder = "ter0music-${tag.removePrefix("ter0-v")}-linux-x64"
+    internal data class Release(val tag: String, val sha256: String, val folder: String) {
+        val version = tagVersion(tag)
         val url = "https://github.com/$REPO/releases/download/$tag/$folder.tar.gz"
     }
 
@@ -74,8 +74,17 @@ object Updater {
     // The running app's own launcher when it's the installed copy.
     private fun installed(): String? = Ter0Restart.launcher()?.takeIf { it.contains("/.local/opt/ter0music/") }
 
-    // "ter0-v1.2.0" → [1, 2, 0].
-    fun versionOf(tag: String): List<Int>? = tag.removePrefix("ter0-v").removePrefix("v").split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.isNotEmpty() }
+    private val releaseTag = Regex("""(?:zer0play-v|ter0-v|v)([0-9]+[.][0-9]+[.][0-9]+)""")
+    private val digestPattern = Regex("sha256:[0-9a-f]{64}")
+
+    private fun tagVersion(tag: String): String = when {
+        tag.startsWith("zer0play-v") -> tag.removePrefix("zer0play-v")
+        tag.startsWith("ter0-v") -> tag.removePrefix("ter0-v")
+        else -> tag.removePrefix("v")
+    }
+
+    fun versionOf(tag: String): List<Int>? =
+        tagVersion(tag).split('.').map { it.toIntOrNull() ?: return null }
 
     fun isNewer(tag: String, current: String): Boolean {
         val a = versionOf(tag) ?: return false
@@ -91,12 +100,15 @@ object Updater {
     internal fun parseRelease(body: String): Release? {
         val release = Json.parseToJsonElement(body).jsonObject
         val tag = release["tag_name"]?.jsonPrimitive?.content ?: return null
-        if (!tag.matches(Regex("""ter0-v[0-9]+[.][0-9]+[.][0-9]+"""))) return null
-        val name = "ter0music-${tag.removePrefix("ter0-v")}-linux-x64.tar.gz"
-        val asset = release["assets"]?.jsonArray?.singleOrNull { it.jsonObject["name"]?.jsonPrimitive?.content == name }
-        val digest = asset?.jsonObject?.get("digest")?.jsonPrimitive?.content ?: return null
-        if (!digest.matches(Regex("sha256:[0-9a-f]{64}"))) return null
-        return Release(tag, digest.substringAfter(':'))
+        val version = releaseTag.matchEntire(tag)?.groupValues?.get(1) ?: return null
+        val assets = release["assets"]?.jsonArray ?: return null
+        for (prefix in listOf("zer0play", "ter0music")) {
+            val folder = "$prefix-$version-linux-x64"
+            val asset = assets.singleOrNull { it.jsonObject["name"]?.jsonPrimitive?.content == "$folder.tar.gz" }
+            val digest = asset?.jsonObject?.get("digest")?.jsonPrimitive?.content ?: continue
+            if (digest.matches(digestPattern)) return Release(tag, digest.substringAfter(':'), folder)
+        }
+        return null
     }
 
     private fun request(url: String) = http.newCall(
@@ -119,7 +131,7 @@ object Updater {
                 return
             }
             newest = release.takeIf { isNewer(it.tag, System.getProperty("octo.version").orEmpty()) }
-            status = if (newest == null) "You're up to date." else "Version ${release.tag.removePrefix("ter0-v")} is available."
+            status = if (newest == null) "You're up to date." else "Version ${release.version} is available."
         } finally {
             checking = false
         }
@@ -220,11 +232,10 @@ fun TitleUpdateButton(app: AppState) {
     val release = Updater.newest ?: return
     val tag = release.tag
     var anchor by remember { mutableStateOf(IntRect.Zero) }
-    val version = tag.removePrefix("ter0-v")
     Box(Modifier.onGloballyPositioned { anchor = it.windowRect() }) {
         GlazeCapsule(OctoIcons.Download, "Update", {
             app.popups.showUnder(anchor, width = FrameSize.Menu) { close ->
-                MenuTitle("${Brand.NAME} $version is out")
+                MenuTitle("${Brand.NAME} ${release.version} is out")
                 MenuRow("Update and restart", { close(); Updater.updateNow(app, release) }, OctoIcons.Download, detail = "About a minute")
                 MenuRow("What's new", { close(); app.openUrl("https://github.com/${Updater.REPO}/releases/tag/$tag") }, OctoIcons.Info)
                 MenuRow("Later", { close() }, OctoIcons.Close)

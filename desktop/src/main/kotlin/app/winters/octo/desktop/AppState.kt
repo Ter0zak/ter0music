@@ -706,11 +706,19 @@ class AppState(
     // with the server it came from. See PlaylistActions.kt.
     internal val playlistViews = mutableStateMapOf<String, PlaylistView>()
     private val playlistViewOrder = ArrayDeque<String>()
-    private val playlistMembership = mutableStateMapOf<String, Set<String>>()
+    private data class PlaylistMembership(val songIds: Set<String>, val artistIds: Set<String>)
+
+    private val playlistMembership = mutableStateMapOf<String, PlaylistMembership>()
     private var playlistRefresh: Job? = null
 
     fun playlistMemberIds(id: String): Set<String> =
-        playlistMembership[id] ?: playlistView(id)?.entry?.mapTo(HashSet()) { it.id }.orEmpty()
+        playlistMembership[id]?.songIds ?: playlistView(id)?.entry?.mapTo(HashSet()) { it.id }.orEmpty()
+
+    internal fun playlistFeaturesArtist(playlistId: String, artistId: String): Boolean =
+        playlistMembership[playlistId]?.let { artistId in it.artistIds }
+            ?: (playlistView(playlistId)?.entry?.any { song ->
+                song.artistId == artistId || song.artists.any { it.id == artistId }
+            } == true)
 
     private fun clearPlaylistMembership() {
         playlistRefresh?.cancel()
@@ -1492,7 +1500,15 @@ class AppState(
                         val entries = client.playlist(playlist.id).entry
                         ensureActive()
                         if (connection?.client === client && playlists.any { it.id == playlist.id }) {
-                            playlistMembership[playlist.id] = entries.mapTo(HashSet()) { it.id }
+                            playlistMembership[playlist.id] = PlaylistMembership(
+                                songIds = entries.mapTo(HashSet()) { it.id },
+                                artistIds = buildSet {
+                                    entries.forEach { song ->
+                                        song.artistId?.let { add(it) }
+                                        song.artists.forEach { add(it.id) }
+                                    }
+                                },
+                            )
                         }
                     } catch (_: SubsonicException) {
                         // A transient failure can keep the last successful read.

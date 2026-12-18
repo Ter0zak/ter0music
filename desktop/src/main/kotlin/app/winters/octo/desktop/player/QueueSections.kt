@@ -42,11 +42,9 @@ fun queueSections(state: PlayerState, playedOpen: Boolean = false): List<QueueSe
     }
 }
 
-// The queue's quiet line: how many songs are still to come, how long they
-// last, and when the music will end at the speed it plays, like "12 songs
-// to come · 48 min · Ends at 23:14". The end time is left out while a
-// song's length is unknown (a stream). `leftMs` is what remains of the
-// song playing.
+// The queue's quiet line counts upcoming tracks and estimates listening time
+// at the current speed. The total includes the balance of the current track
+// when its length is known. An unknown upcoming duration prevents an estimate.
 fun queueSummary(
     state: PlayerState,
     leftMs: Long,
@@ -55,17 +53,22 @@ fun queueSummary(
 ): String? {
     val current = state.current ?: return null
     val coming = state.upcoming
-    val seconds = coming.sumOf { it.song.duration.coerceAtLeast(0) }
     val count = when (coming.size) {
         0 -> "Nothing after this song"
-        1 -> "1 song to come · ${totalLengthText(seconds)}"
-        else -> "${coming.size} songs to come · ${totalLengthText(seconds)}"
+        1 -> "1 track"
+        else -> "${coming.size} tracks"
     }
-    val known = current.song.duration > 0 && coming.all { it.song.duration > 0 }
-    if (!known) return count
-    val speed = state.speed.takeIf { it > 0f } ?: 1f
-    val endsMs = ((leftMs.coerceAtLeast(0) + seconds * 1000L) / speed).toLong()
-    return "$count · Ends at ${now.plusNanos(endsMs * 1_000_000).format(clock)}"
+    if (coming.any { it.song.duration <= 0 }) return count
+
+    val upcomingMs = coming.sumOf { it.song.duration * 1000L }
+    val speed = state.speed.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val known = state.durationMs > 0 || current.song.duration > 0
+    val currentMs = if (known) leftMs.coerceAtLeast(0) else 0L
+    val remainingSeconds = ((upcomingMs + currentMs) / (speed * 1000.0)).toLong()
+    val duration = totalLengthText(remainingSeconds.coerceAtMost(Int.MAX_VALUE - 30L).toInt())
+    if (!known) return if (coming.isEmpty()) count else "$count · $duration queued"
+    val end = now.plusSeconds(remainingSeconds).format(clock)
+    return "$count · $duration left · Ends at $end"
 }
 
 // The songs of the queue to save as a playlist, in the order they play:

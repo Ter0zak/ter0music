@@ -638,7 +638,10 @@ private fun QueueHeader(app: AppState, state: PlayerState, menu: Boolean, toNow:
             value = LocalDateTime.now()
         }
     }
-    val summary = remember(state, now) { queueSummary(state, state.durationMs - app.player.positionMs(), now) }
+    val summary = remember(state, now) {
+        val durationMs = state.durationMs.takeIf { it > 0 } ?: (state.current?.song?.duration ?: 0) * 1000L
+        queueSummary(state, durationMs - app.player.positionMs(), now)
+    }
     val session = app.activeRadioSession
     // ter0music: the summary on a line of its own, the buttons on the next (ter0/PlayerStrip.kt).
     if (Brand.QUEUE_BUTTONS && state.live == null) {
@@ -816,7 +819,7 @@ private fun QueueActions(app: AppState) {
     QueueMenuButton(app, state)
 }
 
-private const val SUMMARY_EVERY_MS = 15_000L
+private const val SUMMARY_EVERY_MS = 5_000L
 
 @Composable
 private fun QueueMenuButton(app: AppState, state: PlayerState) {

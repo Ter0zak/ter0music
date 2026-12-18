@@ -18,6 +18,7 @@ import app.winters.octo.desktop.ui.LocalWindowShown
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.ter0.playCoverResult
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.library.Cover
+import app.winters.octo.desktop.library.LibraryIndex
 import app.winters.octo.desktop.library.LibraryShare
 import app.winters.octo.desktop.library.SongColumn
 import app.winters.octo.desktop.library.discHeadings
@@ -58,9 +60,11 @@ import app.winters.octo.subsonic.Album
 import app.winters.octo.subsonic.AlbumWithSongs
 import app.winters.octo.subsonic.Song
 import app.winters.octo.subsonic.SubsonicException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 
 // An album and the artist's other albums, as the page shows them.
 class AlbumView(val album: AlbumWithSongs, val others: List<Album>)
@@ -117,6 +121,10 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
         // "More by" as the artist page's shelves show them: outside albums
         // marked, and left out with "Library songs only" on.
         val others = remember(view.others, settings.libraryOnly) { shelfAlbumsOf(view.others, settings.libraryOnly) }
+        val index = rememberIndex(app)
+        val similar by produceState(emptyList<Album>(), index, album) {
+            value = index?.let { withContext(Dispatchers.Default) { similarAlbums(it, album) } }.orEmpty()
+        }
         BoxWithConstraints {
             val columns = cardColumns(maxWidth)
             SongTable(
@@ -136,14 +144,18 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                     )
                 },
                 footer = {
+                    val page = PageItems(this, HashMap())
                     if (others.isNotEmpty()) {
-                        val page = PageItems(this, HashMap())
                         page.item("more-title") {
                             GroupTitle("More by $artistName", action = if (others.size > columns) "See all" else null) {
                                 album.artistId?.let { app.navigator.go(Page.Artist(it, album.artist)) }
                             }
                         }
                         page.cards("more", others.take(columns), columns) { AlbumCard(app, it, outside = it.isExternal) }
+                    }
+                    if (similar.isNotEmpty()) {
+                        page.item("similar-albums-title") { GroupTitle("Similar albums") }
+                        page.cards("similar-albums", similar.take(columns), columns) { AlbumCard(app, it) }
                     }
                 },
             ) {
@@ -202,6 +214,36 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
             }
         }
     }
+}
+
+private fun similarAlbums(index: LibraryIndex, album: AlbumWithSongs): List<Album> {
+    val genres = (album.genres + listOfNotNull(album.genre) + album.song.flatMap { LibraryIndex.genresOf(it) })
+        .mapTo(HashSet()) { it.trim().lowercase() }
+    genres.remove("")
+    if (genres.isEmpty()) return emptyList()
+
+    val matchesByAlbum = HashMap<String, MutableSet<String>>()
+    index.songs.forEach { song ->
+        val albumId = song.albumId ?: return@forEach
+        LibraryIndex.genresOf(song).forEach { genre ->
+            val key = genre.trim().lowercase()
+            if (key in genres) matchesByAlbum.getOrPut(albumId) { HashSet() }.add(key)
+        }
+    }
+    return index.albums.asSequence()
+        .filter { it.id != album.id && !it.isExternal }
+        .map { candidate ->
+            val matches = matchesByAlbum[candidate.id].orEmpty() +
+                (candidate.genres + listOfNotNull(candidate.genre)).map { it.trim().lowercase() }.filter { it in genres }
+            candidate to matches.size
+        }
+        .filter { (_, matches) -> matches > 0 }
+        .sortedWith(compareByDescending<Pair<Album, Int>> { it.second }
+            .thenByDescending { it.first.playCount }
+            .thenBy { it.first.name.lowercase() }
+            .thenBy { it.first.id })
+        .map { it.first }
+        .toList()
 }
 
 // The album's cover in its header, with its square animated loop over it

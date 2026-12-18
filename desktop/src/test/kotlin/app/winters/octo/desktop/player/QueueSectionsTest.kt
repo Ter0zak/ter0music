@@ -75,22 +75,22 @@ class QueueSectionsTest {
     @Test
     fun theQuietLineSaysHowLongIsLeftAndWhenItEnds() {
         val state = PlayerState(current = entry("now", seconds = 240), upcoming = listOf(entry("a", seconds = 600), entry("b", seconds = 600)))
-        assertEquals("2 songs to come · 20 min · Ends at 22:22", queueSummary(state, leftMs = 120_000, now = evening, clock = clock))
+        assertEquals("2 tracks · 22 min left · Ends at 22:22", queueSummary(state, leftMs = 120_000, now = evening, clock = clock))
         // Faster, it ends sooner.
-        assertEquals("2 songs to come · 20 min · Ends at 22:11", queueSummary(state.copy(speed = 2f), leftMs = 120_000, now = evening, clock = clock))
+        assertEquals("2 tracks · 11 min left · Ends at 22:11", queueSummary(state.copy(speed = 2f), leftMs = 120_000, now = evening, clock = clock))
     }
 
     @Test
     fun theLastSongSaysNothingComesAfter() {
         val state = PlayerState(current = entry("now", seconds = 240))
-        assertEquals("Nothing after this song · Ends at 22:01", queueSummary(state, leftMs = 60_000, now = evening, clock = clock))
+        assertEquals("Nothing after this song · 1 min left · Ends at 22:01", queueSummary(state, leftMs = 60_000, now = evening, clock = clock))
         assertNull(queueSummary(PlayerState(), 0, evening, clock))
     }
 
     @Test
     fun aSongOfUnknownLengthLeavesTheEndTimeOut() {
         val state = PlayerState(current = entry("stream", seconds = 0), upcoming = listOf(entry("a", seconds = 120)))
-        assertEquals("1 song to come · 2 min", queueSummary(state, 0, evening, clock))
+        assertEquals("1 track · 2 min queued", queueSummary(state, 0, evening, clock))
     }
 
     @Test

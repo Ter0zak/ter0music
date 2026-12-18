@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -276,6 +277,12 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
     }
     var topAll by remember(id) { mutableStateOf(false) }
     var similarAll by remember(id) { mutableStateOf(false) }
+    var playlistsAll by remember(id) { mutableStateOf(false) }
+    val featuringPlaylists by remember(app, id) {
+        derivedStateOf {
+            app.playlists.filter { !it.octoImport && app.playlistFeaturesArtist(it.id, id) }
+        }
+    }
     val spots = remember(id) { HashMap<String, Int>() }
     val still = LocalReduceMotion.current
     fun jump(key: String) {
@@ -412,6 +419,18 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                     }
                 }
                 page.cards("group-${shelf.key}-cards", shelf.albums, columns) { AlbumCard(app, it, outside = it.isExternal) }
+            }
+            if (featuringPlaylists.isNotEmpty()) {
+                page.item("featuring-playlists-title") {
+                    val action = when {
+                        featuringPlaylists.size <= columns -> null
+                        playlistsAll -> "Show fewer"
+                        else -> "Show all ${featuringPlaylists.size}"
+                    }
+                    GroupTitle("Playlists featuring this artist", action = action) { playlistsAll = !playlistsAll }
+                }
+                val shown = if (playlistsAll) featuringPlaylists else featuringPlaylists.take(columns)
+                page.cards("featuring-playlists", shown, columns) { PlaylistCard(app, it) }
             }
             if (extras.similar.isNotEmpty()) {
                 page.item("similar-title") {

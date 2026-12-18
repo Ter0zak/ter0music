@@ -56,7 +56,7 @@ object Ter0Restart {
     internal fun handoff(launcher: String, tmp: File? = null, release: Updater.Release? = null) {
         val log = log()
         val args = listOf("/bin/sh", "-c", script, "ter0music-restart", ProcessHandle.current().pid().toString(),
-            launcher, log.path, tmp?.path.orEmpty(), release?.folder.orEmpty(), release?.tag?.removePrefix("ter0-v").orEmpty())
+            launcher, log.path, tmp?.path.orEmpty(), release?.folder.orEmpty(), release?.version.orEmpty())
         // Start outside Plasma's original unit. Preserve the display and any
         // sandbox directories without forwarding the entire process environment.
         val runner = File("/usr/bin/systemd-run")
