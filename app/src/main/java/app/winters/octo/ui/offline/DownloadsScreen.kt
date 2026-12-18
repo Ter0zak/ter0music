@@ -18,7 +18,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import app.winters.octo.design.AudioMuseMint
+import app.winters.octo.design.AudioMusePeriwinkle
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -339,19 +344,56 @@ fun DownloadsScreen(onBack: () -> Unit, vm: OfflineDownloadsViewModel = hiltView
 
 @Composable
 private fun DownloadStorage(offline: Long?, audio: Long, covers: Long?, clearing: Boolean, onClear: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Text("Storage on this device", style = OctoType.section, color = OctoColors.TextPrimary)
-        StorageLine("Offline downloads", offline)
-        StorageLine("Audio cache", audio)
-        StorageLine("Cover cache", covers)
+    val offlineVal = (offline ?: 0L).coerceAtLeast(0L)
+    val audioVal = audio.coerceAtLeast(0L)
+    val coverVal = (covers ?: 0L).coerceAtLeast(0L)
+    val total = offlineVal + audioVal + coverVal
+    val offlineColor = OctoColors.Accent
+    val audioColor = AudioMusePeriwinkle
+    val coverColor = AudioMuseMint
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Storage on this device", style = OctoType.section, color = OctoColors.TextPrimary)
+            if (offline != null && covers != null) {
+                Text(sizeLabel(total), style = OctoType.bodySmall, color = OctoColors.TextMuted)
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(OctoColors.TextMuted.copy(alpha = 0.22f)),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (total > 0L) {
+                if (offlineVal > 0L) {
+                    Box(Modifier.weight(offlineVal.toFloat()).fillMaxHeight().background(offlineColor))
+                }
+                if (audioVal > 0L) {
+                    Box(Modifier.weight(audioVal.toFloat()).fillMaxHeight().background(audioColor))
+                }
+                if (coverVal > 0L) {
+                    Box(Modifier.weight(coverVal.toFloat()).fillMaxHeight().background(coverColor))
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            StorageLine("Offline downloads", offline, offlineColor)
+            StorageLine("Audio cache", audio, audioColor)
+            StorageLine("Cover cache", covers, coverColor)
+        }
         QuietButton(if (clearing) "Clearing cache…" else "Clear cache", enabled = !clearing, onClick = onClear)
     }
 }
 
 @Composable
-private fun StorageLine(label: String, bytes: Long?) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = OctoType.bodySmall, color = OctoColors.TextSecondary)
+private fun StorageLine(label: String, bytes: Long?, dotColor: Color) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+            Text(label, style = OctoType.bodySmall, color = OctoColors.TextSecondary)
+        }
         Text(bytes?.let(::sizeLabel) ?: "…", style = OctoType.bodySmall, color = OctoColors.TextMuted)
     }
 }

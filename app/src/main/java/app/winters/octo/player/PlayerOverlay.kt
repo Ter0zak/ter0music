@@ -984,7 +984,7 @@ private fun PlaybackActionRow(now: NowPlaying, model: PlayerViewModel, onQueue: 
                 painterResource(OctoIcons.AudioMuse),
                 "AudioMuse mix",
                 tint = OctoColors.TextPrimary,
-                modifier = Modifier.size(28.dp).audioMuseGradientTint(),
+                modifier = Modifier.size(34.dp).audioMuseGradientTint(),
             )
         }
         ActionButton(OctoIcons.Lyrics, "Lyrics", false, model::toggleLyrics)

@@ -3,6 +3,16 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.0
+
+- **zer0play releases**: Desktop GitHub Release archives and AppImages are now
+  published under `zer0play-<version>-linux-x64.{tar.gz,AppImage}`.
+- **Full-screen player**: added the colorful AudioMuse Mix star button beside
+  the heart, and centered the `i` inside the Info icon.
+- **Song info & Queue**: stripped `YY` / `YY_MM` prefixes on *In playlists*
+  chips to match sidebar labels, and fixed queue time estimates whenever a
+  single upcoming track has an unknown duration.
+
 ## 1.4.19
 
 - **Song info panel**: trimmed redundant metadata rows (Title, Artist, Album,

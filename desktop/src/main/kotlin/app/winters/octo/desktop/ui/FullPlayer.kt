@@ -83,7 +83,10 @@ import app.winters.octo.desktop.player.wash.WashSource
 import app.winters.octo.desktop.player.wash.washSource
 import app.winters.octo.desktop.search.FetchPhase
 import app.winters.octo.desktop.ratingOf
+import app.winters.octo.desktop.ter0.AudioMuseMixButton
 import app.winters.octo.desktop.ter0.RatingStars
+import app.winters.octo.desktop.ter0.Sonic
+import app.winters.octo.desktop.ter0.sonicMix
 import app.winters.octo.design.IconAction
 import app.winters.octo.design.IconSize
 import app.winters.octo.design.FrameSize
@@ -451,35 +454,40 @@ private fun PlayerColumn(
                 }
             }
             OnTitleCapitals(OctoType.headline) {
-                Crossfade(showAdd, animationSpec = if (motionScale().still) snap() else tween(300), label = "title slot") { adding ->
-                    if (adding) {
-                        FetchButton(app, song, 40.dp, IconSize.Prominent, tint = ink.copy(alpha = quiet), ink = ink)
-                    } else if (landed != null && outside) {
-                        // A song found online, now in the library: its library copy's heart.
-                        val copy = song.copy(id = landed)
-                        val starred = app.isStarred(copy)
-                        val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
-                        IconAction(
-                            if (starred) OctoIcons.Liked else OctoIcons.Like,
-                            if (starred) "Remove from favorites" else "Add to favorites",
-                            { app.setStarred(listOf(copy), !starred) },
-                            size = 40.dp,
-                            iconSize = IconSize.Prominent,
-                            active = heartLit,
-                            tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
-                        )
-                    } else {
-                        val starred = app.isStarred(song)
-                        val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
-                        IconAction(
-                            if (starred) OctoIcons.Liked else OctoIcons.Like,
-                            if (starred) "Remove from favorites" else "Add to favorites",
-                            { app.setStarred(listOf(song), !starred) },
-                            size = 40.dp,
-                            iconSize = IconSize.Prominent,
-                            active = heartLit,
-                            tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
+                    Crossfade(showAdd, animationSpec = if (motionScale().still) snap() else tween(300), label = "title slot") { adding ->
+                        if (adding) {
+                            FetchButton(app, song, 40.dp, IconSize.Prominent, tint = ink.copy(alpha = quiet), ink = ink)
+                        } else if (landed != null && outside) {
+                            // A song found online, now in the library: its library copy's heart.
+                            val copy = song.copy(id = landed)
+                            val starred = app.isStarred(copy)
+                            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+                            IconAction(
+                                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                                if (starred) "Remove from favorites" else "Add to favorites",
+                                { app.setStarred(listOf(copy), !starred) },
+                                size = 40.dp,
+                                iconSize = IconSize.Prominent,
+                                active = heartLit,
+                                tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
+                            )
+                        } else {
+                            val starred = app.isStarred(song)
+                            val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
+                            IconAction(
+                                if (starred) OctoIcons.Liked else OctoIcons.Like,
+                                if (starred) "Remove from favorites" else "Add to favorites",
+                                { app.setStarred(listOf(song), !starred) },
+                                size = 40.dp,
+                                iconSize = IconSize.Prominent,
+                                active = heartLit,
+                                tint = if (starred) (if (heartLit) OctoColors.Accent else OctoColors.Highlight) else ink.copy(alpha = quiet),
+                            )
+                        }
+                    }
+                    if (Sonic.offered) {
+                        AudioMuseMixButton("Sonic Mix", { app.sonicMix(song) }, size = 40.dp, iconSize = IconSize.Prominent)
                     }
                 }
             }

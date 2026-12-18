@@ -58,11 +58,10 @@ fun queueSummary(
         1 -> "1 track"
         else -> "${coming.size} tracks"
     }
-    if (coming.any { it.song.duration <= 0 }) return count
-
-    val upcomingMs = coming.sumOf { it.song.duration * 1000L }
+    val upcomingMs = coming.sumOf { it.song.duration.coerceAtLeast(0) * 1000L }
     val speed = state.speed.takeIf { it.isFinite() && it > 0f } ?: 1f
     val known = state.durationMs > 0 || current.song.duration > 0
+    if (upcomingMs <= 0L && !known) return count
     val currentMs = if (known) leftMs.coerceAtLeast(0) else 0L
     val remainingSeconds = ((upcomingMs + currentMs) / (speed * 1000.0)).toLong()
     val duration = totalLengthText(remainingSeconds.coerceAtMost(Int.MAX_VALUE - 30L).toInt())

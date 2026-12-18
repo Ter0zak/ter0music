@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.ui
 
 import app.winters.octo.desktop.ter0.SoundsLike
+import app.winters.octo.desktop.ter0.YearFolders
 import app.winters.octo.desktop.ter0.compactInfo
 import app.winters.octo.desktop.ter0.Brand
 import app.winters.octo.desktop.ter0.AboutArtistCard
@@ -209,7 +210,7 @@ private fun InPlaylistsSection(app: AppState, song: Song) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.Xxs),
                 ) {
-                    Txt(playlist.name, DesktopType.meta, OctoColors.TextPrimary, maxLines = 1)
+                    Txt(YearFolders.shown(playlist.name), DesktopType.meta, OctoColors.TextPrimary, maxLines = 1)
                 }
             }
         }
