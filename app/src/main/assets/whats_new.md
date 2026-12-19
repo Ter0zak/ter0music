@@ -1,3 +1,7 @@
+## 1.1.4
+
+- **3-way queue actions**: **Play next** plays right after the current track, **Add to queue** appends to the end of *Next from you* (before the rest of the album or playlist), and **Play last** appends to the very end of the queue.
+
 ## 1.1.3
 
 - Long-pressing any Album or Artist now includes **Rate** so you can set or clear 1–5★ ratings right from the menu.

@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.4
+
+- **3-way queue actions**: **Play next** inserts at the top of *Next from you*,
+  **Add to queue** appends to the end of *Next from you* (before the album or
+  playlist's remaining tracks), and **Play last** appends to the very end of
+  the queue.
+
 ## 1.5.3
 
 - **Album & Artist star ratings**: added interactive 5-star ratings beside the
