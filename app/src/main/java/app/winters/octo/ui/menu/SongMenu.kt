@@ -34,9 +34,11 @@ import app.winters.octo.playback.LikeStore
 import app.winters.octo.playback.ListSpec
 import app.winters.octo.playback.PlaybackConnection
 import app.winters.octo.playback.PlaylistStore
+import app.winters.octo.playback.QueuePlacement
 import app.winters.octo.playback.RadioAround
 import app.winters.octo.playback.Shown
 import app.winters.octo.playback.RatingStore
+import app.winters.octo.playback.queueAddLastWords
 import app.winters.octo.playback.queueAddWords
 import app.winters.octo.player.PlayerSettings
 import app.winters.octo.player.SwipeAction
@@ -174,7 +176,7 @@ val LocalSongMenu = staticCompositionLocalOf<SongMenuState> { error("No song men
 
 // The choices in a song's menu, in the order shown.
 enum class SongAction {
-    PlayNext, AddToQueue, StartRadio, DiscoveryRadio, Download, RequestCopy, AddToLastPlaylist, AddToPlaylist, RemoveFromPlaylist, Select, KeepOffline, FindFlac, ShareFile, Share, Like,
+    PlayNext, AddToQueue, PlayLast, StartRadio, DiscoveryRadio, Download, RequestCopy, AddToLastPlaylist, AddToPlaylist, RemoveFromPlaylist, Select, KeepOffline, FindFlac, ShareFile, Share, Like,
     Rate, GoToAlbum, GoToArtist, SetAsSound, DeleteFromPhone, RemoveFromMyLibrary, DeleteFromDisk, Info, FixSong, FindSongs, TryAnotherVersion,
     Cast, Sound,
 }
@@ -243,6 +245,7 @@ fun songActions(
 ): List<SongAction> = buildList {
     add(SongAction.PlayNext)
     add(SongAction.AddToQueue)
+    add(SongAction.PlayLast)
     if (radio) {
         add(SongAction.StartRadio)
         if (discoveryRadio) add(SongAction.DiscoveryRadio)
@@ -294,7 +297,7 @@ fun songActions(
 // it away, and last, in the player, where the music plays and how it
 // sounds. A hairline parts the groups.
 private val SongMenuOrder = listOf(
-    listOf(SongAction.PlayNext, SongAction.AddToQueue, SongAction.StartRadio, SongAction.DiscoveryRadio),
+    listOf(SongAction.PlayNext, SongAction.AddToQueue, SongAction.PlayLast, SongAction.StartRadio, SongAction.DiscoveryRadio),
     listOf(SongAction.AddToLastPlaylist, SongAction.AddToPlaylist, SongAction.Like, SongAction.Rate, SongAction.Download, SongAction.RequestCopy, SongAction.KeepOffline, SongAction.FindFlac),
     listOf(SongAction.GoToAlbum, SongAction.GoToArtist),
     listOf(SongAction.Share, SongAction.ShareFile, SongAction.SetAsSound, SongAction.Info, SongAction.FixSong, SongAction.FindSongs, SongAction.TryAnotherVersion, SongAction.Select),
@@ -480,9 +483,13 @@ class SongMenuViewModel @Inject constructor(
     fun playNextUndoable(id: String) =
         playback.addList(ListSpec.Ids(listOf(id)), next = true, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = true), undo) })
 
-    // Add to queue, which says so and offers to take that one song back out of the queue.
+    // Add to queue (end of "Next from you"), with undo.
+    fun addToQueueUndoable(id: String) =
+        playback.addList(ListSpec.Ids(listOf(id)), QueuePlacement.Queue, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = false), undo) })
+
+    // Play last (very end of queue), with undo.
     fun playLastUndoable(id: String) =
-        playback.addList(ListSpec.Ids(listOf(id)), next = false, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = false), undo) })
+        playback.addList(ListSpec.Ids(listOf(id)), QueuePlacement.Last, inserted = { count, undo -> feedback.undoable(queueAddLastWords(count), undo) })
 
     // Takes the song's row out of a playlist, with an Undo that puts it back.
     fun removeFromPlaylist(playlistId: String, itemId: Long) {

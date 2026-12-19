@@ -569,8 +569,21 @@ open class PlaybackConnection @Inject constructor(
         source: String? = null,
         inserted: (count: Int, undo: () -> Unit) -> Unit = { _, _ -> },
         shownOverWindow: Boolean = false,
+    ) = addList(spec, if (next) QueuePlacement.Next else QueuePlacement.Queue, source, inserted, shownOverWindow)
+
+    fun addList(
+        spec: ListSpec,
+        placement: QueuePlacement,
+        source: String? = null,
+        inserted: (count: Int, undo: () -> Unit) -> Unit = { _, _ -> },
+        shownOverWindow: Boolean = false,
     ) = withController { c ->
-        val result = tracked(c.sendCustomCommand(if (next) ADD_NEXT else ADD_LAST, addListArgs(spec, source, shownOverWindow)))
+        val command = when (placement) {
+            QueuePlacement.Next -> ADD_NEXT
+            QueuePlacement.Queue -> ADD_QUEUE
+            QueuePlacement.Last -> ADD_LAST
+        }
+        val result = tracked(c.sendCustomCommand(command, addListArgs(spec, source, shownOverWindow)))
         result.addListener(
             {
                 val answer = runCatching { result.get() }.getOrNull() ?: return@addListener

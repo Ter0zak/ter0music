@@ -610,7 +610,10 @@ class QueueWindow(
     // Puts a list next, or at the end of the listener's songs (before
     // Autoplay's still to come). Up to QUEUE_WINDOW songs go in at once; a
     // bigger list is written by its builder and joins after.
-    suspend fun addList(spec: ListSpec, next: Boolean, source: String?, shownOverWindow: Boolean = false): Added? {
+    suspend fun addList(spec: ListSpec, next: Boolean, source: String?, shownOverWindow: Boolean = false): Added? =
+        addList(spec, if (next) QueuePlacement.Next else QueuePlacement.Queue, source, shownOverWindow)
+
+    suspend fun addList(spec: ListSpec, placement: QueuePlacement, source: String?, shownOverWindow: Boolean = false): Added? {
         if (queueId == 0L || player.mediaItemCount == 0) {
             val answer = play(PlayRequest(spec, null, false, source, playWhenReady = false, shownOverWindow = shownOverWindow), explicit = false)
             return if (answer.started) Added(0, player.mediaItemCount, false) else null
@@ -635,14 +638,14 @@ class QueueWindow(
                     handing(listId)
                     // The finds the add holds are kept before its rows go in.
                     if (read.finds.isNotEmpty()) postFirstRows(listId) {}
-                    insertRun(rows, played, next, StoredList(listId, word, autoplay = false, songsOnce = read.songsOnce))
+                    insertRun(rows, played, placement, StoredList(listId, word, autoplay = false, songsOnce = read.songsOnce))
                     added = true
                     Added(listId, rows.size, false)
                 }
                 is StartRead.Big -> {
                     handing(listId)
                     added = true
-                    addBig(spec, listId, next, word)
+                    addBig(spec, listId, placement, word)
                 }
             }
         } finally {
@@ -653,22 +656,43 @@ class QueueWindow(
         }
     }
 
-    // A run of songs placed after the current song (next) or at the end of
-    // the listener's songs: the part inside the window goes into the player
-    // now; Room follows in its turn, or at the join of a list being written.
-    private fun insertRun(rows: List<NewRow>, played: List<MediaItem>, next: Boolean, list: StoredList, autoplay: Boolean = false) {
+    // A run of songs placed after the current song (Next), at the end of the
+    // listener's "Next from you" block (Queue), or at the end of the queue
+    // before Autoplay (Last).
+    private fun insertRun(rows: List<NewRow>, played: List<MediaItem>, placement: QueuePlacement, list: StoredList, autoplay: Boolean = false) {
         val now = inner()
         val current = now.currentMediaItemIndex
         val currentEntry = entryOfKey(now.currentMediaItem?.entryId)
-        if (next) {
-            record(QueueEdit.Insert(rows, Spot(after = currentEntry, behind = behind(now, current, false)), Spot(after = currentEntry, behind = behind(now, current, true)), list))
-            now.addNext(played)
-        } else {
-            val (spot, at) = endSpot(now, autoplay)
-            record(QueueEdit.Insert(rows, spot, spot, list))
-            if (at != null) now.addMediaItems(at, played)
+        when (placement) {
+            QueuePlacement.Next -> {
+                record(QueueEdit.Insert(rows, Spot(after = currentEntry, behind = behind(now, current, false)), Spot(after = currentEntry, behind = behind(now, current, true)), list))
+                now.addNext(played)
+            }
+            QueuePlacement.Queue -> {
+                val (spot, at, beforeNonYou) = queuedEndSpot(now)
+                record(QueueEdit.Insert(rows, spot, spot, list))
+                if (at != null) {
+                    if (beforeNonYou) now.addBefore(at, played) else now.addMediaItems(at, played)
+                }
+            }
+            QueuePlacement.Last -> {
+                val (spot, at) = endSpot(now, autoplay)
+                record(QueueEdit.Insert(rows, spot, spot, list))
+                if (at != null) now.addMediaItems(at, played)
+            }
         }
         afterEdit()
+    }
+
+    // Where "Add to queue" goes: right before the first upcoming item that is
+    // not from the listener's own "Next from you" block, else at the end.
+    private fun queuedEndSpot(now: Player): Triple<Spot, Int?, Boolean> {
+        val firstNonYou = upcoming(now).firstOrNull { now.getMediaItemAt(it).queueSource != QueueSource.You }
+        if (firstNonYou != null) {
+            return Triple(Spot(before = entryOfKey(now.getMediaItemAt(firstNonYou).entryId)), firstNonYou, true)
+        }
+        val (spot, at) = endSpot(now, false)
+        return Triple(spot, at, false)
     }
 
     // Where an add at the end goes: before the first Autoplay song still to
@@ -698,11 +722,15 @@ class QueueWindow(
     // its builder; while another list of the queue is written it waits for
     // that one's join. The window's items past its place leave the player
     // until it joins.
-    private suspend fun addBig(spec: ListSpec, listId: Long, next: Boolean, word: String): Added {
+    private suspend fun addBig(spec: ListSpec, listId: Long, placement: QueuePlacement, word: String): Added {
         val queueId = queueId
         val now = inner()
         val currentEntry = entryOfKey(now.currentMediaItem?.entryId)
-        val spot = if (next) Spot(after = currentEntry) else endSpot(now, false).first
+        val spot = when (placement) {
+            QueuePlacement.Next -> Spot(after = currentEntry)
+            QueuePlacement.Queue -> queuedEndSpot(now).first
+            QueuePlacement.Last -> endSpot(now, false).first
+        }
         val building = places.keys.firstOrNull()
         val list = QueueListEntity(
             listId, queueId, word, false, spec.toJson(), random.nextLong(), if (building != null) QueueBuilds.WAITING else QueueBuilds.BUILDING,
@@ -731,8 +759,17 @@ class QueueWindow(
         // queue's end its own rows are the place, and the rest of the queue
         // still plays up to them.
         val after = when {
-            next -> currentEntry
+            placement == QueuePlacement.Next -> currentEntry
             spot == Spot.END -> null
+            placement == QueuePlacement.Queue -> {
+                val up = upcoming(now)
+                val firstNonYou = up.indexOfFirst { now.getMediaItemAt(it).queueSource != QueueSource.You }
+                when {
+                    firstNonYou > 0 -> entryOfKey(now.getMediaItemAt(up[firstNonYou - 1]).entryId)
+                    firstNonYou == 0 -> currentEntry
+                    else -> lastEntryOf(now)
+                }
+            }
             else -> lastEntryOf(now)
         }
         places[listId] = Place(listId, play = false, after = after)
@@ -2151,7 +2188,7 @@ class QueueWindow(
         val listId = store.claimListNow()
         val rows = items.mapIndexed { i, item -> NewRow(entryOf(listId, i.toLong()), item.mediaId, listId, item.mediaMetadata.durationMs ?: 0) }
         val played = items.mapIndexed { i, item -> item.withEntry(entryKey(rows[i].entry)).let { if (autoplay) it.markedAutoplay() else it } }
-        insertRun(rows, played, next = false, list = StoredList(listId, source, autoplay = autoplay), autoplay = autoplay)
+        insertRun(rows, played, placement = QueuePlacement.Last, list = StoredList(listId, source, autoplay = autoplay), autoplay = autoplay)
     }
 
     suspend fun replaceRadioUpcoming(

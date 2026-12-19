@@ -451,8 +451,9 @@ class OctoPlayer(
         val autoplay = List(size) { deck.getMediaItemAt(it).isAutoplay }
         val adding = mediaItems.all { it.isAutoplay }
         val next = playingNext
-        val at = if (adding || next) index else ownSongsAt(index, upcoming(deck), autoplay)
-        val beforeAutoplay = !adding && autoplay.getOrElse(at) { false }
+        val beforeTarget = insertingBefore
+        val at = if (adding || next || beforeTarget) index else ownSongsAt(index, upcoming(deck), autoplay)
+        val beforeAutoplay = !adding && (beforeTarget || autoplay.getOrElse(at) { false })
         val rank = shuffleRankFor(order, at, size, current, playNext = next, beforeAutoplay = beforeAutoplay)
         val result = super.handleAddMediaItems(at, stamped(mediaItems))
         if (deck.mediaItemCount == size + mediaItems.size) {
@@ -465,6 +466,7 @@ class OctoPlayer(
     // queue and, under shuffle, in the play order too. Told apart from "Add
     // to queue", since both add at the end while the last song is on.
     private var playingNext = false
+    private var insertingBefore = false
 
     override fun addNext(items: List<MediaItem>) {
         if (items.isEmpty()) return
@@ -473,6 +475,16 @@ class OctoPlayer(
             addMediaItems((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), items)
         } finally {
             playingNext = false
+        }
+    }
+
+    override fun addBefore(index: Int, items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        insertingBefore = true
+        try {
+            addMediaItems(index.coerceIn(0, mediaItemCount), items)
+        } finally {
+            insertingBefore = false
         }
     }
 

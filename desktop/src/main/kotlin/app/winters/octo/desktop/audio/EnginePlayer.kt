@@ -395,7 +395,12 @@ class EnginePlayer(
 
     override fun playNext(songs: List<Song>, source: QueueSource) = changeQueue { queue.playNext(songs.map(lengths::applyTo), source) }
 
-    override fun addToQueue(songs: List<Song>, source: QueueSource) = changeQueue { queue.add(songs.map(lengths::applyTo), source) }
+    override fun addToQueue(songs: List<Song>, source: QueueSource) = changeQueue {
+        val mapped = songs.map(lengths::applyTo)
+        if (source == QueueSource.You) queue.addAfterQueued(mapped) else queue.add(mapped, source)
+    }
+
+    override fun playLast(songs: List<Song>, source: QueueSource) = changeQueue { queue.add(songs.map(lengths::applyTo), source) }
 
     override fun insert(songs: List<Song>, before: Long?) = changeQueue { queue.insertBefore(songs.map(lengths::applyTo), before) }
 

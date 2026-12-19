@@ -165,6 +165,19 @@ class PlayQueue(private val random: Random = Random.Default) {
         }
     }
 
+    // Puts the listener's songs at the end of their leading "Next from you"
+    // block, right before the rest of the queue (or at the end if everything
+    // upcoming is already theirs).
+    fun addAfterQueued(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val firstNonYou = upcoming.firstOrNull { it.source != QueueSource.You }
+        if (firstNonYou != null) {
+            insertBefore(songs, firstNonYou.key)
+        } else {
+            add(songs, QueueSource.You)
+        }
+    }
+
     // Puts the listener's songs among those to come, just before the entry
     // `before` (at the end for null or an entry not to come), as a drop
     // does. Wherever they land, they are the listener's own.

@@ -228,7 +228,11 @@ class SilentPlayer(
 
     override fun playNext(songs: List<Song>, source: QueueSource) = putIn { queue.playNext(songs, source) }
 
-    override fun addToQueue(songs: List<Song>, source: QueueSource) = putIn { queue.add(songs, source) }
+    override fun addToQueue(songs: List<Song>, source: QueueSource) = putIn {
+        if (source == QueueSource.You) queue.addAfterQueued(songs) else queue.add(songs, source)
+    }
+
+    override fun playLast(songs: List<Song>, source: QueueSource) = putIn { queue.add(songs, source) }
 
     override fun insert(songs: List<Song>, before: Long?) = putIn { queue.insertBefore(songs, before) }
 

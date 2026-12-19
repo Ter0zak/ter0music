@@ -65,6 +65,7 @@ import app.winters.octo.desktop.queue.autoplaySongs
 import app.winters.octo.desktop.queue.queueNameFor
 import app.winters.octo.desktop.search.COMMAND_MARK
 import app.winters.octo.playback.QueueSource
+import app.winters.octo.playback.queueAddLastWords
 import app.winters.octo.playback.queueAddWords
 import app.winters.octo.desktop.system.PortalWatcher
 import app.winters.octo.desktop.system.DesktopCrashRuntime
@@ -1668,6 +1669,12 @@ class AppState(
         if (songs.isEmpty()) return
         player.addToQueue(songs)
         queueAdded(queueAddWords(songs.size, next = false))
+    }
+
+    fun playLast(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        player.playLast(songs)
+        queueAdded(queueAddLastWords(songs.size))
     }
 
     fun setVolume(volume: Float) {

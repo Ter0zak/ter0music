@@ -214,6 +214,7 @@ fun ColumnScope.SongMenu(
                         SongAction.Play -> MenuRow(label, { app.play(songs, explicit = true); close() }, OctoIcons.Play)
                         SongAction.PlayNext -> MenuRow(label, { app.playNext(songs); close() }, OctoIcons.PlayNext)
                         SongAction.AddToQueue -> MenuRow(label, { app.addToQueue(songs); close() }, OctoIcons.AddToQueue)
+                        SongAction.PlayLast -> MenuRow(label, { app.playLast(songs); close() }, OctoIcons.AddToQueue)
                         SongAction.StartRadio -> {
                             MenuRow(label, { one?.let(app::startRadio); close() }, OctoIcons.Radio)
                             // ter0music: AudioMuse's sonic mix and song path (ter0/Sonic.kt).
@@ -390,6 +391,7 @@ private fun CollectionRow(
         CollectionAction.Shuffle -> MenuRow("Shuffle", { withSongs { app.play(it, shuffle = true) } }, OctoIcons.Shuffle)
         CollectionAction.PlayNext -> MenuRow("Play next", { withSongs { app.playNext(it) } }, OctoIcons.PlayNext)
         CollectionAction.AddToQueue -> MenuRow("Add to queue", { withSongs { app.addToQueue(it) } }, OctoIcons.AddToQueue)
+        CollectionAction.PlayLast -> MenuRow("Play last", { withSongs { app.playLast(it) } }, OctoIcons.AddToQueue)
         CollectionAction.AddToPlaylist -> MenuRow("Add to playlist", choose, OctoIcons.AddToPlaylist, more = true)
         else -> Unit
     }

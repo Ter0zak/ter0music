@@ -269,6 +269,7 @@ private fun CollectionActionsPage(
                 CollectionAction.Shuffle -> OctoIcons.Shuffle to "Shuffle"
                 CollectionAction.PlayNext -> OctoIcons.PlayNext to "Play next"
                 CollectionAction.AddToQueue -> OctoIcons.AddToQueue to "Add to queue"
+                CollectionAction.PlayLast -> OctoIcons.AddToQueue to "Play last"
                 CollectionAction.AddToPlaylist -> OctoIcons.AddToPlaylist to "Add to playlist"
                 CollectionAction.Download -> OctoIcons.Download to "Download"
                 CollectionAction.FindFlac -> OctoIcons.Lossless to findHigherQualityLabel(lossy)
@@ -308,6 +309,7 @@ private fun CollectionActionsPage(
                     CollectionAction.Shuffle -> vm.play(target, shuffle = true)
                     CollectionAction.PlayNext -> vm.playNext(target)
                     CollectionAction.AddToQueue -> vm.addToQueue(target)
+                    CollectionAction.PlayLast -> vm.playLast(target)
                     else -> other(action)
                 }
             })

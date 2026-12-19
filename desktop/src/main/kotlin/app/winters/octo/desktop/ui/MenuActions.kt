@@ -31,7 +31,7 @@ sealed interface SongPlace {
 }
 
 enum class SongAction {
-    Play, PlayNext, AddToQueue, StartRadio, DiscoveryRadio,
+    Play, PlayNext, AddToQueue, PlayLast, StartRadio, DiscoveryRadio,
     AddToLibrary, RequestCopy, AddToLastPlaylist, AddToPlaylist, Favourite, Rate, KeepOffline, FindFlac,
     GoToAlbum, GoToArtist, ShowInFolder,
     Details, FixSong, FindSongs,
@@ -104,6 +104,7 @@ fun songMenuActions(
                 SongAction.Play,
                 SongAction.PlayNext,
                 SongAction.AddToQueue,
+                SongAction.PlayLast,
                 SongAction.StartRadio.takeIf { one },
                 SongAction.DiscoveryRadio.takeIf { one && discoveryRadio },
             )
@@ -155,6 +156,7 @@ fun songActionLabel(
     SongAction.Play -> "Play"
     SongAction.PlayNext -> "Play next"
     SongAction.AddToQueue -> "Add to queue"
+    SongAction.PlayLast -> "Play last"
     SongAction.StartRadio -> "Start radio"
     SongAction.DiscoveryRadio -> "Discovery radio"
     SongAction.AddToLibrary -> when {
@@ -196,7 +198,7 @@ fun starsLabel(rating: Int): String? = when {
 fun sharedRating(ratings: List<Int>): Int? = ratings.distinct().singleOrNull()
 
 enum class CollectionAction {
-    Play, Shuffle, PlayNext, AddToQueue, StartRadio, DiscoveryRadio,
+    Play, Shuffle, PlayNext, AddToQueue, PlayLast, StartRadio, DiscoveryRadio,
     AddToPlaylist, KeepOffline, FindFlac, Favourite, Rate,
     Pin, JumpList, MoveToFolder,
     GoToArtist,
@@ -204,7 +206,7 @@ enum class CollectionAction {
     Delete,
 }
 
-private val Playing = listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue)
+private val Playing = listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue, CollectionAction.PlayLast)
 
 // An album's menu. One found online has no favourite heart (on Octo a star
 // would download it), no artist page to open and no place in the jump list.

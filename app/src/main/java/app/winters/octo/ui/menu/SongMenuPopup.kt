@@ -104,7 +104,7 @@ fun SongMenuHost(
     DisposableEffect(state, vm) {
         state.quick = object : QuickSongActions {
             override fun playNext(trackId: String) = vm.playNextUndoable(trackId)
-            override fun addToQueue(trackId: String) = vm.playLastUndoable(trackId)
+            override fun addToQueue(trackId: String) = vm.addToQueueUndoable(trackId)
         }
         onDispose { state.quick = null }
     }
@@ -280,6 +280,10 @@ private fun SongActionsPage(
                     state.close()
                 })
                 SongAction.AddToQueue -> GlassMenuAction(OctoIcons.AddToQueue, "Add to queue", onClick = {
+                    vm.addToQueueUndoable(trackId)
+                    state.close()
+                })
+                SongAction.PlayLast -> GlassMenuAction(OctoIcons.AddToQueue, "Play last", onClick = {
                     vm.playLastUndoable(trackId)
                     state.close()
                 })

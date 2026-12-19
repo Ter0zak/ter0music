@@ -791,7 +791,7 @@ class OctoPlaybackService : MediaLibraryService() {
 
     private fun sessionCommands() = ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
         .add(LIKE).add(RATE_CYCLE).add(DOWNLOAD).add(CLOSE).add(STOP).add(SHUFFLE).add(REPEAT).add(PLAY_FROM_SEARCH).add(START_RADIO).add(PLAY_NEXT_ITEM)
-        .add(PLAY_LIST).add(ADD_NEXT).add(ADD_LAST).add(PLAY_ENTRY).add(MOVE_ENTRY).add(REMOVE_ENTRIES).add(RESTART_FRESH)
+        .add(PLAY_LIST).add(ADD_NEXT).add(ADD_QUEUE).add(ADD_LAST).add(PLAY_ENTRY).add(MOVE_ENTRY).add(REMOVE_ENTRIES).add(RESTART_FRESH)
         .add(RELOAD_FIXED_SONG)
         .add(RETUNE_RADIO).add(SAVE_RADIO_DEFAULT).add(APPLY_GLOBAL_RADIO)
         .build()
@@ -1573,11 +1573,16 @@ class OctoPlaybackService : MediaLibraryService() {
                     val request = playRequestOf(args) ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
                     SessionResult(SessionResult.RESULT_SUCCESS, answerExtras(window.play(request)))
                 }
-                ADD_NEXT, ADD_LAST -> return scope.future {
+                ADD_NEXT, ADD_QUEUE, ADD_LAST -> return scope.future {
                     restored.await()
                     val spec = args.getString(ARG_SPEC)?.let { runCatching { ListSpec.fromJson(it) }.getOrNull() }
                         ?: return@future SessionResult(SessionError.ERROR_BAD_VALUE)
-                    val added = window.addList(spec, next = customCommand == ADD_NEXT, args.getString(ARG_SOURCE), args.getBoolean(ARG_SHOWN_OVER))
+                    val placement = when (customCommand) {
+                        ADD_NEXT -> QueuePlacement.Next
+                        ADD_QUEUE -> QueuePlacement.Queue
+                        else -> QueuePlacement.Last
+                    }
+                    val added = window.addList(spec, placement, args.getString(ARG_SOURCE), args.getBoolean(ARG_SHOWN_OVER))
                     SessionResult(SessionResult.RESULT_SUCCESS, addedExtras(added))
                 }
                 PLAY_ENTRY -> window.playEntry(args.getLong(ARG_ENTRY))

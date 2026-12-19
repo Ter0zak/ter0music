@@ -3,11 +3,14 @@ package app.winters.octo.playback
 import android.os.Bundle
 import androidx.media3.session.SessionCommand
 
+enum class QueuePlacement { Next, Queue, Last }
+
 // The queue's commands from the app to the service: a list played or added
 // by what it is, and Up next's edits by entry. The app never adds items to
 // the player itself, so nothing shows under a request's id.
 internal val PLAY_LIST = SessionCommand("app.winters.octo.PLAY_LIST", Bundle.EMPTY)
 internal val ADD_NEXT = SessionCommand("app.winters.octo.ADD_NEXT", Bundle.EMPTY)
+internal val ADD_QUEUE = SessionCommand("app.winters.octo.ADD_QUEUE", Bundle.EMPTY)
 internal val ADD_LAST = SessionCommand("app.winters.octo.ADD_LAST", Bundle.EMPTY)
 internal val PLAY_ENTRY = SessionCommand("app.winters.octo.PLAY_ENTRY", Bundle.EMPTY)
 internal val MOVE_ENTRY = SessionCommand("app.winters.octo.MOVE_ENTRY", Bundle.EMPTY)

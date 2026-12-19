@@ -33,8 +33,10 @@ import app.winters.octo.playlists.PlaylistFolderStore
 import app.winters.octo.playback.RadioAround
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import app.winters.octo.playback.QueuePlacement
 import app.winters.octo.playback.RadioSeeds
 import app.winters.octo.playback.Shown
+import app.winters.octo.playback.queueAddLastWords
 import app.winters.octo.playback.queueAddWords
 import app.winters.octo.player.PlayerSettings
 import app.winters.octo.radio.discoveryQuickStartPercent
@@ -94,7 +96,7 @@ class CollectionMenuState {
 
 // The choices in a collection's menu, in the order shown.
 enum class CollectionAction {
-    Play, Shuffle, PlayNext, AddToQueue, AddToPlaylist, Download, FindFlac, StartRadio, DiscoveryRadio,
+    Play, Shuffle, PlayNext, AddToQueue, PlayLast, AddToPlaylist, Download, FindFlac, StartRadio, DiscoveryRadio,
     AddToFavourites, RemoveFromFavourites, Rate, PinToHome, Unpin, MoveToFront,
     GoToArtist, Rename, Duplicate, MakePublic, MakePrivate, Delete, MoveToFolder,
 }
@@ -102,7 +104,7 @@ enum class CollectionAction {
 // Where a collection stands on Home: not pinned, pinned, or pinned first.
 enum class PinSpot { None, Pinned, First }
 
-private val Playing = listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue)
+private val Playing = listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue, CollectionAction.PlayLast)
 
 // Adding to or removing from favourites.
 private fun MutableList<CollectionAction>.favourite(favourite: Boolean) =
@@ -188,7 +190,7 @@ fun playlistActions(
 // How a collection's menu groups its actions: playing it, keeping it,
 // Home, going to its artist, and last, renaming, copying and deleting.
 private val CollectionMenuOrder = listOf(
-    listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue, CollectionAction.StartRadio, CollectionAction.DiscoveryRadio),
+    listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue, CollectionAction.PlayLast, CollectionAction.StartRadio, CollectionAction.DiscoveryRadio),
     listOf(CollectionAction.AddToPlaylist, CollectionAction.AddToFavourites, CollectionAction.RemoveFromFavourites, CollectionAction.Rate, CollectionAction.Download, CollectionAction.FindFlac),
     listOf(CollectionAction.PinToHome, CollectionAction.Unpin, CollectionAction.MoveToFront),
     listOf(CollectionAction.GoToArtist),
@@ -370,7 +372,10 @@ class CollectionMenuViewModel @Inject constructor(
         playback.addList(specOf(target), next = true, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = true), undo) })
 
     fun addToQueue(target: CollectionTarget) =
-        playback.addList(specOf(target), next = false, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = false), undo) })
+        playback.addList(specOf(target), QueuePlacement.Queue, inserted = { count, undo -> feedback.undoable(queueAddWords(count, next = false), undo) })
+
+    fun playLast(target: CollectionTarget) =
+        playback.addList(specOf(target), QueuePlacement.Last, inserted = { count, undo -> feedback.undoable(queueAddLastWords(count), undo) })
 
     // Downloads an album's songs only on a server, a page at a time.
     fun downloadAlbum(albumId: String) = offline.downloadAlbum(albumId)

@@ -15,6 +15,9 @@ interface EditableQueue : Player {
     // Songs right after the current one, in the play order too.
     fun addNext(items: List<MediaItem>)
 
+    // Songs right before `index`, in both queue order and shuffle order.
+    fun addBefore(index: Int, items: List<MediaItem>) = addMediaItems(index, items)
+
     // Sets the play order for shuffle, as saved or as it was before an edit.
     fun setPlayOrder(order: IntArray)
 
