@@ -3,6 +3,15 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.5
+
+- **New palettes & OLED mode**: replaced the 5 non-OLEDpuccin Desktop themes
+  with **Cherry**, **Abyss**, **Ember**, **Saffron**, and **Bloom**, and added
+  a persistent **OLED mode** toggle in Settings → Look for pure `#000000`
+  backgrounds on dark themes without losing ambient cover washes.
+- **Integrated folder icons**: removed the opaque grey box behind sidebar
+  playlist folder icons in favor of a larger, borderless accent-tinted icon.
+
 ## 1.5.4
 
 - **3-way queue actions**: **Play next** inserts at the top of *Next from you*,

@@ -1,3 +1,7 @@
+## 1.1.5
+
+- **Integrated folder icons**: removed the opaque box behind playlist folder icons for a cleaner, larger accent-tinted folder icon.
+
 ## 1.1.4
 
 - **3-way queue actions**: **Play next** plays right after the current track, **Add to queue** appends to the end of *Next from you* (before the rest of the album or playlist), and **Play last** appends to the very end of the queue.
