@@ -583,9 +583,18 @@ class AppState(
                 else -> remainingSongStars++
             }
         }
-        var remainingRatings = ratingSnapshot.size
+        var remainingSongRatings = 0
+        var remainingAlbumRatings = 0
+        var remainingArtistRatings = 0
+        for (key in ratingSnapshot.keys) {
+            when {
+                key.startsWith("album:") -> remainingAlbumRatings++
+                key.startsWith("artist:") -> remainingArtistRatings++
+                else -> remainingSongRatings++
+            }
+        }
 
-        if (remainingSongStars > 0 || remainingRatings > 0) {
+        if (remainingSongStars > 0 || remainingSongRatings > 0) {
             for (song in index.songs) {
                 if (remainingSongStars > 0) {
                     val expected = starSnapshot[song.id]
@@ -594,40 +603,68 @@ class AppState(
                         remainingSongStars--
                     }
                 }
-                if (remainingRatings > 0) {
+                if (remainingSongRatings > 0) {
                     val expected = ratingSnapshot[song.id]
                     if (expected != null) {
                         if (cleanRating(song.userRating) == expected) matchedRatings += song.id
-                        remainingRatings--
+                        remainingSongRatings--
                     }
                 }
-                if (remainingSongStars == 0 && remainingRatings == 0) break
+                if (remainingSongStars == 0 && remainingSongRatings == 0) break
             }
         }
-        if (remainingAlbumStars > 0) {
-            val albumOverrides = HashMap<String, Boolean>(remainingAlbumStars)
+        if (remainingAlbumStars > 0 || remainingAlbumRatings > 0) {
+            val albumStarOverrides = HashMap<String, Boolean>(remainingAlbumStars)
             for ((key, value) in starSnapshot) {
-                if (key.startsWith("album:")) albumOverrides[key.removePrefix("album:")] = value
+                if (key.startsWith("album:")) albumStarOverrides[key.removePrefix("album:")] = value
+            }
+            val albumRatingOverrides = HashMap<String, Int>(remainingAlbumRatings)
+            for ((key, value) in ratingSnapshot) {
+                if (key.startsWith("album:")) albumRatingOverrides[key.removePrefix("album:")] = value
             }
             for (album in index.albums) {
-                val expected = albumOverrides[album.id]
-                if (expected != null) {
-                    if ((album.starred != null) == expected) matchedStars += "album:${album.id}"
-                    if (--remainingAlbumStars == 0) break
+                if (remainingAlbumStars > 0) {
+                    val expected = albumStarOverrides[album.id]
+                    if (expected != null) {
+                        if ((album.starred != null) == expected) matchedStars += "album:${album.id}"
+                        remainingAlbumStars--
+                    }
                 }
+                if (remainingAlbumRatings > 0) {
+                    val expected = albumRatingOverrides[album.id]
+                    if (expected != null) {
+                        if (cleanRating(album.userRating) == expected) matchedRatings += "album:${album.id}"
+                        remainingAlbumRatings--
+                    }
+                }
+                if (remainingAlbumStars == 0 && remainingAlbumRatings == 0) break
             }
         }
-        if (remainingArtistStars > 0) {
-            val artistOverrides = HashMap<String, Boolean>(remainingArtistStars)
+        if (remainingArtistStars > 0 || remainingArtistRatings > 0) {
+            val artistStarOverrides = HashMap<String, Boolean>(remainingArtistStars)
             for ((key, value) in starSnapshot) {
-                if (key.startsWith("artist:")) artistOverrides[key.removePrefix("artist:")] = value
+                if (key.startsWith("artist:")) artistStarOverrides[key.removePrefix("artist:")] = value
+            }
+            val artistRatingOverrides = HashMap<String, Int>(remainingArtistRatings)
+            for ((key, value) in ratingSnapshot) {
+                if (key.startsWith("artist:")) artistRatingOverrides[key.removePrefix("artist:")] = value
             }
             for (artist in index.artists) {
-                val expected = artistOverrides[artist.id]
-                if (expected != null) {
-                    if ((artist.starred != null) == expected) matchedStars += "artist:${artist.id}"
-                    if (--remainingArtistStars == 0) break
+                if (remainingArtistStars > 0) {
+                    val expected = artistStarOverrides[artist.id]
+                    if (expected != null) {
+                        if ((artist.starred != null) == expected) matchedStars += "artist:${artist.id}"
+                        remainingArtistStars--
+                    }
                 }
+                if (remainingArtistRatings > 0) {
+                    val expected = artistRatingOverrides[artist.id]
+                    if (expected != null) {
+                        if (cleanRating(artist.userRating) == expected) matchedRatings += "artist:${artist.id}"
+                        remainingArtistRatings--
+                    }
+                }
+                if (remainingArtistStars == 0 && remainingArtistRatings == 0) break
             }
         }
         if (matchedStars.isNotEmpty()) {

@@ -204,6 +204,7 @@ data class Artist(
     val coverArt: String? = null,
     val albumCount: Int = 0,
     val starred: String? = null,
+    val userRating: Int? = null,
     // OpenSubsonic extras: the artist's MusicBrainz id and how the name is filed.
     val musicBrainzId: String? = null,
     val sortName: String? = null,

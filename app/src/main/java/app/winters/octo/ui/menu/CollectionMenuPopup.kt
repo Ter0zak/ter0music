@@ -2,24 +2,46 @@ package app.winters.octo.ui.menu
 
 import app.winters.octo.covers.playlistGlyph
 import app.winters.octo.ui.common.PlaylistArtwork
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import app.winters.octo.catalog.PinKind
 import app.winters.octo.design.GlassPopup
+import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.PopupPager
 import app.winters.octo.favourites.PinKey
 import app.winters.octo.listening.FavouriteKind
 import app.winters.octo.ui.common.Artwork
 import app.winters.octo.ui.common.GlassMenuAction
+import app.winters.octo.ui.common.GlassMenuBack
 import app.winters.octo.ui.common.GlassMenuGroups
 import app.winters.octo.ui.common.GlassMenuHeader
 import app.winters.octo.ui.common.GlassMenuNote
@@ -81,6 +103,7 @@ fun CollectionMenuHost(
                 // The songs are named by what they are, and walked a page at
                 // a time once a playlist is picked.
                 CollectionPage.AddToPlaylist -> PlaylistPickerPage(AddSource.Spec(vm.addSpecOf(target)), onBack = back, onDone = state::close)
+                CollectionPage.Rate -> CollectionRatePage(target, vm, onBack = back)
                 CollectionPage.MoveToFolder -> PlaylistMoveToFolder(target, vm, onBack = back, onDone = state::close)
                 CollectionPage.Rename -> PlaylistRename(target, onBack = back, onDone = state::close)
                 CollectionPage.Delete -> PlaylistDelete(target, vm, onBack = back, onDone = state::close)
@@ -101,6 +124,7 @@ private fun AlbumMenu(target: CollectionTarget.Album, state: CollectionMenuState
     val spot by remember(target) { vm.spotOf(pin) }.collectAsStateWithLifecycle(pinSpot(vm.pinned.value, pin))
     val radio by vm.radio.collectAsStateWithLifecycle()
     val discoveryRadioAvailable by vm.discoveryRadioAvailable.collectAsStateWithLifecycle()
+    val canRate by vm.canRate.collectAsStateWithLifecycle()
     val canUpgrade by vm.canUpgrade.collectAsStateWithLifecycle()
     // Read again when the album's songs change, as after a FLAC lands.
     val lossy by produceState(0, target, canUpgrade, changes) {
@@ -114,6 +138,7 @@ private fun AlbumMenu(target: CollectionTarget.Album, state: CollectionMenuState
         radio = radio,
         lossy = lossy,
         discoveryRadio = radio && discoveryRadioAvailable,
+        canRate = canRate,
     )
     CollectionActionsPage(
         shown.title,
@@ -140,6 +165,7 @@ private fun ArtistMenu(target: CollectionTarget.Artist, state: CollectionMenuSta
     val artist by remember(target) { vm.artist(target.id) }.collectAsStateWithLifecycle(null)
     val radio by vm.radio.collectAsStateWithLifecycle()
     val discoveryRadioAvailable by vm.discoveryRadioAvailable.collectAsStateWithLifecycle()
+    val canRate by vm.canRate.collectAsStateWithLifecycle()
     val favourites by vm.favouriteArtists.collectAsStateWithLifecycle()
     val pin = PinKey(PinKind.Artist, target.id)
     val spot by remember(target) { vm.spotOf(pin) }.collectAsStateWithLifecycle(pinSpot(vm.pinned.value, pin))
@@ -149,6 +175,7 @@ private fun ArtistMenu(target: CollectionTarget.Artist, state: CollectionMenuSta
         favourite = target.id in favourites,
         pin = spot,
         discoveryRadio = radio && discoveryRadioAvailable,
+        canRate = canRate,
     )
     CollectionActionsPage(shown.name, albums(shown.albumCount), { Artwork(shown.artwork, 40.dp, shape = CircleShape) }, target, actions, state, vm) { action ->
         when (action) {
@@ -249,6 +276,7 @@ private fun CollectionActionsPage(
                 CollectionAction.DiscoveryRadio -> OctoIcons.Radio to "Discovery radio"
                 CollectionAction.AddToFavourites -> OctoIcons.Like to "Add to favorites"
                 CollectionAction.RemoveFromFavourites -> OctoIcons.Liked to "Remove from favorites"
+                CollectionAction.Rate -> OctoIcons.Star to "Rate"
                 CollectionAction.PinToHome -> OctoIcons.Pin to "Pin to Home"
                 CollectionAction.Unpin -> OctoIcons.Pin to "Unpin"
                 CollectionAction.MoveToFront -> OctoIcons.Pin to "Move to front"
@@ -262,6 +290,7 @@ private fun CollectionActionsPage(
             }
             val page = when (action) {
                 CollectionAction.AddToPlaylist -> CollectionPage.AddToPlaylist
+                CollectionAction.Rate -> CollectionPage.Rate
                 CollectionAction.Rename -> CollectionPage.Rename
                 CollectionAction.Delete -> CollectionPage.Delete
                 CollectionAction.FindFlac -> CollectionPage.FindFlac
@@ -346,5 +375,71 @@ private fun PlaylistDelete(
     ConfirmDelete(summary.name, summary.onServer, family = summary.family, onCancel = onBack) {
         sheets.delete(summary.id)
         onDone()
+    }
+}
+
+// Five stars for rating an album or artist from its long-press menu.
+@Composable
+private fun CollectionRatePage(
+    target: CollectionTarget,
+    vm: CollectionMenuViewModel,
+    onBack: () -> Unit,
+) {
+    var rating by remember(target) { mutableIntStateOf(0) }
+    LaunchedEffect(target) {
+        rating = vm.ratingOf(target)
+    }
+    val album = if (target is CollectionTarget.Album) {
+        remember(target) { vm.album(target.id) }.collectAsStateWithLifecycle(null).value
+    } else null
+    val artist = if (target is CollectionTarget.Artist) {
+        remember(target) { vm.artist(target.id) }.collectAsStateWithLifecycle(null).value
+    } else null
+    GlassMenuPage(header = { GlassMenuBack("Rate", onBack) }) {
+        when (target) {
+            is CollectionTarget.Album -> album?.let { a ->
+                GlassMenuHeader(a.title, a.artist) { Artwork(a.artwork, 40.dp, shape = RoundedCornerShape(6.dp)) }
+            }
+            is CollectionTarget.Artist -> artist?.let { a ->
+                GlassMenuHeader(a.name, albums(a.albumCount)) { Artwork(a.artwork, 40.dp, shape = CircleShape) }
+            }
+            is CollectionTarget.Playlist -> Unit
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        ) {
+            for (star in 1..5) {
+                val lit = star <= rating
+                val tint = when {
+                    rating == 5 && lit -> OctoColors.Accent
+                    lit -> OctoColors.Highlight
+                    else -> OctoColors.TextMuted
+                }
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                            val previous = rating
+                            val next = nextRating(previous, star)
+                            rating = next
+                            vm.setRating(target, next, onRevert = { rating = it }, previous = previous)
+                        }
+                        .semantics {
+                            contentDescription = if (star == 1) "1 star" else "$star stars"
+                            selected = star == rating
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(if (lit) OctoIcons.StarFilled else OctoIcons.Star),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
     }
 }

@@ -42,12 +42,31 @@ import app.winters.octo.subsonic.Song
 // A song's stars in a table, set with a click as in Feishin: the pointer
 // shows the rating a click would give, a click gives it, and a click on
 // the rating it already has takes it away.
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun RatingStars(
     app: AppState,
     song: Song,
     rating: Int,
+    litTint: Color = OctoColors.TextPrimary,
+    unlitTint: Color = OctoColors.TextMuted.copy(alpha = 0.35f),
+    hitSize: Dp = IconSize.Inline,
+    iconSize: Dp = IconSize.Inline,
+) {
+    RatingStars(
+        rating = rating,
+        onRate = { stars -> app.setRating(listOf(song), stars) },
+        litTint = litTint,
+        unlitTint = unlitTint,
+        hitSize = hitSize,
+        iconSize = iconSize,
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun RatingStars(
+    rating: Int,
+    onRate: (Int) -> Unit,
     litTint: Color = OctoColors.TextPrimary,
     unlitTint: Color = OctoColors.TextMuted.copy(alpha = 0.35f),
     hitSize: Dp = IconSize.Inline,
@@ -83,7 +102,7 @@ fun RatingStars(
                     .size(hitSize)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .onPointerEvent(PointerEventType.Enter) { hover = star }
-                    .clickable(role = Role.Button) { app.setRating(listOf(song), if (star == rating) 0 else star) }
+                    .clickable(role = Role.Button) { onRate(if (star == rating) 0 else star) }
                     .semantics { contentDescription = if (star == rating) "Clear the rating" else "Rate $star" },
                 contentAlignment = Alignment.CenterStart,
             ) {

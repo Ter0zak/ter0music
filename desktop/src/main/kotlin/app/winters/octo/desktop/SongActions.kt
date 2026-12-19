@@ -51,6 +51,33 @@ const val RADIO_SONGS = 50
 
 fun AppState.ratingOf(song: Song): Int = ratingOverrides[song.id] ?: cleanRating(song.userRating)
 
+fun AppState.albumRatingOf(id: String, serverRating: Int? = null): Int =
+    ratingOverrides["album:$id"] ?: cleanRating(serverRating ?: library?.index?.albums?.firstOrNull { it.id == id }?.userRating)
+
+fun AppState.artistRatingOf(id: String, serverRating: Int? = null): Int =
+    ratingOverrides["artist:$id"] ?: cleanRating(serverRating ?: library?.index?.artists?.firstOrNull { it.id == id }?.userRating)
+
+fun AppState.setAlbumRating(id: String, rating: Int) = setEntityRating("album:$id", id, rating)
+
+fun AppState.setArtistRating(id: String, rating: Int) = setEntityRating("artist:$id", id, rating)
+
+private fun AppState.setEntityRating(key: String, id: String, rating: Int) {
+    val client = connection?.client ?: return
+    val stars = cleanRating(rating)
+    val before = ratingOverrides[key]
+    putRatingOverride(key, stars)
+    scope.launch {
+        try {
+            client.setRating(id, stars)
+        } catch (e: SubsonicException) {
+            if (ratingOverrides[key] == stars) {
+                if (before == null) removeRatingOverride(key) else putRatingOverride(key, before)
+            }
+            notice = "Couldn't change the rating: ${e.userMessage()}"
+        }
+    }
+}
+
 // Rates every song at once on screen, then on the server one by one. A
 // song the server would not rate goes back to what it showed before.
 fun AppState.setRating(songs: List<Song>, rating: Int) {

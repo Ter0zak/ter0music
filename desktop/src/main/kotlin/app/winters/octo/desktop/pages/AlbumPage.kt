@@ -1,6 +1,7 @@
 package app.winters.octo.desktop.pages
 
 import app.winters.octo.desktop.ter0.AudioMuseMixButton
+import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ter0.Sonic
 import app.winters.octo.desktop.ter0.AlbumArtistLinks
 import app.winters.octo.desktop.ter0.rememberCoverTint
@@ -30,6 +31,8 @@ import app.winters.octo.design.OctoIcons
 import app.winters.octo.design.TextAction
 import app.winters.octo.design.Txt
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.albumRatingOf
+import app.winters.octo.desktop.setAlbumRating
 import app.winters.octo.desktop.ter0.playCoverResult
 import app.winters.octo.desktop.SidePanel
 import app.winters.octo.desktop.library.Cover
@@ -48,8 +51,10 @@ import app.winters.octo.desktop.nav.Page
 import app.winters.octo.desktop.nav.Visit
 import app.winters.octo.desktop.ui.AlbumMenu
 import app.winters.octo.desktop.ui.LinkText
+import app.winters.octo.desktop.ui.LocalPointer
 import app.winters.octo.desktop.ui.PageSide
 import app.winters.octo.desktop.ui.SongTable
+import app.winters.octo.desktop.ui.onRightClick
 import app.winters.octo.desktop.ui.rememberOutside
 import app.winters.octo.desktop.ui.rememberListState
 import app.winters.octo.desktop.ui.rememberLoad
@@ -203,6 +208,10 @@ fun AlbumPage(app: AppState, visit: Visit, id: String) {
                                 active = heartLit,
                                 tint = if (heartLit) OctoColors.Accent else OctoColors.TextSecondary,
                             )
+                            RatingStars(
+                                rating = app.albumRatingOf(album.id, album.userRating),
+                                onRate = { app.setAlbumRating(album.id, it) },
+                            )
                         }
                         HeaderIcon(OctoIcons.AddToQueue, "Add to queue", { app.addToQueue(songs) }, enabled = songs.isNotEmpty())
                         if (Sonic.offered && songs.isNotEmpty()) {
@@ -256,13 +265,16 @@ private fun AlbumArt(app: AppState, album: AlbumWithSongs, modifier: Modifier, o
     LaunchedEffect(album.id, album.animatedArt) { app.animated.note(album.id, album.animatedArt) }
     val art = if (setting == AnimatedArtSetting.Off) null else album.animatedArt ?: app.animated.artOf(album.id).value
     var viewingCover by remember(album.id) { mutableStateOf(false) }
+    val pointer = LocalPointer.current
     AnimatedCover(
         app.animated,
         album.id,
         setting.onAlbumPage(art),
         seen = LocalWindowShown.current && !app.fullPlayer && !viewingCover,
         shape = Corner.ArtLShape,
-        modifier = modifier.openCoverOnClick { viewingCover = true },
+        modifier = modifier
+            .onRightClick { app.popups.showAt(pointer.point) { close -> AlbumMenu(app, album.asAlbum(), close, outside = online) } }
+            .openCoverOnClick { viewingCover = true },
     ) { Cover(album.coverArt, it, shape = Corner.ArtLShape, online = online) }
     if (viewingCover) {
         CoverLightbox({ viewingCover = false }) {
@@ -320,6 +332,7 @@ fun AlbumWithSongs.asAlbum() = Album(
     year = year,
     genre = genre,
     starred = starred,
+    userRating = userRating,
     isCompilation = isCompilation,
     discTitles = discTitles,
     releaseTypes = releaseTypes,

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.albumRatingOf
 import app.winters.octo.discovery.albumShareLine
 import app.winters.octo.desktop.library.Cover
 import app.winters.octo.desktop.library.LibraryIndex
@@ -106,7 +107,7 @@ fun AlbumCard(app: AppState, album: Album, modifier: Modifier = Modifier, outsid
         album.coverArt,
         onOpen = { app.navigator.go(Page.Album(album.id)) },
         liked = !outside && app.isAlbumStarred(album.id, album.starred),
-        rating = album.userRating,
+        rating = app.albumRatingOf(album.id, album.userRating),
         onPlayCover = if (outside) null else ({ app.openPlaying(Page.Album(album.id), album.name) }),
         modifier = modifier,
         online = outside,

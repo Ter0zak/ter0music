@@ -317,7 +317,7 @@ fun StatsPage(app: AppState, visit: Visit) {
                 is Page.Artist -> {
                     val artist = index.artists.firstOrNull { it.id == target.id }
                     app.popups.showAt(pointer.point) { close ->
-                        ArtistMenu(app, target.id, artist?.name ?: item.title, artist?.starred, close = close)
+                        ArtistMenu(app, target.id, artist?.name ?: item.title, artist?.starred, close = close, userRating = artist?.userRating)
                     }
                 }
                 else -> {}

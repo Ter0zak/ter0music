@@ -197,7 +197,7 @@ fun sharedRating(ratings: List<Int>): Int? = ratings.distinct().singleOrNull()
 
 enum class CollectionAction {
     Play, Shuffle, PlayNext, AddToQueue, StartRadio, DiscoveryRadio,
-    AddToPlaylist, KeepOffline, FindFlac, Favourite,
+    AddToPlaylist, KeepOffline, FindFlac, Favourite, Rate,
     Pin, JumpList, MoveToFolder,
     GoToArtist,
     Rename, Duplicate, Export, Public,
@@ -224,6 +224,7 @@ fun albumMenuActions(
         CollectionAction.KeepOffline.takeIf { offline && !outside },
         CollectionAction.FindFlac.takeIf { lossy > 0 && !outside },
         CollectionAction.Favourite.takeIf { !outside },
+        CollectionAction.Rate.takeIf { !outside },
         CollectionAction.JumpList.takeIf { jumpList && !outside },
     ),
     listOfNotNull(CollectionAction.GoToArtist.takeIf { !outside }),
@@ -232,7 +233,10 @@ fun albumMenuActions(
 // An artist's menu: playing them, a radio, and their heart.
 fun artistMenuActions(outside: Boolean = false, discoveryRadio: Boolean = false): List<List<CollectionAction>> = listOf(
     Playing + listOfNotNull(CollectionAction.StartRadio, CollectionAction.DiscoveryRadio.takeIf { discoveryRadio }),
-    listOfNotNull(CollectionAction.Favourite.takeIf { !outside }),
+    listOfNotNull(
+        CollectionAction.Favourite.takeIf { !outside },
+        CollectionAction.Rate.takeIf { !outside },
+    ),
 ).filter { it.isNotEmpty() }
 
 // A playlist's menu. An empty one has nothing to play or write to a file.

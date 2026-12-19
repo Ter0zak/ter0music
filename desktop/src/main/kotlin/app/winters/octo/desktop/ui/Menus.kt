@@ -49,6 +49,10 @@ import app.winters.octo.desktop.playlistView
 import app.winters.octo.desktop.ratingOf
 import app.winters.octo.desktop.removeFromPlaylist
 import app.winters.octo.desktop.removeFromQueue
+import app.winters.octo.desktop.albumRatingOf
+import app.winters.octo.desktop.artistRatingOf
+import app.winters.octo.desktop.setAlbumRating
+import app.winters.octo.desktop.setArtistRating
 import app.winters.octo.desktop.setRating
 import app.winters.octo.desktop.startAlbumRadio
 import app.winters.octo.desktop.startArtistRadio
@@ -404,9 +408,15 @@ private fun upgradableOf(songs: List<Song>, upgrades: UpgradeModel): List<Song> 
 @Composable
 fun ColumnScope.AlbumMenu(app: AppState, album: Album, close: () -> Unit, outside: Boolean = false) {
     var choosing by remember { mutableStateOf(false) }
+    var ratingPage by remember { mutableStateOf(false) }
     val songs: suspend () -> List<Song> = { app.albumSongs(album.id) }
+    val currentRating = app.albumRatingOf(album.id, album.userRating)
     if (choosing) {
         PlaylistChooser(app, songs, close, forFind = outside && app.playlistSongs) { choosing = false }
+        return
+    }
+    if (ratingPage) {
+        RateMenu(currentRating, { app.setAlbumRating(album.id, it); close() }) { ratingPage = false }
         return
     }
     MenuTitle(album.name)
@@ -463,6 +473,13 @@ fun ColumnScope.AlbumMenu(app: AppState, album: Album, close: () -> Unit, outsid
                     val starred = app.isAlbumStarred(album.id, album.starred)
                     MenuRow(if (starred) "Remove from favorites" else "Add to favorites", { app.setAlbumStarred(album.id, !starred); close() }, if (starred) OctoIcons.Liked else OctoIcons.Like)
                 }
+                CollectionAction.Rate -> MenuRow(
+                    "Rating",
+                    { ratingPage = true },
+                    if (currentRating > 0) OctoIcons.StarFilled else OctoIcons.Star,
+                    more = true,
+                    detail = starsLabel(currentRating),
+                )
                 CollectionAction.GoToArtist -> MenuRow("Go to artist", { album.artistId?.let { app.navigator.go(Page.Artist(it, album.artist)) }; close() }, OctoIcons.Artist, enabled = !album.artistId.isNullOrEmpty())
                 CollectionAction.FindFlac -> MenuRow(findHigherQualityLabel(lossy.size), {
                     close()
@@ -504,7 +521,20 @@ private fun askToFindFlac(app: AppState, upgrades: UpgradeModel, name: String, s
 fun ColumnScope.ArtistMenu(
     app: AppState, id: String, name: String, starred: String?, close: () -> Unit, outside: Boolean = false,
     popular: List<Song> = emptyList(), albumTracks: List<Song> = emptyList(),
+    userRating: Int? = null,
 ) {
+    var ratingPage by remember { mutableStateOf(false) }
+    var fetchedRating by remember(id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(id, userRating, outside) {
+        if (!outside && userRating == null && app.ratingOverrides["artist:$id"] == null) {
+            fetchedRating = runCatching { app.connection?.client?.artist(id)?.userRating }.getOrNull()
+        }
+    }
+    val currentRating = app.artistRatingOf(id, userRating ?: fetchedRating)
+    if (ratingPage) {
+        RateMenu(currentRating, { app.setArtistRating(id, it); close() }) { ratingPage = false }
+        return
+    }
     MenuTitle(name)
     val canDiscoveryRadio = !app.settings.current.libraryOnly && app.connection != null && octoExtrasOn(app)
     artistMenuActions(outside, discoveryRadio = canDiscoveryRadio).forEachIndexed { index, group ->
@@ -528,6 +558,13 @@ fun ColumnScope.ArtistMenu(
                     val on = app.isArtistStarred(id, starred)
                     MenuRow(if (on) "Remove from favorites" else "Add to favorites", { app.setArtistStarred(id, !on); close() }, if (on) OctoIcons.Liked else OctoIcons.Like)
                 }
+                CollectionAction.Rate -> MenuRow(
+                    "Rating",
+                    { ratingPage = true },
+                    if (currentRating > 0) OctoIcons.StarFilled else OctoIcons.Star,
+                    more = true,
+                    detail = starsLabel(currentRating),
+                )
                 else -> CollectionRow(app, action, {
                     if (action == CollectionAction.Play && popular.isNotEmpty()) popular else app.artistSongs(id)
                 }, close) {}
@@ -663,7 +700,7 @@ internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: S
 @Composable
 fun artistMenu(app: AppState, artist: Artist, outside: Boolean = false): () -> Unit {
     val pointer = LocalPointer.current
-    return { app.popups.showAt(pointer.point) { close -> ArtistMenu(app, artist.id, artist.name, artist.starred, close, outside) } }
+    return { app.popups.showAt(pointer.point) { close -> ArtistMenu(app, artist.id, artist.name, artist.starred, close, outside, userRating = artist.userRating) } }
 }
 
 // Opens a playlist's menu where the pointer is, for a row's right click:

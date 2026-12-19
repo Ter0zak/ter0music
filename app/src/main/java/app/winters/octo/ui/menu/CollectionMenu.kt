@@ -38,6 +38,7 @@ import app.winters.octo.playback.Shown
 import app.winters.octo.playback.queueAddWords
 import app.winters.octo.player.PlayerSettings
 import app.winters.octo.radio.discoveryQuickStartPercent
+import app.winters.octo.server.ServerControls
 import app.winters.octo.ui.common.Feedback
 import app.winters.octo.ui.paging.SqlValue
 import app.winters.octo.ui.paging.tableChanges
@@ -64,7 +65,7 @@ sealed interface CollectionTarget {
 
 // The pages of a collection's menu: its actions first, then what some of
 // them open in its place.
-enum class CollectionPage { Actions, AddToPlaylist, Rename, Delete, FindFlac, MoveToFolder }
+enum class CollectionPage { Actions, AddToPlaylist, Rate, Rename, Delete, FindFlac, MoveToFolder }
 
 // Which album, artist or playlist the menu is open for, if any. A long
 // press on its card or row opens it.
@@ -94,7 +95,7 @@ class CollectionMenuState {
 // The choices in a collection's menu, in the order shown.
 enum class CollectionAction {
     Play, Shuffle, PlayNext, AddToQueue, AddToPlaylist, Download, FindFlac, StartRadio, DiscoveryRadio,
-    AddToFavourites, RemoveFromFavourites, PinToHome, Unpin, MoveToFront,
+    AddToFavourites, RemoveFromFavourites, Rate, PinToHome, Unpin, MoveToFront,
     GoToArtist, Rename, Duplicate, MakePublic, MakePrivate, Delete, MoveToFolder,
 }
 
@@ -129,6 +130,7 @@ fun albumActions(
     radio: Boolean = false,
     lossy: Int = 0,
     discoveryRadio: Boolean = false,
+    canRate: Boolean = false,
 ): List<CollectionAction> = buildList {
     addAll(Playing)
     if (radio) {
@@ -139,6 +141,7 @@ fun albumActions(
     if (canDownload) add(CollectionAction.Download)
     if (lossy > 0) add(CollectionAction.FindFlac)
     favourite(favourite)
+    if (canRate) add(CollectionAction.Rate)
     pin(pin)
     add(CollectionAction.GoToArtist)
 }
@@ -149,6 +152,7 @@ fun artistActions(
     favourite: Boolean = false,
     pin: PinSpot = PinSpot.None,
     discoveryRadio: Boolean = false,
+    canRate: Boolean = false,
 ): List<CollectionAction> = buildList {
     addAll(Playing)
     if (radio) {
@@ -156,6 +160,7 @@ fun artistActions(
         if (discoveryRadio) add(CollectionAction.DiscoveryRadio)
     }
     favourite(favourite)
+    if (canRate) add(CollectionAction.Rate)
     pin(pin)
 }
 
@@ -184,7 +189,7 @@ fun playlistActions(
 // Home, going to its artist, and last, renaming, copying and deleting.
 private val CollectionMenuOrder = listOf(
     listOf(CollectionAction.Play, CollectionAction.Shuffle, CollectionAction.PlayNext, CollectionAction.AddToQueue, CollectionAction.StartRadio, CollectionAction.DiscoveryRadio),
-    listOf(CollectionAction.AddToPlaylist, CollectionAction.AddToFavourites, CollectionAction.RemoveFromFavourites, CollectionAction.Download, CollectionAction.FindFlac),
+    listOf(CollectionAction.AddToPlaylist, CollectionAction.AddToFavourites, CollectionAction.RemoveFromFavourites, CollectionAction.Rate, CollectionAction.Download, CollectionAction.FindFlac),
     listOf(CollectionAction.PinToHome, CollectionAction.Unpin, CollectionAction.MoveToFront),
     listOf(CollectionAction.GoToArtist),
     listOf(CollectionAction.Rename, CollectionAction.MoveToFolder, CollectionAction.Duplicate, CollectionAction.MakePublic, CollectionAction.MakePrivate, CollectionAction.Delete),
@@ -227,8 +232,32 @@ class CollectionMenuViewModel @Inject constructor(
     folders: PlaylistFolderStore,
     private val playlistSync: app.winters.octo.playlists.PlaylistSync,
     private val settings: PlayerSettings,
+    private val controls: ServerControls,
     sessions: SessionRepository,
 ) : ViewModel() {
+    val canRate: StateFlow<Boolean> = sessions.state
+        .map { it is SessionState.SignedIn }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, sessions.state.value is SessionState.SignedIn)
+
+    suspend fun ratingOf(target: CollectionTarget): Int = when (target) {
+        is CollectionTarget.Album -> controls.albumRating(target.id)
+        is CollectionTarget.Artist -> controls.artistRating(target.id)
+        is CollectionTarget.Playlist -> 0
+    }
+
+    fun setRating(target: CollectionTarget, stars: Int, onRevert: (Int) -> Unit, previous: Int) {
+        viewModelScope.launch {
+            val ok = when (target) {
+                is CollectionTarget.Album -> controls.setAlbumRating(target.id, stars)
+                is CollectionTarget.Artist -> controls.setArtistRating(target.id, stars)
+                is CollectionTarget.Playlist -> false
+            }
+            if (!ok) {
+                onRevert(previous)
+                feedback.show("Couldn't change the rating")
+            }
+        }
+    }
     val discoveryRadioAvailable: StateFlow<Boolean> = combine(settings.prefs, sessions.state) { p, s ->
         !p.libraryOnly && s is SessionState.SignedIn
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)

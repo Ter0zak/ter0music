@@ -3,6 +3,7 @@ package app.winters.octo.desktop.pages
 import app.winters.octo.desktop.ter0.FanCard
 import app.winters.octo.desktop.ter0.rememberCoverTint
 import app.winters.octo.desktop.ter0.AudioMuseMixButton
+import app.winters.octo.desktop.ter0.RatingStars
 import app.winters.octo.desktop.ter0.Sonic
 import app.winters.octo.desktop.ter0.artistSonicSeed
 import app.winters.octo.desktop.ter0.sonicMix
@@ -56,7 +57,9 @@ import app.winters.octo.design.TextAction
 import app.winters.octo.design.Txt
 import app.winters.octo.design.artworkRim
 import app.winters.octo.desktop.AppState
+import app.winters.octo.desktop.artistRatingOf
 import app.winters.octo.desktop.artistSongs
+import app.winters.octo.desktop.setArtistRating
 import app.winters.octo.desktop.library.LocalCovers
 import app.winters.octo.desktop.library.SongColumn
 import app.winters.octo.desktop.library.appearsOn
@@ -78,8 +81,10 @@ import app.winters.octo.radio.discoveryQuickStartPercent
 import app.winters.octo.desktop.ui.ArtistMenu
 import app.winters.octo.desktop.ui.Load
 import app.winters.octo.desktop.ui.LoadingLine
+import app.winters.octo.desktop.ui.LocalPointer
 import app.winters.octo.desktop.ui.PageSide
 import app.winters.octo.desktop.ui.SongTable
+import app.winters.octo.desktop.ui.onRightClick
 import app.winters.octo.desktop.ui.rememberListState
 import app.winters.octo.desktop.ui.rememberLoad
 import app.winters.octo.desktop.ui.rememberOutside
@@ -119,6 +124,7 @@ class ArtistView(
     // ter0music: where to read more (ArtistExtras.kt).
     val lastFm: String? = null,
     val musicBrainz: String? = null,
+    val userRating: Int? = null,
 )
 
 // How many top songs show before "Show all".
@@ -173,6 +179,7 @@ private suspend fun loadArtist(connection: Connection, id: String): ArtistView {
         similar = emptyList(),
         picture = null,
         about = null,
+        userRating = artist.userRating,
     )
 }
 
@@ -321,10 +328,27 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
             },
         ) {
             val page = PageItems(this, spots)
+            val artistStarred = index?.artists?.firstOrNull { it.id == id }?.starred
             page.item("head") {
+                val pointer = LocalPointer.current
                 EntityHeader(
                     name,
-                    picture = { ArtistPicture(name, artist.coverArt, extras.picture, it) },
+                    picture = {
+                        ArtistPicture(
+                            name,
+                            artist.coverArt,
+                            extras.picture,
+                            it.onRightClick {
+                                app.popups.showAt(pointer.point) { close ->
+                                    ArtistMenu(
+                                        app, id, name, artistStarred, close,
+                                        popular = ranked, albumTracks = ownSongs.ifEmpty { original },
+                                        userRating = artist.userRating,
+                                    )
+                                }
+                            },
+                        )
+                    },
                     tint = rememberCoverTint(artist.coverArt ?: playAlbums.firstOrNull()?.coverArt),
                     facts = artistFacts(artist.albums, settings.libraryOnly, known),
                     control = {
@@ -344,7 +368,7 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                     aside = extras.about?.takeIf { besideName && !aboutAtFoot }?.let { about -> { Biography(about, beside = true) } },
                 ) {
                     PlayAndShuffle({ playAll(false) }, { playAll(true) }, enabled = playAlbums.isNotEmpty() || ranked.isNotEmpty())
-                    val starred = app.isArtistStarred(id, index?.artists?.firstOrNull { it.id == id }?.starred)
+                    val starred = app.isArtistStarred(id, artistStarred)
                     val heartLit = starred && System.getProperty("ter0.upstreamLook") != "true"
                     HeaderIcon(
                         if (starred) OctoIcons.Liked else OctoIcons.Like,
@@ -352,6 +376,10 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                         { app.setArtistStarred(id, !starred) },
                         active = heartLit,
                         tint = if (heartLit) OctoColors.Accent else OctoColors.TextSecondary,
+                    )
+                    RatingStars(
+                        rating = app.artistRatingOf(id, artist.userRating),
+                        onRate = { app.setArtistRating(id, it) },
                     )
                     if (Sonic.offered) {
                         val tracks = ownSongs.ifEmpty { original }
@@ -373,8 +401,9 @@ private fun ArtistBody(app: AppState, visit: Visit, id: String, fallbackName: St
                     }
                     MoreButton(app, "More for this artist") { close ->
                         ArtistMenu(
-                            app, id, name, index?.artists?.firstOrNull { it.id == id }?.starred, close,
+                            app, id, name, artistStarred, close,
                             popular = ranked, albumTracks = ownSongs.ifEmpty { original },
+                            userRating = artist.userRating,
                         )
                     }
                 }
