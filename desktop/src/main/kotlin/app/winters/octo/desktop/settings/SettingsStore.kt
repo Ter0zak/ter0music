@@ -366,6 +366,7 @@ data class Appearance(
     val themeLight: ThemeChoice = ThemeChoice.Daylight,
     val themeDark: ThemeChoice = Brand.DEFAULT_THEME,
     val themeMatch: Boolean = false,
+    val oledMode: Boolean = false,
     // Animated album covers on Octo servers that offer them: "square" in
     // place of the cover, "full_screen" behind the player, or "off"
     // (AnimatedArtSetting's keys; anything else reads as the default).

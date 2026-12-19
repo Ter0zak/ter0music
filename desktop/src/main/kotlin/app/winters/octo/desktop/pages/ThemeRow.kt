@@ -44,20 +44,26 @@ import app.winters.octo.desktop.AppState
 import app.winters.octo.desktop.settings.AppSettings
 import app.winters.octo.desktop.settings.DesktopOs
 import app.winters.octo.desktop.settings.themes
+import app.winters.octo.desktop.ter0.desktopColors
+import app.winters.octo.desktop.ter0.desktopPalette
 import app.winters.octo.theme.AccentChoice
 import app.winters.octo.theme.ResolvedPalette
 import app.winters.octo.theme.ThemeChoice
 import app.winters.octo.theme.matchHelp
-import app.winters.octo.theme.resolvePalette
 import kotlinx.coroutines.flow.MutableStateFlow
 
-// The Theme card's rows: the five themes as small pages to pick from, and
+// The Theme card's rows: the themes as small pages to pick from, and
 // Match the system under them.
 @Composable
 internal fun ThemeRows(app: AppState, settings: AppSettings) {
     val themes = settings.appearance.themes
     val showing by app.palette.collectAsState()
-    ThemeRow(themes.match, themes.light, themes.dark, showing.theme, settings.appearance.accent) { choice -> app.settings.pickTheme(choice) }
+    ThemeRow(themes.match, themes.light, themes.dark, showing.theme, settings.appearance.accent, settings.appearance.oledMode) { choice -> app.settings.pickTheme(choice) }
+    if (Brand.DEFAULT_THEME == ThemeChoice.Ter0) {
+        SwitchRow(OLED_MODE, OLED_HELP, settings.appearance.oledMode) { on ->
+            app.settings.update { it.copy(appearance = it.appearance.copy(oledMode = on)) }
+        }
+    }
     val heard by (app.portal?.answered ?: Heard).collectAsState()
     val unsaid = app.os == DesktopOs.Linux && app.portal != null && !heard
     SwitchRow(MATCH_THE_SYSTEM, matchHelp(themes, Brand::themeLabel) + if (unsaid) " $NO_DESKTOP_ANSWER" else "", themes.match) { on ->
@@ -68,12 +74,14 @@ internal fun ThemeRows(app: AppState, settings: AppSettings) {
 // Nothing to wait for when there is no portal to ask.
 private val Heard = MutableStateFlow(true)
 
+internal const val OLED_MODE = "OLED mode"
+internal const val OLED_HELP = "Use a pure black background and deeper surfaces on dark themes. Album colors stay visible."
 const val THEME_CHOICE = "Theme"
 const val MATCH_THE_SYSTEM = "Match the system"
 
 private const val NO_DESKTOP_ANSWER = "Your desktop hasn't said whether it's light or dark, so Octo uses the night theme."
 
-// One row of five theme cards, each a small page in the theme's own colors
+// One row of theme cards, each a small page in the theme's own colors
 // over its name. The one showing sits in an accent ring with its name on the
 // accent; with Match on, the Day and Night themes carry a tag.
 @Composable
@@ -83,6 +91,7 @@ internal fun ThemeRow(
     night: ThemeChoice,
     shown: ThemeChoice,
     accent: AccentChoice,
+    oled: Boolean = false,
     onPick: (ThemeChoice) -> Unit,
 ) {
     Row(
@@ -97,7 +106,7 @@ internal fun ThemeRow(
                 else -> null
             }
             OctoTooltip(Brand.themeLabel(choice), Modifier.weight(1f)) {
-                ThemeCard(choice, resolvePalette(choice, accent, null, false), choice == shown, tag, { onPick(choice) })
+                ThemeCard(choice, desktopPalette(choice, accent, oled = oled), choice == shown, tag, { onPick(choice) })
             }
         }
     }
@@ -109,6 +118,9 @@ internal fun themeTag(choice: ThemeChoice) = "theme:${choice.name}"
 @Composable
 private fun ThemeCard(choice: ThemeChoice, look: ResolvedPalette, chosen: Boolean, tag: String?, onPick: () -> Unit) {
     val shape = Corner.PanelShape
+    val usePrimary = choice.desktopColors?.primary == look.accents.fill
+    val labelFill = if (usePrimary) Color(look.accents.fill) else OctoColors.Accent
+    val labelInk = if (usePrimary) Color(look.accents.onFill) else OctoColors.OnAccent
     val ring = if (chosen) OctoColors.Accent else SeparatorColor
     Column(
         Modifier
@@ -126,11 +138,11 @@ private fun ThemeCard(choice: ThemeChoice, look: ResolvedPalette, chosen: Boolea
             if (tag != null) Txt(tag, DesktopType.meta.copy(fontWeight = FontWeight.Medium), Color(look.text), Modifier.align(Alignment.TopEnd).padding(Space.S))
         }
         Row(
-            Modifier.fillMaxWidth().background(if (chosen) OctoColors.Accent else Color.Transparent).padding(horizontal = Space.M, vertical = Space.S),
+            Modifier.fillMaxWidth().background(if (chosen) labelFill else Color.Transparent).padding(horizontal = Space.M, vertical = Space.S),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt(Brand.themeLabel(choice), NameWords, if (chosen) OctoColors.OnAccent else OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 2)
-            if (chosen) ChosenCheck(OctoColors.OnAccent)
+            Txt(Brand.themeLabel(choice), NameWords, if (chosen) labelInk else OctoColors.TextPrimary, Modifier.weight(1f), maxLines = 2)
+            if (chosen) ChosenCheck(labelInk)
         }
     }
 }
@@ -150,7 +162,8 @@ private fun ThemePage(look: ResolvedPalette) {
         drawRoundRect(Color(look.edge), Offset(left, 12 * unit), Size(size.width - 2 * left, 34 * unit), corner, style = Stroke(unit))
         drawRoundRect(Color(look.text), Offset(left + 8 * unit, 20 * unit), Size(size.width * 0.34f, 5 * unit), CornerRadius(2.5f * unit), alpha = 0.85f)
         drawRoundRect(Color(look.secondary), Offset(left + 8 * unit, 31 * unit), Size(size.width * 0.22f, 4 * unit), CornerRadius(2 * unit), alpha = 0.7f)
-        val dots = listOf(look.accents.accent, look.complement, look.third)
+        val colors = look.theme.desktopColors
+        val dots = listOf(colors?.primary ?: look.accents.accent, colors?.accent ?: look.complement, look.third)
         val radius = 5 * unit
         val gap = 4 * unit
         val start = (size.width - (dots.size * 2 * radius + (dots.size - 1) * gap)) / 2 + radius

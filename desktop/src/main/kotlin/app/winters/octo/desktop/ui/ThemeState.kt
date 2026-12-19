@@ -16,11 +16,11 @@ import app.winters.octo.desktop.server.Connection
 import app.winters.octo.desktop.settings.AppSettings
 import app.winters.octo.desktop.settings.themes
 import app.winters.octo.player.immersive.WashTuning
+import app.winters.octo.desktop.ter0.desktopPalette
 import app.winters.octo.theme.AccentChoice
 import app.winters.octo.theme.ResolvedPalette
 import app.winters.octo.theme.ThemeSettings
 import app.winters.octo.theme.activeTheme
-import app.winters.octo.theme.resolvePalette
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -52,14 +52,14 @@ class ThemeState(
         settings.map(::chosenIn).distinctUntilChanged(),
         deviceDark,
         art.onStart { emit(null) }.distinctUntilChanged(),
-    ) { chosen, dark, seed -> resolvePalette(activeTheme(chosen.themes, dark), chosen.accent, seed, false) }
+    ) { chosen, dark, seed -> desktopPalette(activeTheme(chosen.themes, dark), chosen.accent, seed, chosen.oled) }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, paletteFor(settings.value, deviceDark.value))
 }
 
-private data class Chosen(val themes: ThemeSettings, val accent: AccentChoice)
+private data class Chosen(val themes: ThemeSettings, val accent: AccentChoice, val oled: Boolean)
 
-private fun chosenIn(settings: AppSettings) = Chosen(settings.appearance.themes, settings.appearance.accent)
+private fun chosenIn(settings: AppSettings) = Chosen(settings.appearance.themes, settings.appearance.accent, settings.appearance.oledMode)
 
 // The page color everything over a cover is drawn on: Octo's own, in every theme.
 val OverArtPage = Color(OctoDefaultPalette.page)
@@ -77,7 +77,7 @@ fun OverArtWindow(app: AppState, content: @Composable () -> Unit) {
 // cover playing: what the first frame is drawn in.
 fun paletteFor(settings: AppSettings, deviceDark: Boolean): ResolvedPalette {
     val chosen = chosenIn(settings)
-    return resolvePalette(activeTheme(chosen.themes, deviceDark), chosen.accent, null, false)
+    return desktopPalette(activeTheme(chosen.themes, deviceDark), chosen.accent, null, chosen.oled)
 }
 
 // Whether a window's frame (the system title bar, the traffic lights) is

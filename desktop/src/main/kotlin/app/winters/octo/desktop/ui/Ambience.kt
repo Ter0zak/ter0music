@@ -40,6 +40,8 @@ import app.winters.octo.player.immersive.WashTuning
 import app.winters.octo.player.immersive.overlay
 import app.winters.octo.player.immersive.paceBpm
 import app.winters.octo.player.immersive.readableAlpha
+import app.winters.octo.desktop.ter0.desktopPalette
+import app.winters.octo.theme.AccentChoice
 import app.winters.octo.theme.ResolvedPalette
 import app.winters.octo.theme.ThemeChoice
 import app.winters.octo.theme.contrastOn
@@ -153,7 +155,7 @@ internal object ThemeArt {
     // darkest to brightest.
     fun trio(theme: ThemeChoice, glow: List<Int>, alpha: Float, accent: Int? = null): List<Int> {
         val perMille = kotlin.math.floor(alpha * 1000.0 + 0.5).toInt()
-        return glowMesh(theme, listOf(glow[0], glow[1], glow[2]), perMille, accent).sortedBy { toLch(it).l }
+        return glowMesh(desktopPalette(theme, AccentChoice.Octo), listOf(glow[0], glow[1], glow[2]), perMille, accent).sortedBy { toLch(it).l }
     }
 
     @Synchronized

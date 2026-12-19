@@ -36,6 +36,7 @@ import app.winters.octo.ui.family.QUALITY_AT_HOME
 import app.winters.octo.ui.family.QUALITY_AWAY
 import app.winters.octo.ui.family.QUALITY_ON_THIS_DEVICE
 import app.winters.octo.ui.search.rankSettings
+import app.winters.octo.theme.ThemeChoice
 
 // Every setting on Settings' pages, as Settings' search finds it: its page,
 // the id of its row there (its card's id, a dot and the row's own, made from
@@ -318,6 +319,7 @@ val DesktopSettingsIndex: List<SettingsIndexEntry> = index {
     page(SettingsKey.Look) {
         card("Theme", listed = false) {
             row(THEME_CHOICE, listOf("theme", "light mode", "dark mode", "night", "day", "colors", "colours", "palette", "appearance") + Brand.themeLabels.map { it.lowercase() }, Brand.themeLabels.joinToString(", "))
+            if (Brand.DEFAULT_THEME == ThemeChoice.Ter0) row(OLED_MODE, listOf("oled", "black", "dark"), OLED_HELP)
             row(MATCH_THE_SYSTEM, listOf("match", "system", "automatic", "day", "night", "light mode", "dark mode"), "Day and night themes follow your computer")
         }
         card("Accent and text", listed = false) {

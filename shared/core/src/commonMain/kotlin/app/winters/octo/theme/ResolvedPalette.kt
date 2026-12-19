@@ -224,8 +224,11 @@ fun contentArgbFor(fill: Int): Int {
 // Every color `theme` draws with the accent `choice`, the playing cover's
 // color `art` (null with none) and whether the glass takes the accent.
 fun resolvePalette(theme: ThemeChoice, choice: AccentChoice, art: Int?, glassTint: Boolean): ResolvedPalette {
-    val base = theme.base
-    val accent = themedAccent(theme, choice, art)
+    return resolvePalette(theme, theme.base, themedAccent(theme, choice, art), glassTint)
+}
+
+// A platform may supply its own surfaces and readable accent for a saved theme slot.
+fun resolvePalette(theme: ThemeChoice, base: ThemeBase, accent: Int, glassTint: Boolean): ResolvedPalette {
     val glassAccent = if (glassTint) accent else base.accent
     val raised = base.raised ?: mixArgb(base.card, OctoAccentArgb, 60)
     val sheet = alphaArgb(mixArgb(base.sheet ?: base.page, glassAccent, 50), base.sheetAlpha)
@@ -282,11 +285,14 @@ private fun stepped(lch: Lch, k: Int, light: Boolean): Int =
 // light one mixed 70% toward the page, then lightened in steps. `accent` is
 // the accent drawn now, when it is not the theme's own; it must read too.
 fun glowForCover(theme: ThemeChoice, art: Int, alphaPerMille: Int, accent: Int? = null): Int {
-    val p = resolvePalette(theme, AccentChoice.Octo, null, false)
-    val start = if (theme.light) mixArgb(art, p.page, 700) else art
+    return glowForCover(resolvePalette(theme, AccentChoice.Octo, null, false), art, alphaPerMille, accent)
+}
+
+private fun glowForCover(p: ResolvedPalette, art: Int, alphaPerMille: Int, accent: Int?): Int {
+    val start = if (p.light) mixArgb(art, p.page, 700) else art
     val lch = toLch(start)
     for (k in 0..60) {
-        val glow = if (k == 0) start else stepped(lch, k, theme.light)
+        val glow = if (k == 0) start else stepped(lch, k, p.light)
         if (glowReads(p, glow, alphaPerMille, accent)) return glow
     }
     return p.page
@@ -298,12 +304,15 @@ fun glowForCover(theme: ThemeChoice, art: Int, alphaPerMille: Int, accent: Int? 
 // all of them darkened (a dark theme) or lightened (a light one) together
 // in steps, so the mesh keeps its look.
 fun glowMesh(theme: ThemeChoice, colors: List<Int>, alphaPerMille: Int, accent: Int? = null): List<Int> {
-    val p = resolvePalette(theme, AccentChoice.Octo, null, false)
-    val each = colors.map { glowForCover(theme, it, alphaPerMille, accent) }
+    return glowMesh(resolvePalette(theme, AccentChoice.Octo, null, false), colors, alphaPerMille, accent)
+}
+
+fun glowMesh(p: ResolvedPalette, colors: List<Int>, alphaPerMille: Int, accent: Int?): List<Int> {
+    val each = colors.map { glowForCover(p, it, alphaPerMille, accent) }
     if (each.size < 2) return each
     val lch = each.map(::toLch)
     for (k in 0..100) {
-        val mesh = if (k == 0) each else lch.map { stepped(it, k, theme.light) }
+        val mesh = if (k == 0) each else lch.map { stepped(it, k, p.light) }
         val blends = mesh.indices.flatMap { i -> (i + 1 until mesh.size).map { j -> mixArgb(mesh[i], mesh[j], 500) } }
         if ((mesh + blends).all { glowReads(p, it, alphaPerMille, accent) }) return mesh
     }

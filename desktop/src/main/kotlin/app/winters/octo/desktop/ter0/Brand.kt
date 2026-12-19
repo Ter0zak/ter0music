@@ -132,7 +132,7 @@ object Brand {
 
     fun themeShown(choice: ThemeChoice): Boolean = choice != ThemeChoice.Ter0 || System.getProperty("ter0.upstreamLook") != "true"
     fun themeLabel(choice: ThemeChoice): String =
-        if (choice == ThemeChoice.Octo && DEFAULT_THEME == ThemeChoice.Ter0) "Midnight" else choice.label
+        choice.desktopColors?.name ?: choice.label
 
     val themeLabels = ThemeChoice.entries.filter(::themeShown).map(::themeLabel)
 
