@@ -3,6 +3,13 @@
 The version shows in Settings > About. The middle number goes up for new
 features, the last one for fixes.
 
+## 1.5.3
+
+- **Album & Artist star ratings**: added interactive 5-star ratings beside the
+  heart on Album and Artist pages, a **Rating** submenu in Album and Artist
+  context menus (cards, `...` buttons, header artwork, and Stats), and
+  right-click menus on Album covers and Artist pictures.
+
 ## 1.5.2
 
 - **Mixes icon**: updated the shared Mixes / Sonic Mix icon to the new

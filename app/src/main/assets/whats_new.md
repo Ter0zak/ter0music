@@ -1,3 +1,7 @@
+## 1.1.3
+
+- Long-pressing any Album or Artist now includes **Rate** so you can set or clear 1–5★ ratings right from the menu.
+
 ## 1.0.4
 
 - The AudioMuse Mix Star has a new look on the splash screen and in Now Playing.
