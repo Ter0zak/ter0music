@@ -31,8 +31,8 @@ internal fun AccentRow(chosen: AccentChoice, active: ThemeChoice, onPick: (Accen
         AccentSwatches(
             swatches = AccentChoice.entries.map { choice ->
                 AccentSwatch(choice.label, choice.argb?.let {
-                    val primary = active.desktopColors?.primary?.takeIf { choice == AccentChoice.Octo }
-                    Color(primary ?: desktopPalette(active, choice).accents.accent)
+                    val themeAccent = active.desktopColors?.accent?.takeIf { choice == AccentChoice.Octo }
+                    Color(themeAccent ?: desktopPalette(active, choice).accents.accent)
                 }, selected = choice == chosen)
             },
             onPick = { onPick(AccentChoice.entries[it]) },

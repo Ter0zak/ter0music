@@ -118,9 +118,9 @@ internal fun themeTag(choice: ThemeChoice) = "theme:${choice.name}"
 @Composable
 private fun ThemeCard(choice: ThemeChoice, look: ResolvedPalette, chosen: Boolean, tag: String?, onPick: () -> Unit) {
     val shape = Corner.PanelShape
-    val usePrimary = choice.desktopColors?.primary == look.accents.fill
-    val labelFill = if (usePrimary) Color(look.accents.fill) else OctoColors.Accent
-    val labelInk = if (usePrimary) Color(look.accents.onFill) else OctoColors.OnAccent
+    val useThemeAccent = choice.desktopColors?.accent == look.accents.fill
+    val labelFill = if (useThemeAccent) Color(look.accents.fill) else OctoColors.Accent
+    val labelInk = if (useThemeAccent) Color(look.accents.onFill) else OctoColors.OnAccent
     val ring = if (chosen) OctoColors.Accent else SeparatorColor
     Column(
         Modifier
@@ -163,7 +163,7 @@ private fun ThemePage(look: ResolvedPalette) {
         drawRoundRect(Color(look.text), Offset(left + 8 * unit, 20 * unit), Size(size.width * 0.34f, 5 * unit), CornerRadius(2.5f * unit), alpha = 0.85f)
         drawRoundRect(Color(look.secondary), Offset(left + 8 * unit, 31 * unit), Size(size.width * 0.22f, 4 * unit), CornerRadius(2 * unit), alpha = 0.7f)
         val colors = look.theme.desktopColors
-        val dots = listOf(colors?.primary ?: look.accents.accent, colors?.accent ?: look.complement, look.third)
+        val dots = listOf(colors?.accent ?: look.accents.accent, colors?.primary ?: look.complement, look.third)
         val radius = 5 * unit
         val gap = 4 * unit
         val start = (size.width - (dots.size * 2 * radius + (dots.size - 1) * gap)) / 2 + radius

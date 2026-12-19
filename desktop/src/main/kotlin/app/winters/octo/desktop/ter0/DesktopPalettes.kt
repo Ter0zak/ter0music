@@ -30,7 +30,7 @@ internal val ThemeChoice.desktopColors: DesktopPalette?
     get() = if (Brand.DEFAULT_THEME == ThemeChoice.Ter0) palettes[this] else null
 
 private fun DesktopPalette.base(light: Boolean): ThemeBase {
-    val raised = mixArgb(surface, text, if (light) 45 else 60)
+    val raised = mixArgb(surface, text, if (light) 45 else 100)
     // Accent colors also serve as small text and participate in the wash contrast check.
     fun readable(color: Int) = readableColor(color, text, page, raised)
     val third = mixArgb(primary, accent, 500)
@@ -38,7 +38,7 @@ private fun DesktopPalette.base(light: Boolean): ThemeBase {
         page = page, card = surface, raised = raised, sheet = surface, sheetAlpha = 970,
         edge = mixArgb(surface, text, 190), text = text, secondary = mixArgb(surface, text, 800),
         muted = mixArgb(surface, text, if (light) 690 else 630),
-        accent = primary, complement = readable(accent), third = readable(third),
+        accent = readable(accent), complement = readable(primary), third = readable(third),
         glow = listOf(primary, accent, third).map { mixArgb(page, it, if (light) 320 else 420) },
         ink = text, inkSecondary = if (light) 650 else 560, inkTertiary = 250,
         offTrack = if (light) 480 else 380, shadow = if (light) 250 else 1000,
@@ -65,14 +65,14 @@ internal fun desktopPalette(theme: ThemeChoice, choice: AccentChoice, art: Int? 
             else -> choice.argb
         }
         val accent = when {
-            picked == null -> readableColor(colors.primary, colors.text, colors.page, requireNotNull(base.raised))
+            picked == null -> readableColor(colors.accent, colors.text, colors.page, requireNotNull(base.raised))
             theme.light -> onLightForm(picked, base)
             else -> picked
         }
         val resolved = resolvePalette(theme, base, accent, false)
         if (picked != null) resolved else {
-            val ink = if (contrastRatio(colors.primary, Black) >= 4.5) Black else White
-            resolved.copy(accents = resolved.accents.copy(fill = colors.primary, onFill = ink))
+            val ink = if (contrastRatio(colors.accent, Black) >= 4.5) Black else White
+            resolved.copy(accents = resolved.accents.copy(fill = colors.accent, onFill = ink))
         }
     }
     if (!oled || theme.light || Brand.DEFAULT_THEME != ThemeChoice.Ter0) return palette
