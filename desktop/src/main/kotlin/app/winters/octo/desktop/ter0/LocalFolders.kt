@@ -397,7 +397,7 @@ fun LocalFolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Boolean,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
             ) {
-                FolderTile(Modifier.size(sidebarRows.cover))
+                FolderTile(Modifier.size(sidebarRows.cover), open = row.open)
                 if (!rail) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.Xs)) {
                         CutTxt(folder.name, DesktopType.body, OctoColors.TextSecondary, Modifier.weight(1f, fill = false))

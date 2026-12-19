@@ -50,7 +50,6 @@ import androidx.navigation3.runtime.NavKey
 import app.winters.octo.catalog.PlaylistSummary
 import app.winters.octo.covers.playlistGlyph
 import app.winters.octo.design.AccentButton
-import app.winters.octo.design.ArtworkShape
 import app.winters.octo.design.GlazeButton
 import app.winters.octo.design.OctoColors
 import app.winters.octo.design.OctoIcons
@@ -85,12 +84,18 @@ sealed interface FolderMoveTarget {
     data class Folder(val id: String, override val title: String) : FolderMoveTarget
 }
 
-// A playlist folder's picture, in a cover's place: its glyph in the accent
-// on the raised surface.
+// A playlist folder's icon in a transparent slot matching a playlist cover's
+// size, so folder names stay aligned with playlist names without an opaque box
+// standing out against tinted themes.
 @Composable
 internal fun FolderTile(size: Dp) {
-    Box(Modifier.size(size).clip(ArtworkShape).background(OctoColors.SurfaceRaised), contentAlignment = Alignment.Center) {
-        Icon(painterResource(OctoIcons.PlaylistFolder), contentDescription = null, tint = OctoColors.Accent, modifier = Modifier.size(size * 0.45f))
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(OctoIcons.PlaylistFolder),
+            contentDescription = null,
+            tint = OctoColors.Accent.copy(alpha = 0.88f),
+            modifier = Modifier.size(size * 0.62f),
+        )
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,7 +107,7 @@ internal fun FolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Bool
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.M + Space.Xxs),
             ) {
-                FolderTile(Modifier.size(FrameSize.PlaylistCover))
+                FolderTile(Modifier.size(FrameSize.PlaylistCover), open = row.open)
                 // The chevron after the name, as the sidebar's group names
                 // carry theirs, so a folder's tile lines up with the covers
                 // beside it and the rows it holds sit one step further in.
@@ -126,12 +127,14 @@ internal fun FolderRow(app: AppState, row: SidebarPlaylistRow.Folder, rail: Bool
 // and playlists alike.
 internal val FolderIndent = Space.Xl
 
-// The playlist folder glyph on its tile, as a folder's picture: the accent
-// on the raised surface, so the tile steps off the sidebar like a cover.
+// The playlist folder glyph in a transparent slot matching a playlist cover's
+// size, so folder names stay flush-aligned with playlist names without an
+// opaque box standing out against tinted themes.
 @Composable
-internal fun FolderTile(modifier: Modifier) {
-    Box(modifier.background(OctoColors.SurfaceRaised, Corner.ArtSShape), contentAlignment = Alignment.Center) {
-        Glyph(OctoIcons.PlaylistFolder, size = IconSize.Table, tint = OctoColors.Accent)
+internal fun FolderTile(modifier: Modifier, open: Boolean = false) {
+    val tint = if (open) OctoColors.Accent else OctoColors.Accent.copy(alpha = 0.88f)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        Glyph(OctoIcons.PlaylistFolder, size = maxWidth * 0.78f, tint = tint, exact = true)
     }
 }
 
